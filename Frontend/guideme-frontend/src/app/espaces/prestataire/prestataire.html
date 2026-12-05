@@ -11,7 +11,7 @@
 
   <nav class="links">
     @for (n of nav; track n.label) {
-      <a href="#" [class.active]="n.active">
+      <a [routerLink]="n.link ?? null" [class.active]="n.active">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           @for (p of n.paths; track p) { <path [attr.d]="p" /> }
         </svg>
@@ -20,9 +20,10 @@
     }
   </nav>
 
-  <button class="bell" type="button" aria-label="Notifications">
+  <button class="bell" type="button" routerLink="/prestataire/produits"
+    [attr.aria-label]="aCorriger() + ' élément(s) refusé(s) à corriger'" [title]="aCorriger() + ' élément(s) refusé(s) à corriger'">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z" /><path d="M10 21h4" /></svg>
-    <i class="dot"></i>
+    @if (aCorriger()) { <i class="dot"></i> }
   </button>
   <span class="sep"></span>
   <button class="user um" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
@@ -42,8 +43,9 @@
   <p>Gérez vos produits, offres, missions et réservations<br />en toute simplicité sur Guidini.</p>
 </section>
 
-@for (k of kpis; track k.label) {
-  <article class="kpi" [class]="'kpi ' + k.cls" [style.left.px]="k.x" [style.width.px]="k.w">
+@for (k of kpis(); track k.label) {
+  <article class="kpi" [class]="'kpi ' + k.cls + (k.link ? ' link' : '')" [style.left.px]="k.x" [style.width.px]="k.w"
+    [attr.role]="k.link ? 'link' : null" [attr.tabindex]="k.link ? 0 : null" (click)="ouvrir(k)" (keydown.enter)="ouvrir(k)">
     <img class="ic" [src]="'/prestataire/kpi' + ($index + 1) + '.jpg'" alt="" [style.left.px]="k.icon" />
     <b class="v" [style.left.px]="k.val">{{ k.value }}</b>
     <span class="l" [style.left.px]="k.val">{{ k.label }}</span>
@@ -104,13 +106,14 @@
   <h2>Répartition de mon activité</h2>
   <svg class="donut" width="406" height="264" viewBox="0 0 406 264">
     <g transform="translate(118 152) rotate(-90)" fill="none" stroke-width="30">
-      <circle r="73" stroke="#1a7cff" stroke-dasharray="229.3 458.7" />
-      <circle r="73" stroke="#ff9500" stroke-dasharray="128.4 458.7" stroke-dashoffset="-229.3" />
-      <circle r="73" stroke="#8b5cf6" stroke-dasharray="100.9 458.7" stroke-dashoffset="-357.7" />
+      @if (mesProduits().length + mesOffres().length === 0) { <circle r="73" stroke="#e6ebf4" /> }
+      @for (g of repartition(); track g.label) {
+        <circle r="73" [attr.stroke]="g.color" [attr.stroke-dasharray]="g.dash" [attr.stroke-dashoffset]="g.offset" />
+      }
     </g>
   </svg>
-  <div class="center"><b>18</b><span>Produits</span></div>
-  @for (g of legend; track g.label; let i = $index) {
+  <div class="center"><b>{{ mesProduits().length }}</b><span>Produits</span></div>
+  @for (g of repartition(); track g.label; let i = $index) {
     <div class="lg" [style.top.px]="i * 38.5 + 98"><i [style.background]="g.color"></i>{{ g.label }}</div>
   }
 </section>
@@ -120,7 +123,7 @@
   <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
   <h2>Actions rapides</h2>
   @for (a of actions; track a.label[1]; let i = $index) {
-    <button type="button" class="tile" [class.primary]="a.primary" [style.left.px]="[23, 176, 324, 472][i]" [style.width.px]="[142, 138, 137, 144][i]">
+    <button type="button" class="tile" [class.primary]="a.primary" [style.left.px]="[23, 176, 324, 472][i]" [style.width.px]="[142, 138, 137, 144][i]" (click)="ouvrir(a)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         @for (p of a.paths; track p) { <path [attr.d]="p" /> }
       </svg>

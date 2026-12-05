@@ -82,3 +82,7 @@ b { font-weight: 700; }
 .logout { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; border-radius: 8px; background: none; color: #d93025; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   svg { width: 20px; height: 20px; } &:hover { background: #fdecea; } }
 .top > .menu { left: 1447px; top: 66px; }
+
+/* Indicateurs reliés au catalogue MS2 : ouvrent la liste correspondante. */
+.kpi.link { cursor: pointer; transition: transform .15s, box-shadow .15s;
+  &:hover, &:focus-visible { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(11,42,111,.16); outline: none; } }
