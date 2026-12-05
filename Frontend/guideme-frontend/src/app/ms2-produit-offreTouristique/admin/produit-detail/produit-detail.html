@@ -1,0 +1,185 @@
+@if (p(); as p) {
+  <div class="crumbs">
+    <a [routerLink]="prestataire ? '/prestataire' : '/admin'">Accueil</a> ›
+    <a [routerLink]="listeRetour()">{{ prestataire ? 'Mes produits' : p.categorie === 'CIRCUIT' ? 'Circuits' : 'Activités' }}</a> ›
+    <b>Détails du produit</b>
+  </div>
+
+  <div class="page-head">
+    <div>
+      <h1>
+        <svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></svg>
+        Détails du produit
+      </h1>
+    </div>
+    <div class="actions">
+      <a class="btn" [routerLink]="listeRetour()"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Retour</a>
+      <button type="button" class="btn" (click)="dupliquer()"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg>Dupliquer</button>
+      @if (p.statut !== 'ARCHIVEE') {
+        <button type="button" class="btn" (click)="archiver()"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>Archiver</button>
+      }
+      @if (peutPublier()) {
+        <button type="button" class="btn success" (click)="publier()"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Publier directement</button>
+      }
+      @if (modifiable()) {
+        <button type="button" class="btn blue" (click)="soumettre()"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg>Soumettre</button>
+        <a class="btn primary" [routerLink]="[ctx.base, 'produits', p.idProduit, 'modifier']"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>Modifier le produit</a>
+      }
+    </div>
+  </div>
+
+  <!-- Où en est le produit ? -->
+  @switch (p.statut) {
+    @case ('REFUSEE') {
+      <div class="alert error mb"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+        <span><b>Refusé par l’administrateur :</b> {{ p.motifRefus || 'aucun motif indiqué.' }}
+          @if (prestataire) { Corrigez votre produit puis soumettez-le à nouveau. }</span></div>
+    }
+    @case ('EN_ATTENTE') {
+      @if (prestataire) {
+        <div class="alert warn mb"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+          <span><b>En attente de validation.</b> L’administrateur examine votre produit ; il n’est plus modifiable pendant ce temps.</span></div>
+      }
+    }
+    @case ('BROUILLON') {
+      @if (prestataire) {
+        <div class="alert info mb"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 110 18 9 9 0 010-18zM12 11v6M12 7.5h.01" /></svg>
+          <span><b>Brouillon.</b> Ce produit n’est visible que par vous. Soumettez-le quand il est complet.</span></div>
+      }
+    }
+    @case ('PUBLIEE') {
+      @if (prestataire) {
+        <div class="alert ok mb"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          <span><b>Publié</b> : visible par les touristes et réservable. Pour le changer, dupliquez-le puis soumettez la nouvelle version.</span></div>
+      }
+    }
+    @case ('ARCHIVEE') {
+      <div class="alert mb archived"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>
+        <span><b>Archivé</b> : ce produit n’est plus proposé aux touristes.</span></div>
+    }
+  }
+
+  <div class="layout">
+    <!-- Résumé -->
+    <aside class="card summary">
+      <div class="cover">
+        @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" alt="" /> }
+        <span class="badge" [class]="p.categorie">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span>
+      </div>
+      <div class="card-b">
+        <h2>{{ p.titre || 'Sans titre' }}</h2>
+        <p class="desc">{{ p.description }}</p>
+        <div class="facts">
+          <div><small>Destination</small><b>{{ p.destination || '—' }}</b></div>
+          <div><small>Durée</small><b>{{ dureeLabel(p) }}</b></div>
+          <div><small>Capacité</small><b>{{ p.capaciteMax ? (p.capaciteMin ?? 1) + '–' + p.capaciteMax + ' pers.' : '—' }}</b></div>
+          <div><small>Prix / adulte</small><b class="price">{{ p.prixAdulte != null ? p.prixAdulte + ' TND' : '—' }}</b></div>
+          <div><small>Niveau</small><b>{{ p.niveauDifficulte || '—' }}</b></div>
+          <div><small>Langues</small><b>{{ p.langues || '—' }}</b></div>
+        </div>
+        <dl class="meta">
+          <dt>Statut</dt><dd><span class="badge" [class]="p.statut">{{ statutLabel(p.statut) }}</span></dd>
+          @if (!prestataire) { <dt>Prestataire</dt><dd>{{ p.prestataire || '—' }}</dd> }
+          <dt>Créé le</dt><dd>{{ p.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
+          <dt>Mis à jour</dt><dd>{{ p.updatedAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
+        </dl>
+      </div>
+    </aside>
+
+    <div class="right">
+      <!-- Modération (administrateur) -->
+      @if (!prestataire && p.statut === 'EN_ATTENTE') {
+        <section class="card moderation">
+          <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>Demande de publication</h2>
+            <span class="end badge EN_ATTENTE">En attente</span></div>
+          <div class="card-b">
+            <p class="muted">Soumis par <b>{{ p.prestataire }}</b> le {{ p.updatedAt | date: 'dd/MM/yyyy' }}. Vérifiez les informations puis acceptez ou refusez.</p>
+            <label class="field">
+              <span class="lbl">Motif du refus <small class="muted">(obligatoire pour refuser)</small></span>
+              <textarea class="input" rows="3" placeholder="Saisir le motif du refus…" [value]="motif()" (input)="motif.set($any($event.target).value)"></textarea>
+            </label>
+            <div class="mod-actions">
+              <button type="button" class="btn success" (click)="accepter()"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Accepter</button>
+              <button type="button" class="btn danger-fill" (click)="refuser()" [disabled]="!motif().trim()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>Refuser</button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <section class="card">
+        <div class="tabs-h" role="tablist">
+          @if (p.categorie === 'CIRCUIT') {
+            <button type="button" role="tab" [class.on]="onglet() === 'itineraire'" (click)="choisirOnglet('itineraire')">Itinéraire du circuit</button>
+          }
+          <button type="button" role="tab" [class.on]="onglet() === 'infos'" (click)="choisirOnglet('infos')">Informations générales</button>
+        </div>
+
+        @if (onglet() === 'itineraire' && p.categorie === 'CIRCUIT') {
+          <div class="card-b">
+            @for (g of jours(); track g.jour) {
+              <div class="day">
+                <span class="day-tag">Jour {{ g.jour }}</span>
+                @for (e of g.etapes; track e) {
+                  <div class="stop">
+                    <h3>📍 {{ e.lieu }}</h3>
+                    <div class="stop-meta">
+                      <span><small>Heure de début</small>{{ e.heureDebut || '—' }}</span>
+                      <span><small>Heure de fin</small>{{ e.heureFin || '—' }}</span>
+                      <span><small>Distance</small>{{ e.distanceKm != null ? e.distanceKm + ' km' : '—' }}</span>
+                    </div>
+                    @if (e.description) { <p>{{ e.description }}</p> }
+                  </div>
+                }
+              </div>
+            } @empty {
+              <div class="empty"><b>Aucune étape</b>Un circuit doit avoir au moins une étape pour être soumis.</div>
+            }
+            @if (modifiable()) {
+              <a class="add-step" [routerLink]="[ctx.base, 'produits', p.idProduit, 'modifier']">+ Ajouter ou modifier des étapes</a>
+            }
+          </div>
+        } @else {
+          <div class="card-b info-grid">
+            @if (p.categorie === 'CIRCUIT') {
+              <div><small>Départ → arrivée</small><b>{{ p.lieuDepart || '—' }} → {{ p.lieuArrivee || '—' }}</b></div>
+              <div><small>Transport</small><b>{{ p.transport || '—' }}</b></div>
+              <div><small>Distance totale</small><b>{{ p.distanceKm != null ? p.distanceKm + ' km' : '—' }}</b></div>
+            }
+            <div><small>Sous-catégorie</small><b>{{ p.sousCategorie || '—' }}</b></div>
+            <div><small>Adresse</small><b>{{ p.adresse || '—' }}</b></div>
+            @if (p.categorie !== 'CIRCUIT') {
+              <div><small>Point de rendez-vous</small><b>{{ p.pointRendezVous || '—' }}</b></div>
+            }
+            <div><small>Prix enfant</small><b>{{ p.prixEnfant != null ? p.prixEnfant + ' TND' : '—' }}</b></div>
+            <div><small>Âge minimum</small><b>{{ p.ageMinimum != null ? p.ageMinimum + ' ans' : 'Aucun' }}</b></div>
+            <div><small>Accessible PMR</small><b>{{ p.accessiblePMR ? 'Oui' : 'Non' }}</b></div>
+            <div class="wide"><small>Inclus</small>
+              @if (liste(p.inclus).length) { <ul class="ok">@for (x of liste(p.inclus); track x) { <li>{{ x }}</li> }</ul> } @else { <b>—</b> }</div>
+            <div class="wide"><small>Non inclus</small>
+              @if (liste(p.nonInclus).length) { <ul class="ko">@for (x of liste(p.nonInclus); track x) { <li>{{ x }}</li> }</ul> } @else { <b>—</b> }</div>
+            <div class="wide"><small>Équipement conseillé</small><b>{{ p.equipement || '—' }}</b></div>
+            <div class="wide"><small>Conditions</small><b>{{ p.conditions || '—' }}</b></div>
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>{{ prestataire ? 'Mes offres qui incluent ce produit' : 'Offres qui incluent ce produit' }}</h2></div>
+        <div class="card-b">
+          @for (o of offres(); track o.idOffre) {
+            <a class="offer" [routerLink]="[ctx.base, 'offres', o.idOffre, 'modifier']">
+              <b>{{ o.titre }}</b><span class="money">{{ o.prixGlobal }} TND</span><span class="badge" [class]="o.statut">{{ statutLabel(o.statut) }}</span>
+            </a>
+          } @empty {
+            <p class="muted">Ce produit n’est inclus dans aucune offre.</p>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+} @else {
+  <div class="card empty">
+    <b>Produit introuvable</b>
+    Il n’existe pas ou ne vous appartient pas. <a [routerLink]="listeRetour()" class="link">Retour à la liste</a>
+  </div>
+}

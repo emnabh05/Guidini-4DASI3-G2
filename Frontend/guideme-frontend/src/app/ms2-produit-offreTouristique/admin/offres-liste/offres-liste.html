@@ -1,0 +1,105 @@
+<div class="crumbs">
+  @if (prestataire) {
+    <a routerLink="/prestataire">Accueil</a> › <b>Offres touristiques</b>
+  } @else {
+    <a routerLink="/admin">Accueil</a> › <span>Produits & Activités</span> › <b>Offres touristiques</b>
+  }
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>
+      <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>
+      Offres touristiques
+    </h1>
+    <p>{{ compteurs()['TOUS'] }} offre(s) · des packs à prix global qui regroupent des activités et des circuits publiés</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" [routerLink]="[ctx.base, 'offres', 'nouvelle']">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Nouvelle offre
+    </a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+      <input class="input" type="search" [placeholder]="prestataire ? 'Rechercher une offre ou un produit…' : 'Rechercher une offre, un produit, un prestataire…'"
+        [value]="recherche()" (input)="recherche.set($any($event.target).value)" aria-label="Rechercher" />
+    </div>
+    <div class="tabs">
+      <button type="button" [class.on]="statut() === 'TOUS'" (click)="statut.set('TOUS')">Toutes<span>{{ compteurs()['TOUS'] }}</span></button>
+      @for (s of statuts; track s.value) {
+        <button type="button" [class.on]="statut() === s.value" (click)="statut.set(s.value)">{{ s.label }}<span>{{ compteurs()[s.value] ?? 0 }}</span></button>
+      }
+    </div>
+    <div class="count">{{ liste().length }} résultat(s)</div>
+  </div>
+
+  @if (liste().length) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Offre</th>
+            <th>Produits inclus</th>
+            <th>Période de validité</th>
+            <th>Prix global</th>
+            <th>Statut</th>
+            <th class="r">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of liste(); track o.idOffre) {
+            <tr>
+              <td>
+                <div class="prod" style="min-width: 190px">
+                  <div>
+                    <a [routerLink]="lien(o)">{{ o.titre || 'Sans titre' }}</a>
+                    @if (!prestataire) { <small>{{ o.prestataire }}</small> }
+                  </div>
+                </div>
+              </td>
+              <td>
+                @for (p of produits(o); track p.idProduit) {
+                  <a class="badge" [class]="p.categorie" [routerLink]="lienProduit(p)" [title]="p.titre">{{ p.titre }}</a>
+                } @empty { <span class="muted">Aucun</span> }
+              </td>
+              <td class="muted nw">
+                @if (o.dateDebut) { {{ o.dateDebut | date: 'dd/MM/yy' }} → {{ o.dateFin | date: 'dd/MM/yy' }} } @else { — }
+              </td>
+              <td class="money">{{ o.prixGlobal != null ? o.prixGlobal + ' TND' : '—' }}</td>
+              <td><span class="badge" [class]="o.statut">{{ statutLabel(o.statut) }}</span></td>
+              <td>
+                <div class="row-actions">
+                  @if (!prestataire && o.statut === 'EN_ATTENTE') {
+                    <button type="button" class="btn sm success" (click)="accepter(o)">Accepter</button>
+                    <button type="button" class="btn sm danger" (click)="refuser(o)">Refuser</button>
+                  } @else if (peutPublier(o)) {
+                    <button type="button" class="btn sm success" (click)="publier(o)">Publier</button>
+                  } @else if (prestataire && modifiable(o.statut)) {
+                    <button type="button" class="btn sm blue" (click)="soumettre(o)">Soumettre</button>
+                  }
+                  <a class="btn sm icon" [routerLink]="lien(o)" [title]="modifiable(o.statut) ? 'Modifier' : 'Consulter'" [attr.aria-label]="modifiable(o.statut) ? 'Modifier' : 'Consulter'">
+                    @if (modifiable(o.statut)) { <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg> } @else { <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg> }
+                  </a>
+                  <button type="button" class="btn sm icon" (click)="dupliquer(o)" title="Dupliquer" aria-label="Dupliquer"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg></button>
+                  @if (o.statut !== 'ARCHIVEE') {
+                    <button type="button" class="btn sm icon danger" (click)="archiver(o)" title="Archiver" aria-label="Archiver"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg></button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="empty">
+      <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>
+      <b>Aucune offre</b>
+      Créez une offre pour regrouper des produits publiés à un prix global.
+    </div>
+  }
+</section>
