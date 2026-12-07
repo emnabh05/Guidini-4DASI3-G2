@@ -38,6 +38,13 @@ public class ProduitController {
                 AccesUtilisateur.gestionnaire(request)));
     }
 
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<Produit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.produits(service.consulterTout());
+    }
+
     @GetMapping("/demandes-publication")
     @Transactional(readOnly = true)
     public List<Produit> consulterDemandes(HttpServletRequest request) {
@@ -63,6 +70,13 @@ public class ProduitController {
             HttpServletRequest request) {
         verifierAcces(id, request);
         return ChargementReponse.produit(service.modifierProduit(id, donnees));
+    }
+
+    @PutMapping("/{id}/complet")
+    public Produit modifierAvecEtapes(@PathVariable Long id, @RequestBody Produit donnees,
+            HttpServletRequest request) {
+        verifierAcces(id, request);
+        return ChargementReponse.produit(service.modifierAvecEtapes(id, donnees));
     }
 
     @PostMapping("/{id}/dupliquer")

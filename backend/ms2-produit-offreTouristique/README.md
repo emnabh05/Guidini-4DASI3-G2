@@ -60,3 +60,23 @@ authentifié : ils ne constituent pas des tests de validation JWT.
 
 Les tests couvrent les services, les réponses HTTP, les permissions, la
 sérialisation JSON des relations et la suppression persistée des étapes.
+
+## Liaison avec l'application Angular
+
+Démarrer MS2 avec le profil `dev` (dans IntelliJ : *Active profiles* = `dev`), ou :
+
+```
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Le profil `dev` :
+
+- charge le catalogue de démonstration si la base est vide ;
+- simule l'utilisateur avec les en-têtes `X-Dev-User` et `X-Dev-Role`, **en attendant MS1**.
+  N'importe qui peut alors se déclarer administrateur : à ne jamais utiliser en production.
+
+Sans ce profil, la consultation publique fonctionne, mais les routes de gestion répondent 401.
+
+À faire pour brancher MS1 : Spring Security + JWT dans MS2, enregistrer le jeton sous
+`localStorage.token` à la connexion (Angular l'envoie déjà), remplacer `ouvrirEspace` et
+`NOMS` dans `ms1-users/session.ts`, puis supprimer `dev/AuthentificationDev.java`.
