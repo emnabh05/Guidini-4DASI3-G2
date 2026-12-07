@@ -34,16 +34,20 @@
     <section class="card">
       <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>Type de produit</h2></div>
       <div class="card-b">
-        <div class="choice">
-          <button type="button" [class.on]="!estCircuit" (click)="changerCategorie('ACTIVITE')" [disabled]="edition">
-            <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
-            <span><b>Activité</b><small>Une expérience de quelques heures (visite, excursion, randonnée…)</small></span>
-          </button>
-          <button type="button" [class.on]="estCircuit" (click)="changerCategorie('CIRCUIT')" [disabled]="edition">
-            <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 100-4 2 2 0 000 4zM18 9a2 2 0 100-4 2 2 0 000 4zM6 15V9a4 4 0 014-4h2M18 9v6a4 4 0 01-4 4h-2" /></svg>
-            <span><b>Circuit</b><small>Un programme sur plusieurs jours, avec des étapes</small></span>
-          </button>
-        </div>
+        @if (typeImpose) {
+          <span class="badge" [class]="p.categorie">{{ estCircuit ? 'Circuit' : 'Activité' }}</span>
+        } @else {
+          <div class="choice">
+            <button type="button" [class.on]="!estCircuit" (click)="changerCategorie('ACTIVITE')" [disabled]="edition">
+              <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+              <span><b>Activité</b><small>Une expérience de quelques heures (visite, excursion, randonnée…)</small></span>
+            </button>
+            <button type="button" [class.on]="estCircuit" (click)="changerCategorie('CIRCUIT')" [disabled]="edition">
+              <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 100-4 2 2 0 000 4zM18 9a2 2 0 100-4 2 2 0 000 4zM6 15V9a4 4 0 014-4h2M18 9v6a4 4 0 01-4 4h-2" /></svg>
+              <span><b>Circuit</b><small>Un programme sur plusieurs jours, avec des étapes</small></span>
+            </button>
+          </div>
+        }
       </div>
     </section>
 
@@ -258,13 +262,28 @@
         <div class="field">
           <span class="lbl">Photo principale</span>
           <div class="pics">
-            @for (img of images; track img) {
-              <button type="button" [class.on]="p.imagePrincipale === img" (click)="p.imagePrincipale = img" [attr.aria-label]="img">
-                <img [src]="img" alt="" />
-              </button>
+            @for (img of vignettes; track img) {
+              <span class="pic">
+                <button type="button" [class.on]="p.imagePrincipale === img" (click)="p.imagePrincipale = img" [attr.aria-label]="'Choisir la photo ' + ($index + 1)">
+                  <img [src]="img" alt="" />
+                </button>
+                @if (p.imagePrincipale === img) {
+                  <button type="button" class="suppr" (click)="p.imagePrincipale = ''" aria-label="Supprimer la photo" title="Supprimer la photo">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                  </button>
+                }
+              </span>
             }
             <input class="input" [(ngModel)]="p.imagePrincipale" name="img" placeholder="… ou collez l’URL d’une image" />
           </div>
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px">
+            <input #fichier type="file" accept="image/*" hidden (change)="importer(fichier)" />
+            <button type="button" class="btn blue" [disabled]="envoi()" (click)="fichier.click()">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg> {{ envoi() ? 'Envoi en cours…' : 'Importer une image' }}
+            </button>
+            <small>Les grandes photos sont réduites automatiquement.</small>
+          </div>
+          @if (erreurImage(); as message) { <small role="alert" style="color: #d93025">{{ message }}</small> }
         </div>
         <div class="field c6">
           <label for="inc">Inclus</label>
@@ -320,14 +339,20 @@
             {{ erreur() }}
           </div>
         }
-        <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
-          <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
-        </button>
+        @if (prestataire) {
+          <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
+          </button>
+        } @else if (publicationDirecte) {
+          <button type="button" class="btn primary" (click)="ajouter()" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
+          </button>
+        }
         <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
           <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
         </button>
         <a class="btn" [routerLink]="annuler">Annuler</a>
-        <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour la soumission. Un brouillon peut rester incomplet.
+        <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour {{ prestataire ? 'la soumission' : 'la publication' }}. Un brouillon peut rester incomplet.
           @if (prestataire) { Après soumission, l’administrateur valide votre produit avant qu’il soit visible par les touristes. }</p>
       </div>
     </section>

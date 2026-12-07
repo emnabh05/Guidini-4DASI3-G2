@@ -2,8 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CatalogueStore, trierEtapes, validerProduit } from '../catalogue.store';
-import { CATALOGUE_CTX } from '../catalogue.context';
+import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { CategorieProduit, DIFFICULTES, EtapeCircuit, LANGUES, Produit, dureeLabel, statutLabel } from '../catalogue.model';
+import { reduireImage } from './reduire-image';
 
 /** Création (/produits/nouveau?categorie=) et modification (/produits/:id/modifier) d'une activité ou d'un circuit. */
 @Component({
@@ -24,6 +25,34 @@ export class ProduitForm {
   readonly dureeLabel = dureeLabel;
   readonly statutLabel = statutLabel;
   readonly images = ['/img/carthage.jpg', '/img/sahara.jpg', '/img/sidi.jpg', '/img/aindraham.jpg'];
+  /** Photo en cours d'envoi, et message si elle est refusée. */
+  readonly envoi = signal(false);
+  readonly erreurImage = signal<string | null>(null);
+
+  /** Les photos proposées, plus celle du produit si elle vient d'ailleurs. */
+  get vignettes() {
+    const choisie = this.p.imagePrincipale;
+    return choisie && !this.images.includes(choisie) ? [...this.images, choisie] : this.images;
+  }
+
+  async importer(champ: HTMLInputElement) {
+    const fichier = champ.files?.[0];
+    champ.value = ''; // permet de rechoisir le même fichier
+    if (!fichier) return;
+    this.erreurImage.set(null);
+    this.envoi.set(true);
+    try {
+      this.p.imagePrincipale = await this.store.envoyerImage(await reduireImage(fichier));
+    } catch (e) {
+      const err = e as { status?: number; message?: string; error?: { detail?: string } };
+      this.erreurImage.set(
+        err.status === undefined ? (err.message ?? 'Envoi impossible.')
+          : (err.error?.detail ?? `Envoi impossible (${err.status}). Vérifiez que MS2 est démarré et à jour.`),
+      );
+    } finally {
+      this.envoi.set(false);
+    }
+  }
 
   p: Produit;
   readonly edition: boolean;
@@ -49,6 +78,11 @@ export class ProduitForm {
     }
     this.verrouille = this.edition && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
     this.etape = this.etapeVide(1);
+  }
+
+  /** Vrai si la page d'origine a déjà fixé le type (?categorie=) ou s'il s'agit d'une modification. */
+  get typeImpose() {
+    return this.edition || this.route.snapshot.queryParamMap.has('categorie');
   }
 
   get estCircuit() {
@@ -151,6 +185,30 @@ export class ProduitForm {
     if (champ === 'duree') return this.estCircuit ? this.p.dureeJours == null : this.p.dureeMinutes == null;
     const v = this.p[champ];
     return v == null || (typeof v === 'string' && !v.trim());
+  }
+
+  /** L'administration publie directement ses propres produits (règle MS2). */
+  get publicationDirecte() {
+    return !this.prestataire && (!this.edition || this.p.prestataire === ADMIN_PROPRIETAIRE);
+  }
+
+  /** « Ajouter » côté admin : enregistre puis publie, sans demande de validation. */
+  async ajouter() {
+    this.tente.set(true);
+    try {
+      validerProduit(this.p, true);
+    } catch (e) {
+      this.erreur.set((e as Error).message);
+      return;
+    }
+    this.erreur.set(null);
+    const nouveau = !this.edition;
+    const ok = await this.store.essayer(
+      async () => this.store.publierProduit(await this.store.enregistrerProduit(this.p, false)),
+      nouveau ? 'Produit ajouté et publié.' : 'Produit publié.',
+    );
+    if (ok) this.router.navigate([this.ctx.base, 'produits', this.p.idProduit]);
+    else this.erreur.set(this.store.toast()?.texte ?? 'Ajout impossible.');
   }
 
   async enregistrer(soumettre: boolean) {

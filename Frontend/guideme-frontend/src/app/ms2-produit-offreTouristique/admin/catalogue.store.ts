@@ -125,6 +125,13 @@ export class CatalogueStore {
     return copie.idProduit;
   }
 
+  /** Envoie une photo à MS2 et retourne son adresse. */
+  async envoyerImage(fichier: File): Promise<string> {
+    const corps = new FormData();
+    corps.append('fichier', fichier);
+    return (await this.envoyer<{ url: string }>('post', '/images', corps)).url;
+  }
+
   // ---------- Offres ----------
 
   offre(id: number) {
