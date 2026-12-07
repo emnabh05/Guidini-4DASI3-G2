@@ -63,7 +63,7 @@ export class Prestataire {
   ];
 
   actions: { label: string[]; primary?: boolean; link?: string; query?: Record<string, string>; paths: string[] }[] = [
-    { label: ['Ajouter', 'un produit'], primary: true, link: '/prestataire/produits/nouveau', query: { categorie: 'ACTIVITE' }, paths: ['M12 3v18M3 12h18'] },
+    { label: ['Ajouter', 'un produit'], primary: true, link: '/prestataire/produits/nouveau', paths: ['M12 3v18M3 12h18'] },
     { label: ['Créer', 'une offre'], link: '/prestataire/offres/nouvelle', paths: ['M12 3l9 5-9 5-9-5z', 'M3 12.5l9 5 9-5', 'M3 17l9 5 9-5'] },
     { label: ['Publier', 'une mission'], paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18M11 13v2h2v-2'] },
     { label: ['Consulter', 'mes réservations'], paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },

@@ -111,7 +111,7 @@
         }
         @if (nonPublies.length) {
           <div class="alert warn"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
-            {{ nonPublies.length }} produit(s) non publié(s) : l’offre peut être enregistrée en brouillon, mais pas soumise.</div>
+            {{ nonPublies.length }} produit(s) non publié(s) : l’offre peut être enregistrée en brouillon, mais pas {{ prestataire ? 'soumise' : 'publiée' }}.</div>
         }
       </div>
     </section>
@@ -130,9 +130,15 @@
           @if (erreur()) {
             <div class="alert error"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>{{ erreur() }}</div>
           }
-          <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
-            <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
-          </button>
+          @if (prestataire) {
+            <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
+              <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
+            </button>
+          } @else if (publicationDirecte) {
+            <button type="button" class="btn primary" (click)="ajouter()" [disabled]="verrouille">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
+            </button>
+          }
           <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">Enregistrer comme brouillon</button>
         }
         <a class="btn" [routerLink]="retour">{{ verrouille ? 'Retour' : 'Annuler' }}</a>

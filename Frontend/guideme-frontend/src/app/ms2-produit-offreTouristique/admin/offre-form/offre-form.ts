@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { CatalogueStore } from '../catalogue.store';
-import { CATALOGUE_CTX } from '../catalogue.context';
+import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { OffreProduit, Produit, dureeLabel, statutLabel } from '../catalogue.model';
 
 /** Création (/offres/nouvelle) et modification ou consultation (/offres/:id/modifier) d'une offre touristique. */
@@ -84,6 +84,25 @@ export class OffreForm {
     if (this.verrouille) return;
     const ids = this.o.produitIds;
     this.o.produitIds = ids.includes(p.idProduit) ? ids.filter((x) => x !== p.idProduit) : [...ids, p.idProduit];
+  }
+
+  /** L'administration publie directement ses propres offres (règle MS2). */
+  get publicationDirecte() {
+    return !this.prestataire && (!this.edition || this.o.prestataire === ADMIN_PROPRIETAIRE);
+  }
+
+  /** « Ajouter » côté admin : enregistre puis publie, sans demande de validation. */
+  async ajouter() {
+    const ok = await this.store.essayer(
+      async () => this.store.publierOffre(await this.store.enregistrerOffre(this.o, false)),
+      this.edition ? 'Offre publiée.' : 'Offre ajoutée et publiée.',
+    );
+    if (ok) {
+      this.erreur.set(null);
+      this.router.navigateByUrl(this.retour);
+    } else {
+      this.erreur.set(this.store.toast()?.texte ?? 'Ajout impossible.');
+    }
   }
 
   async enregistrer(soumettre: boolean) {

@@ -26,7 +26,12 @@
   button { width: 86px; height: 62px; padding: 0; border-radius: 10px; border: 2px solid transparent; overflow: hidden; background: none; cursor: pointer;
     img { width: 100%; height: 100%; object-fit: cover; display: block; }
     &.on { border-color: #f26a1b; box-shadow: 0 0 0 3px rgba(242,106,27,.2); } }
-  .input { flex: 1 1 220px; } }
+  .input { flex: 1 1 220px; }
+  .pic { position: relative; display: block; }
+  .pic .suppr { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; display: grid; place-items: center;
+    border: 2px solid #fff; border-radius: 50%; background: #d93025; color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+    svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    &:hover { background: #b3261e; } } }
 
 /* Aperçu */
 .preview { overflow: hidden;
