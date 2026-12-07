@@ -1,3 +1,4 @@
+import { Dialogues } from '../../../core/dialogue/dialogue.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -12,6 +13,7 @@ import { OffreProduit, Produit, STATUTS, StatutPublication, statutLabel } from '
   templateUrl: './offres-liste.html',
 })
 export class OffresListe {
+  private readonly dialogues = inject(Dialogues);
   private readonly router = inject(Router);
   readonly store = inject(CatalogueStore);
   readonly ctx = inject(CATALOGUE_CTX);
@@ -70,8 +72,10 @@ export class OffresListe {
     this.store.essayer(() => this.store.accepterOffre(o.idOffre), 'Offre acceptée et publiée.');
   }
 
-  refuser(o: OffreProduit) {
-    const motif = prompt(`Motif du refus de « ${o.titre} » :`);
+  async refuser(o: OffreProduit) {
+    const motif = await this.dialogues.saisir({
+      titre: 'Refuser cette offre ?', message: `« ${o.titre} » sera renvoyée au prestataire.`, champ: 'Motif du refus', bouton: 'Refuser', danger: true,
+    });
     if (motif !== null) this.store.essayer(() => this.store.refuserOffre(o.idOffre, motif), 'Offre refusée.');
   }
 
@@ -79,13 +83,16 @@ export class OffresListe {
     this.store.essayer(() => this.store.publierOffre(o.idOffre), 'Offre publiée.');
   }
 
-  archiver(o: OffreProduit) {
-    if (confirm(`Archiver l’offre « ${o.titre} » ?`)) this.store.essayer(() => this.store.archiverOffre(o.idOffre), 'Offre archivée.');
+  async archiver(o: OffreProduit) {
+    const oui = await this.dialogues.confirmer({
+      titre: 'Archiver cette offre ?', message: `« ${o.titre} » ne sera plus visible par les touristes.`, bouton: 'Archiver', danger: true,
+    });
+    if (oui) this.store.essayer(() => this.store.archiverOffre(o.idOffre), 'Offre archivée.');
   }
 
-  dupliquer(o: OffreProduit) {
+  async dupliquer(o: OffreProduit) {
     let id = 0;
-    if (this.store.essayer(() => (id = this.store.dupliquerOffre(o.idOffre)), 'Copie créée en brouillon.')) {
+    if (await this.store.essayer(async () => (id = await this.store.dupliquerOffre(o.idOffre)), 'Copie créée en brouillon.')) {
       this.router.navigate([this.ctx.base, 'offres', id, 'modifier']);
     }
   }

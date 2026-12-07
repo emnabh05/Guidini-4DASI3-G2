@@ -1,3 +1,4 @@
+import { Dialogues } from '../../../core/dialogue/dialogue.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,6 +18,7 @@ import { CategorieProduit, Produit, STATUTS, StatutPublication, dureeLabel, stat
   templateUrl: './produits-liste.html',
 })
 export class ProduitsListe {
+  private readonly dialogues = inject(Dialogues);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly store = inject(CatalogueStore);
@@ -80,16 +82,17 @@ export class ProduitsListe {
     this.store.essayer(() => this.store.soumettreProduit(p.idProduit), 'Envoyé à l’administrateur pour validation.');
   }
 
-  dupliquer(p: Produit) {
+  async dupliquer(p: Produit) {
     let nouvelId = 0;
-    if (this.store.essayer(() => (nouvelId = this.store.dupliquerProduit(p.idProduit)), 'Copie créée en brouillon.')) {
+    if (await this.store.essayer(async () => (nouvelId = await this.store.dupliquerProduit(p.idProduit)), 'Copie créée en brouillon.')) {
       this.router.navigate([this.ctx.base, 'produits', nouvelId, 'modifier']);
     }
   }
 
-  archiver(p: Produit) {
-    if (confirm(`Archiver « ${p.titre} » ? Il ne sera plus visible par les touristes.`)) {
-      this.store.essayer(() => this.store.archiverProduit(p.idProduit), 'Produit archivé.');
-    }
+  async archiver(p: Produit) {
+    const oui = await this.dialogues.confirmer({
+      titre: 'Archiver ce produit ?', message: `« ${p.titre} » ne sera plus visible par les touristes.`, bouton: 'Archiver', danger: true,
+    });
+    if (oui) this.store.essayer(() => this.store.archiverProduit(p.idProduit), 'Produit archivé.');
   }
 }

@@ -1,3 +1,4 @@
+import { Dialogues } from '../../../core/dialogue/dialogue.service';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -13,6 +14,7 @@ import { EtapeCircuit, dureeLabel, statutLabel } from '../catalogue.model';
   styleUrl: './produit-detail.scss',
 })
 export class ProduitDetail {
+  private readonly dialogues = inject(Dialogues);
   private readonly router = inject(Router);
   readonly store = inject(CatalogueStore);
   readonly ctx = inject(CATALOGUE_CTX);
@@ -63,21 +65,23 @@ export class ProduitDetail {
   accepter() { this.store.essayer(() => this.store.accepterProduit(this.id()), 'Produit accepté et publié.'); }
   publier() { this.store.essayer(() => this.store.publierProduit(this.id()), 'Produit publié.'); }
 
-  archiver() {
-    if (confirm('Archiver ce produit ? Il ne sera plus visible par les touristes.')) {
-      this.store.essayer(() => this.store.archiverProduit(this.id()), 'Produit archivé.');
-    }
+  async archiver() {
+    const id = this.id();
+    const oui = await this.dialogues.confirmer({
+      titre: 'Archiver ce produit ?', message: `« ${this.p()?.titre} » ne sera plus visible par les touristes.`, bouton: 'Archiver', danger: true,
+    });
+    if (oui) this.store.essayer(() => this.store.archiverProduit(id), 'Produit archivé.');
   }
 
-  refuser() {
-    if (this.store.essayer(() => this.store.refuserProduit(this.id(), this.motif()), 'Produit refusé, le prestataire sera notifié.')) {
+  async refuser() {
+    if (await this.store.essayer(() => this.store.refuserProduit(this.id(), this.motif()), 'Produit refusé, le prestataire sera notifié.')) {
       this.motif.set('');
     }
   }
 
-  dupliquer() {
+  async dupliquer() {
     let nouvelId = 0;
-    if (this.store.essayer(() => (nouvelId = this.store.dupliquerProduit(this.id())), 'Copie créée en brouillon.')) {
+    if (await this.store.essayer(async () => (nouvelId = await this.store.dupliquerProduit(this.id())), 'Copie créée en brouillon.')) {
       this.router.navigate([this.ctx.base, 'produits', nouvelId, 'modifier']);
     }
   }

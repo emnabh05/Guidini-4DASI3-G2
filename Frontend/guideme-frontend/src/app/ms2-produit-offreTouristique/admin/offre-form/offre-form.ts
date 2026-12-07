@@ -86,10 +86,10 @@ export class OffreForm {
     this.o.produitIds = ids.includes(p.idProduit) ? ids.filter((x) => x !== p.idProduit) : [...ids, p.idProduit];
   }
 
-  enregistrer(soumettre: boolean) {
+  async enregistrer(soumettre: boolean) {
     let id = 0;
-    const ok = this.store.essayer(
-      () => (id = this.store.enregistrerOffre(this.o, soumettre)),
+    const ok = await this.store.essayer(
+      async () => (id = await this.store.enregistrerOffre(this.o, soumettre)),
       soumettre ? 'Offre envoyée à la validation.' : 'Brouillon enregistré.',
     );
     if (ok) {
@@ -100,11 +100,11 @@ export class OffreForm {
     }
   }
 
-  accepter() {
-    if (this.store.essayer(() => this.store.accepterOffre(this.o.idOffre), 'Offre acceptée et publiée.')) this.router.navigateByUrl(this.retour);
+  async accepter() {
+    if (await this.store.essayer(() => this.store.accepterOffre(this.o.idOffre), 'Offre acceptée et publiée.')) this.router.navigateByUrl(this.retour);
   }
 
-  refuser() {
-    if (this.store.essayer(() => this.store.refuserOffre(this.o.idOffre, this.motif()), 'Offre refusée.')) this.router.navigateByUrl(this.retour);
+  async refuser() {
+    if (await this.store.essayer(() => this.store.refuserOffre(this.o.idOffre, this.motif()), 'Offre refusée.')) this.router.navigateByUrl(this.retour);
   }
 }
