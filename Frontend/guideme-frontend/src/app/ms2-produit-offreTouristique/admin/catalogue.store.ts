@@ -1,20 +1,24 @@
-import { Injectable, computed, signal } from '@angular/core';
-import { CategorieProduit, EtapeCircuit, OffreProduit, Produit, StatutPublication } from './catalogue.model';
-import { OFFRES_DEMO, PRODUITS_DEMO } from './catalogue.demo';
-import { ADMIN_PROPRIETAIRE } from './catalogue.context';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { NOMS, Session } from '../../ms1-users/session';
+import { MS2_URL } from '../api';
+import { CategorieProduit, EtapeCircuit, OffreProduit, Produit } from './catalogue.model';
 
-/**
- * Catalogue côté front (données de démonstration enregistrées dans le navigateur).
- * Les méthodes reprennent les endpoints de MS2 (/api/produits, /api/offres) et les
- * règles de ValidationMetier.java : il suffira de remplacer le stockage local par
- * des appels HttpClient quand l'authentification MS1 sera branchée.
- */
+/** Réponses de MS2 : les champs vides valent null et une offre contient ses produits. */
+type ProduitApi = Produit & { proprietaireId?: number };
+type OffreApi = Omit<OffreProduit, 'produitIds'> & { proprietaireId?: number; produits: ProduitApi[] };
+
+/** Catalogue relié au microservice MS2 (/api/produits, /api/offres). */
 @Injectable({ providedIn: 'root' })
 export class CatalogueStore {
-  private static readonly KEY = 'guidini.ms2.catalogue.v2';
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(Session);
 
   readonly produits = signal<Produit[]>([]);
   readonly offres = signal<OffreProduit[]>([]);
+  /** Renseigné quand le dernier chargement a échoué. */
+  readonly erreur = signal<string | null>(null);
 
   readonly activites = computed(() => this.produits().filter((p) => p.categorie === 'ACTIVITE'));
   readonly circuits = computed(() => this.produits().filter((p) => p.categorie === 'CIRCUIT'));
@@ -27,10 +31,6 @@ export class CatalogueStore {
   readonly toast = signal<{ texte: string; type: 'ok' | 'error' } | null>(null);
   private toastTimer?: ReturnType<typeof setTimeout>;
 
-  constructor() {
-    this.charger();
-  }
-
   notifier(texte: string, type: 'ok' | 'error' = 'ok') {
     clearTimeout(this.toastTimer);
     this.toast.set({ texte, type });
@@ -38,14 +38,40 @@ export class CatalogueStore {
   }
 
   /** Exécute une action métier et affiche le succès ou l'erreur. */
-  essayer(action: () => void, succes: string): boolean {
+  async essayer(action: () => Promise<unknown>, succes: string): Promise<boolean> {
     try {
-      action();
+      await action();
       this.notifier(succes);
       return true;
     } catch (e) {
-      this.notifier((e as Error).message, 'error');
+      this.notifier(message(e), 'error');
       return false;
+    }
+  }
+
+  /** Charge ce que l'utilisateur courant a le droit de voir. */
+  async charger(): Promise<void> {
+    const role = this.session.utilisateur()?.role;
+    try {
+      if (role === 'ADMIN') {
+        const [p, o] = await Promise.all([this.get<ProduitApi[]>('/produits/gestion'), this.get<OffreApi[]>('/offres/gestion')]);
+        this.remplacer(p, o);
+      } else if (role === 'PRESTATAIRE') {
+        // Les publications de tous, plus tous mes éléments quel que soit leur statut.
+        const [p, o, mesP, mesO] = await Promise.all([
+          this.get<ProduitApi[]>('/produits'), this.get<OffreApi[]>('/offres'),
+          this.get<ProduitApi[]>('/produits/mes-publications'), this.get<OffreApi[]>('/offres/mes-publications'),
+        ]);
+        this.remplacer(fusionner(p, mesP, (x) => x.idProduit), fusionner(o, mesO, (x) => x.idOffre));
+      } else {
+        const [p, o] = await Promise.all([this.get<ProduitApi[]>('/produits'), this.get<OffreApi[]>('/offres')]);
+        this.remplacer(p, o);
+      }
+      this.erreur.set(null);
+    } catch (e) {
+      this.remplacer([], []);
+      this.erreur.set(message(e));
+      this.notifier(message(e), 'error');
     }
   }
 
@@ -67,77 +93,37 @@ export class CatalogueStore {
     };
   }
 
-  /** POST /api/produits (id = 0) ou PUT /api/produits/{id}. Retourne l'id enregistré. */
-  enregistrerProduit(p: Produit, soumettre: boolean): number {
-    if (p.idProduit) {
-      const actuel = this.produit(p.idProduit);
-      if (actuel) this.modifiable(actuel.statut);
-    }
+  /** Crée ou modifie, puis soumet si demandé. Retourne l'id enregistré. */
+  async enregistrerProduit(p: Produit, soumettre: boolean): Promise<number> {
     validerProduit(p, soumettre);
-    const now = new Date().toISOString();
-    const copie: Produit = structuredClone({ ...p, updatedAt: now, statut: soumettre ? 'EN_ATTENTE' : p.idProduit ? p.statut : 'BROUILLON' });
-    copie.etapes = trierEtapes(copie.etapes);
-    if (soumettre) copie.motifRefus = undefined;
-    if (!copie.idProduit) {
-      copie.idProduit = this.prochainId(this.produits().map((x) => x.idProduit));
-      copie.createdAt = now;
-      this.produits.update((l) => [copie, ...l]);
+    const corps = corpsProduit(p);
+    if (p.idProduit) {
+      await this.envoyer('put', `/produits/${p.idProduit}/complet`, corps);
     } else {
-      this.produits.update((l) => l.map((x) => (x.idProduit === copie.idProduit ? copie : x)));
+      // L'id est gardé tout de suite : si la soumission échoue, un second essai modifie au lieu de recréer.
+      p.idProduit = (await this.envoyer<ProduitApi>('post', '/produits', corps)).idProduit;
     }
-    this.sauver();
+    try {
+      if (soumettre) await this.envoyer('post', `/produits/${p.idProduit}/soumettre`);
+    } finally {
+      await this.charger();
+    }
+    return p.idProduit;
+  }
+
+  soumettreProduit(id: number) { return this.action('post', `/produits/${id}/soumettre`); }
+  accepterProduit(id: number) { return this.action('post', `/produits/${id}/accepter`); }
+  refuserProduit(id: number, motif: string) { return this.action('post', `/produits/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
+  publierProduit(id: number) { return this.action('post', `/produits/${id}/publier`); }
+  /** MS2 n'a pas de suppression : on archive. */
+  archiverProduit(id: number) { return this.action('patch', `/produits/${id}/archiver`); }
+
+  /** La copie repart en brouillon. */
+  async dupliquerProduit(id: number): Promise<number> {
+    const copie = await this.envoyer<ProduitApi>('post', `/produits/${id}/dupliquer`);
+    await this.charger();
     return copie.idProduit;
   }
-
-  /** POST /api/produits/{id}/soumettre */
-  soumettreProduit(id: number) {
-    const p = this.exiger(this.produit(id));
-    this.modifiable(p.statut);
-    validerProduit(p, true);
-    this.statutProduit(id, 'EN_ATTENTE');
-  }
-
-  /** POST /api/produits/{id}/accepter */
-  accepterProduit(id: number) {
-    enAttente(this.exiger(this.produit(id)).statut);
-    this.statutProduit(id, 'PUBLIEE');
-  }
-
-  /** POST /api/produits/{id}/refuser?motif= */
-  refuserProduit(id: number, motif: string) {
-    enAttente(this.exiger(this.produit(id)).statut);
-    exiger(!!motif?.trim(), 'Le motif du refus est obligatoire.');
-    this.statutProduit(id, 'REFUSEE', motif.trim());
-  }
-
-  /** POST /api/produits/{id}/publier : réservé aux produits créés par l'administration (règle MS2). */
-  publierProduit(id: number) {
-    const p = this.exiger(this.produit(id));
-    exiger(p.prestataire === ADMIN_PROPRIETAIRE, 'Publication directe réservée aux produits de l’administration : ce produit doit passer par la validation.');
-    exiger(p.statut === 'BROUILLON' || p.statut === 'REFUSEE', 'Seul un brouillon peut être publié directement.');
-    validerProduit(p, true);
-    this.statutProduit(id, 'PUBLIEE');
-  }
-
-  /** PATCH /api/produits/{id}/archiver (MS2 n'a pas de suppression : on archive). */
-  archiverProduit(id: number) {
-    exiger(this.exiger(this.produit(id)).statut !== 'ARCHIVEE', 'Ce produit est déjà archivé.');
-    this.statutProduit(id, 'ARCHIVEE');
-  }
-
-  /** POST /api/produits/{id}/dupliquer : la copie repart en brouillon. */
-  dupliquerProduit(id: number): number {
-    const src = this.exiger(this.produit(id));
-    const now = new Date().toISOString();
-    const copie: Produit = {
-      ...structuredClone(src), idProduit: this.prochainId(this.produits().map((x) => x.idProduit)),
-      titre: `${src.titre} (copie)`, statut: 'BROUILLON', motifRefus: undefined, createdAt: now, updatedAt: now,
-    };
-    this.produits.update((l) => [copie, ...l]);
-    this.sauver();
-    return copie.idProduit;
-  }
-
 
   // ---------- Offres ----------
 
@@ -154,141 +140,108 @@ export class CatalogueStore {
     };
   }
 
-  enregistrerOffre(o: OffreProduit, soumettre: boolean): number {
-    if (o.idOffre) {
-      const actuel = this.offre(o.idOffre);
-      if (actuel) this.modifiable(actuel.statut);
-    }
-    this.validerOffre(o, soumettre);
-    const now = new Date().toISOString();
-    const copie: OffreProduit = structuredClone({ ...o, updatedAt: now, statut: soumettre ? 'EN_ATTENTE' : o.idOffre ? o.statut : 'BROUILLON' });
-    if (!copie.idOffre) {
-      copie.idOffre = this.prochainId(this.offres().map((x) => x.idOffre));
-      copie.createdAt = now;
-      this.offres.update((l) => [copie, ...l]);
-    } else {
-      this.offres.update((l) => l.map((x) => (x.idOffre === copie.idOffre ? copie : x)));
-    }
-    this.sauver();
-    return copie.idOffre;
-  }
-
-  accepterOffre(id: number) {
-    enAttente(this.exiger(this.offre(id)).statut);
-    this.statutOffre(id, 'PUBLIEE');
-  }
-
-  refuserOffre(id: number, motif: string) {
-    enAttente(this.exiger(this.offre(id)).statut);
-    exiger(!!motif?.trim(), 'Le motif du refus est obligatoire.');
-    this.statutOffre(id, 'REFUSEE', motif.trim());
-  }
-
-  publierOffre(id: number) {
-    const o = this.exiger(this.offre(id));
-    exiger(o.prestataire === ADMIN_PROPRIETAIRE, 'Publication directe réservée aux offres de l’administration : cette offre doit passer par la validation.');
-    exiger(o.statut === 'BROUILLON' || o.statut === 'REFUSEE', 'Seul un brouillon peut être publié directement.');
-    this.validerOffre(o, true);
-    this.statutOffre(id, 'PUBLIEE');
-  }
-
-  archiverOffre(id: number) {
-    exiger(this.exiger(this.offre(id)).statut !== 'ARCHIVEE', 'Cette offre est déjà archivée.');
-    this.statutOffre(id, 'ARCHIVEE');
-  }
-
-  /** POST /api/offres/{id}/soumettre */
-  soumettreOffre(id: number) {
-    const o = this.exiger(this.offre(id));
-    this.modifiable(o.statut);
-    this.validerOffre(o, true);
-    this.statutOffre(id, 'EN_ATTENTE');
-  }
-
-  dupliquerOffre(id: number): number {
-    const src = this.exiger(this.offre(id));
-    const now = new Date().toISOString();
-    const copie: OffreProduit = {
-      ...structuredClone(src), idOffre: this.prochainId(this.offres().map((x) => x.idOffre)),
-      titre: `${src.titre} (copie)`, statut: 'BROUILLON', motifRefus: undefined, createdAt: now, updatedAt: now,
+  async enregistrerOffre(o: OffreProduit, soumettre: boolean): Promise<number> {
+    const corps = {
+      titre: o.titre, description: o.description, prixGlobal: o.prixGlobal, dateDebut: o.dateDebut || null, dateFin: o.dateFin || null,
+      inclus: o.inclus, nonInclus: o.nonInclus, conditions: o.conditions,
     };
-    this.offres.update((l) => [copie, ...l]);
-    this.sauver();
-    return copie.idOffre;
+    try {
+      if (o.idOffre) {
+        const url = `/offres/${o.idOffre}`;
+        const actuels = (await this.envoyer<OffreApi>('put', url, corps)).produits.map((p) => p.idProduit);
+        for (const id of actuels.filter((x) => !o.produitIds.includes(x))) await this.envoyer('delete', `${url}/produits/${id}`);
+        for (const id of o.produitIds.filter((x) => !actuels.includes(x))) await this.envoyer('post', `${url}/produits/${id}`);
+      } else {
+        const produits = o.produitIds.map((idProduit) => ({ idProduit }));
+        o.idOffre = (await this.envoyer<OffreApi>('post', '/offres', { ...corps, produits })).idOffre;
+      }
+      if (soumettre) await this.envoyer('post', `/offres/${o.idOffre}/soumettre`);
+    } finally {
+      await this.charger();
+    }
+    return o.idOffre;
   }
 
+  soumettreOffre(id: number) { return this.action('post', `/offres/${id}/soumettre`); }
+  accepterOffre(id: number) { return this.action('post', `/offres/${id}/accepter`); }
+  refuserOffre(id: number, motif: string) { return this.action('post', `/offres/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
+  publierOffre(id: number) { return this.action('post', `/offres/${id}/publier`); }
+  archiverOffre(id: number) { return this.action('patch', `/offres/${id}/archiver`); }
 
-  /** Remet les données de démonstration. */
-  reinitialiser() {
-    this.produits.set(structuredClone(PRODUITS_DEMO));
-    this.offres.set(structuredClone(OFFRES_DEMO));
-    this.sauver();
+  async dupliquerOffre(id: number): Promise<number> {
+    const copie = await this.envoyer<OffreApi>('post', `/offres/${id}/dupliquer`);
+    await this.charger();
+    return copie.idOffre;
   }
 
   // ---------- Interne ----------
 
-  private validerOffre(o: OffreProduit, publication: boolean) {
-    exiger(!!o, 'Offre obligatoire.');
-    prix(o.prixGlobal);
-    exiger(!o.dateDebut || !o.dateFin || o.dateFin >= o.dateDebut, 'Dates de validité incohérentes.');
-    if (publication) {
-      texte(o.titre, 'Titre');
-      texte(o.description, 'Description');
-      exiger(o.prixGlobal != null && !!o.dateDebut && !!o.dateFin, 'Prix global et dates obligatoires.');
-      exiger(o.produitIds.length > 0, 'Une offre doit contenir au moins un produit.');
-      exiger(o.produitIds.every((id) => this.produit(id)?.statut !== 'ARCHIVEE'), 'Une offre ne peut pas contenir de produit archivé.');
-      exiger(
-        o.produitIds.every((id) => this.produit(id)?.statut === 'PUBLIEE'),
-        'Tous les produits de l’offre doivent être publiés.',
-      );
-    }
+  private get<T>(chemin: string) {
+    return firstValueFrom(this.http.get<T>(MS2_URL + chemin));
   }
 
-  private modifiable(statut: StatutPublication) {
-    if (statut !== 'BROUILLON' && statut !== 'REFUSEE') {
-      throw new Error('Seuls les brouillons et les éléments refusés sont modifiables.');
-    }
+  private envoyer<T>(methode: 'post' | 'put' | 'patch' | 'delete', chemin: string, body?: unknown) {
+    return firstValueFrom(this.http.request<T>(methode, MS2_URL + chemin, { body }));
   }
 
-  private statutProduit(id: number, statut: StatutPublication, motifRefus?: string) {
-    const now = new Date().toISOString();
-    this.produits.update((l) => l.map((p) => (p.idProduit === id ? { ...p, statut, motifRefus, updatedAt: now } : p)));
-    this.sauver();
+  private async action(methode: 'post' | 'patch', chemin: string) {
+    await this.envoyer(methode, chemin);
+    await this.charger();
   }
 
-  private statutOffre(id: number, statut: StatutPublication, motifRefus?: string) {
-    const now = new Date().toISOString();
-    this.offres.update((l) => l.map((o) => (o.idOffre === id ? { ...o, statut, motifRefus, updatedAt: now } : o)));
-    this.sauver();
+  private remplacer(produits: ProduitApi[], offres: OffreApi[]) {
+    this.produits.set(produits.map(versProduit).sort((a, b) => b.idProduit - a.idProduit));
+    this.offres.set(offres.map(versOffre).sort((a, b) => b.idOffre - a.idOffre));
   }
+}
 
-  private exiger<T>(v: T | undefined): T {
-    if (!v) throw new Error('Ressource introuvable.');
-    return v;
-  }
+// ---------- Conversion MS2 <-> front ----------
 
-  private prochainId(ids: number[]) {
-    return Math.max(0, ...ids) + 1;
-  }
+const sansNull = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) as Partial<T>;
 
-  private charger() {
-    try {
-      const brut = localStorage.getItem(CatalogueStore.KEY);
-      if (brut) {
-        const d = JSON.parse(brut);
-        this.produits.set(d.produits ?? []);
-        this.offres.set(d.offres ?? []);
-        return;
-      }
-    } catch { /* stockage indisponible ou corrompu */ }
-    this.reinitialiser();
-  }
+const nomDe = (id?: number) => (id ? NOMS[id] ?? `Prestataire n°${id}` : undefined);
 
-  private sauver() {
-    try {
-      localStorage.setItem(CatalogueStore.KEY, JSON.stringify({ produits: this.produits(), offres: this.offres() }));
-    } catch { /* stockage indisponible */ }
-  }
+const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
+
+function versProduit(p: ProduitApi): Produit {
+  const vide = {
+    titre: '', description: '', destination: '', sousCategorie: '', adresse: '', pointRendezVous: '', lieuDepart: '', lieuArrivee: '',
+    transport: '', niveauDifficulte: '', langues: '', inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
+    dureeMinutes: null, dureeJours: null, distanceKm: null, prixAdulte: null, prixEnfant: null,
+    capaciteMin: null, capaciteMax: null, ageMinimum: null, accessiblePMR: false,
+  };
+  return {
+    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId),
+    etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '' })),
+  };
+}
+
+function versOffre(o: OffreApi): OffreProduit {
+  const { produits, ...reste } = o;
+  const vide = { titre: '', description: '', prixGlobal: null, dateDebut: '', dateFin: '', inclus: '', nonInclus: '', conditions: '' };
+  return { ...vide, ...(sansNull(reste) as OffreProduit), prestataire: nomDe(o.proprietaireId), produitIds: produits.map((p) => p.idProduit) };
+}
+
+/** Champs modifiables seulement : MS2 gère l'identité, le statut et les dates. */
+function corpsProduit(p: Produit) {
+  const { idProduit, statut, proprietaireId, prestataire, motifRefus, createdAt, updatedAt, etapes, ...champs } = p as Produit & Record<string, unknown>;
+  delete (champs as Record<string, unknown>)['createdBy'];
+  delete (champs as Record<string, unknown>)['validatedBy'];
+  return {
+    ...champs,
+    etapes: trierEtapes(etapes).map((e) => ({
+      numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
+      distanceKm: e.distanceKm ?? null, description: e.description ?? null,
+    })),
+  };
+}
+
+/** Message lisible à partir d'une erreur HTTP (MS2 répond avec un « detail »). */
+function message(e: unknown): string {
+  if (!(e instanceof HttpErrorResponse)) return (e as Error).message;
+  if (e.status === 0) return 'Le service MS2 est injoignable : vérifiez qu’il est démarré (port 8082).';
+  if (e.status === 401) return 'Connexion requise : MS2 n’a pas reçu d’utilisateur authentifié.';
+  return e.error?.detail ?? `Erreur MS2 (${e.status}).`;
 }
 
 // ---------- Règles métier (copie de ValidationMetier.java) ----------
@@ -311,10 +264,6 @@ function positif(v: number | null | undefined, champ: string) {
 
 function distance(v: number | null | undefined) {
   exiger(v == null || (Number.isFinite(v) && v >= 0), 'Distance invalide.');
-}
-
-function enAttente(statut: StatutPublication) {
-  exiger(statut === 'EN_ATTENTE', 'La publication doit être en attente.');
 }
 
 export function validerProduit(p: Produit, publication: boolean) {

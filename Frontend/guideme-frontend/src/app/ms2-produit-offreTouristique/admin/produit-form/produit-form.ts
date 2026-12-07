@@ -153,7 +153,7 @@ export class ProduitForm {
     return v == null || (typeof v === 'string' && !v.trim());
   }
 
-  enregistrer(soumettre: boolean) {
+  async enregistrer(soumettre: boolean) {
     this.tente.set(soumettre);
     try {
       validerProduit(this.p, soumettre);
@@ -163,8 +163,8 @@ export class ProduitForm {
     }
     this.erreur.set(null);
     let id = 0;
-    const ok = this.store.essayer(
-      () => (id = this.store.enregistrerProduit(this.p, soumettre)),
+    const ok = await this.store.essayer(
+      async () => (id = await this.store.enregistrerProduit(this.p, soumettre)),
       soumettre ? 'Envoyé à l’administrateur pour validation.' : 'Brouillon enregistré.',
     );
     if (ok) this.router.navigate([this.ctx.base, 'produits', id]);

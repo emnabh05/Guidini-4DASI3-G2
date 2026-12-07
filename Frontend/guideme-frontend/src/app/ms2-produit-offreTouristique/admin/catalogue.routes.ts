@@ -6,6 +6,7 @@ import { ProduitForm } from './produit-form/produit-form';
 import { ProduitDetail } from './produit-detail/produit-detail';
 import { OffresListe } from './offres-liste/offres-liste';
 import { OffreForm } from './offre-form/offre-form';
+import { chargerCatalogue } from './catalogue.guard';
 import { CATALOGUE_CTX, CTX_ADMIN, CTX_PRESTATAIRE } from './catalogue.context';
 
 /** Pages communes aux deux espaces (produits et offres). */
@@ -23,6 +24,7 @@ export const CATALOGUE_ROUTES: Routes = [
   {
     path: 'admin/catalogue',
     component: AdminShell,
+    canActivateChild: [chargerCatalogue],
     providers: [{ provide: CATALOGUE_CTX, useValue: CTX_ADMIN }],
     children: [
       { path: '', redirectTo: 'activites', pathMatch: 'full' },
@@ -35,6 +37,7 @@ export const CATALOGUE_ROUTES: Routes = [
   {
     path: 'prestataire',
     component: PrestataireShell,
+    canActivateChild: [chargerCatalogue],
     providers: [{ provide: CATALOGUE_CTX, useValue: CTX_PRESTATAIRE }],
     children: [
       { path: 'produits', component: ProduitsListe, title: 'Mes produits · Guidini Prestataire' },
