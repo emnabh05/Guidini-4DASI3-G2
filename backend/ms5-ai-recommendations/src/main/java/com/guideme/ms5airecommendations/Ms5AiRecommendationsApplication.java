@@ -1,0 +1,14 @@
+package com.guideme.ms5airecommendations;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.openfeign.EnableFeignClients;
+
+@SpringBootApplication
+@EnableFeignClients
+public class Ms5AiRecommendationsApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Ms5AiRecommendationsApplication.class, args);
+    }
+}
