@@ -39,12 +39,13 @@ export class Signup {
 
     const phone = this.form.phone.trim();
     const body = {
-      nom: this.form.lastName.trim(),
-      prenom: this.form.firstName.trim(),
-      email: this.form.email.trim(),
-      telephone: phone ? this.form.dial + phone : null,
-      role: this.form.role.toUpperCase()
-    };
+  nom: this.form.lastName.trim(),
+  prenom: this.form.firstName.trim(),
+  email: this.form.email.trim(),
+  telephone: phone ? this.form.dial + phone : null,
+  motDePasse: this.form.password,
+  role: this.form.role.toUpperCase()
+};
 
     this.envoi = true;
     this.http.post<any>('http://localhost:8081/api/utilisateurs', body).subscribe({
