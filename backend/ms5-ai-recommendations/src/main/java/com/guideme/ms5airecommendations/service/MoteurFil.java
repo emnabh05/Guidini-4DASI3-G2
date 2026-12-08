@@ -1,9 +1,9 @@
 package com.guideme.ms5airecommendations.service;
 
 import com.guideme.ms5airecommendations.client.ProduitDto;
+import com.guideme.ms5airecommendations.domain.CentreInteret;
 import com.guideme.ms5airecommendations.domain.Interaction;
 import com.guideme.ms5airecommendations.domain.LigneRecommandation;
-import com.guideme.ms5airecommendations.domain.Theme;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -21,39 +21,41 @@ public class MoteurFil {
     static final double DEMI_VIE_JOURS = 7;
     private static final int UNE_DECOUVERTE_SUR = 5;
 
-    public Set<Theme> themesDuTexte(String texte) {
-        Set<Theme> themes = EnumSet.noneOf(Theme.class);
-        for (Theme theme : Theme.values()) {
-            if (theme.motsCles().stream().anyMatch(mot -> MoteurRecommandation.contientMot(texte, mot))) {
-                themes.add(theme);
+    /** Codes des centres d'interet dont un mot-cle apparait dans le texte. */
+    public Set<String> themesDuTexte(String texte, List<CentreInteret> centres) {
+        Set<String> themes = new LinkedHashSet<>();
+        for (CentreInteret centre : centres) {
+            if (centre.getMotsCles().stream().anyMatch(mot -> MoteurRecommandation.contientMot(texte, mot))) {
+                themes.add(centre.getCode());
             }
         }
         return themes;
     }
 
-    public Set<Theme> themesDuProduit(ProduitDto p) {
+    public Set<String> themesDuProduit(ProduitDto p, List<CentreInteret> centres) {
         return themesDuTexte(String.join(" ", Objects.toString(p.titre(), ""),
-                Objects.toString(p.sousCategorie(), ""), Objects.toString(p.description(), "")));
+                Objects.toString(p.sousCategorie(), ""), Objects.toString(p.description(), "")), centres);
     }
 
     /** Seuls les themes qui interessent le touriste apparaissent, du plus fort au plus faible. */
-    public Map<Theme, Double> scores(Set<Theme> choisis, List<Interaction> interactions, LocalDateTime maintenant) {
-        Map<Theme, Double> cumul = new EnumMap<>(Theme.class);
+    public Map<String, Double> scores(Set<String> choisis, List<Interaction> interactions,
+            LocalDateTime maintenant) {
+        Map<String, Double> cumul = new TreeMap<>();
         choisis.forEach(theme -> cumul.merge(theme, POIDS_INTERET_CHOISI, Double::sum));
         for (Interaction action : interactions) {
             double jours = Math.max(0, Duration.between(action.getDateAction(), maintenant).toSeconds() / 86400.0);
             double poids = action.getTypeAction().poids() * Math.pow(0.5, jours / DEMI_VIE_JOURS);
             cumul.merge(action.getTheme(), poids, Double::sum);
         }
-        Map<Theme, Double> tries = new LinkedHashMap<>();
+        Map<String, Double> tries = new LinkedHashMap<>();
         cumul.entrySet().stream()
-                .sorted(Map.Entry.<Theme, Double>comparingByValue().reversed())
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
                 .forEach(e -> tries.put(e.getKey(), e.getValue()));
         return tries;
     }
 
-    public List<LigneRecommandation> composer(List<ProduitDto> produits, Map<Theme, Double> scores, int limite,
-            Random hasard) {
+    public List<LigneRecommandation> composer(List<ProduitDto> produits, List<CentreInteret> centres,
+            Map<String, Double> scores, int limite, Random hasard) {
         // Melange avant le tri stable : a score egal, l'ordre change d'un appel a l'autre.
         List<ProduitDto> melanges = new ArrayList<>(produits);
         Collections.shuffle(melanges, hasard);
@@ -62,7 +64,7 @@ public class MoteurFil {
         List<LigneRecommandation> proches = new ArrayList<>();
         List<LigneRecommandation> autres = new ArrayList<>();
         for (ProduitDto p : melanges) {
-            Theme meilleur = themesDuProduit(p).stream()
+            String meilleur = themesDuProduit(p, centres).stream()
                     .filter(scores::containsKey)
                     .max(Comparator.comparing(scores::get))
                     .orElse(null);
@@ -70,7 +72,7 @@ public class MoteurFil {
                 autres.add(ligne(p, 0, "Découverte"));
             } else {
                 int score = (int) Math.round(100 * scores.get(meilleur) / maximum);
-                proches.add(ligne(p, score, "Selon votre intérêt : " + meilleur.name()));
+                proches.add(ligne(p, score, "Selon votre intérêt : " + meilleur));
             }
         }
         proches.sort(Comparator.comparingInt(LigneRecommandation::score).reversed());

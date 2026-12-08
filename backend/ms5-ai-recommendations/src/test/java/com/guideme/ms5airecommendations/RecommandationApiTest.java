@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ms5-test")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ms5-test", "eureka.client.enabled=false"})
 @AutoConfigureMockMvc
 class RecommandationApiTest {
 

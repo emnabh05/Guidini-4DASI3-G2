@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 /** MS1 : preferences et langue du touriste. */
-@FeignClient(name = "ms1-profils", url = "${services.ms1.url}")
+@FeignClient(name = "ms1-users", url = "${services.ms1.url:}", configuration = TransmissionJeton.class)
 public interface ProfilTouristeClient {
 
     @GetMapping("/api/utilisateurs/{idUtilisateur}/profil-touriste")

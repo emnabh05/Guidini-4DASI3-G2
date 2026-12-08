@@ -3,21 +3,27 @@
 Génère des recommandations d'activités et de circuits touristiques et en conserve l'historique.
 
 - Java 17, Spring Boot 4.1.2, base H2, OpenFeign
-- Port **8085**
+- Port **8095**
 
 ## Lancement
 
-Lancer d'abord MS2 (port 8082), puis, dans ce dossier :
+Lancer d'abord le serveur Eureka (`backend/eureka-server`, port 8761) et MS2, puis, dans ce dossier :
 
 ```powershell
 ./mvnw.cmd spring-boot:run
 ```
 
 MS1 (port 8081) est facultatif : s'il répond, les préférences et la langue du profil touriste sont prises en compte.
-Les adresses se changent avec les variables `MS1_URL` et `MS2_URL`.
+MS5 s'enregistre dans Eureka sous le nom `ms5-ai-recommendations` et y trouve MS1 et MS2 par leur nom.
+Variables facultatives : `EUREKA_URL`, ou `MS1_URL` et `MS2_URL` pour forcer une adresse fixe.
+État du service : http://localhost:8095/actuator/health
 
-- Swagger : http://localhost:8085/swagger-ui/index.html
-- Console H2 : http://localhost:8085/h2-console (URL JDBC `jdbc:h2:file:./data/ms5-ai-recommendations`, utilisateur `sa`, sans mot de passe)
+La lecture du profil dans MS1 exige un token JWT. MS5 recopie vers MS1 l'en-tête `Authorization` reçu
+(dans Swagger : bouton **Authorize**, coller le token obtenu sur `/api/auth/login` de MS1).
+Sans token, MS5 fonctionne mais ignore le profil MS1.
+
+- Swagger : http://localhost:8095/swagger-ui/index.html
+- Console H2 : http://localhost:8095/h2-console (URL JDBC `jdbc:h2:file:./data/ms5-ai-recommendations`, utilisateur `sa`, sans mot de passe)
 
 Tests :
 
@@ -50,11 +56,27 @@ Exemple de demande (seul `idTouriste` est obligatoire) :
 
 Réponses d'erreur : `400` demande invalide, `404` recommandation introuvable, `503` MS2 indisponible.
 
+## CRUD des centres d'intérêt
+
+| Méthode | URL | Rôle | Réponse |
+|---|---|---|---|
+| POST | `/api/centres-interet` | Créer | `201`, `409` si le code existe |
+| GET | `/api/centres-interet` | Lister (liste à cocher à l'inscription) | `200` |
+| GET | `/api/centres-interet/{id}` | Consulter | `200`, `404` |
+| PUT | `/api/centres-interet/{id}` | Modifier le libellé et les mots-clés | `200`, `404` |
+| DELETE | `/api/centres-interet/{id}` | Supprimer, y compris des choix des touristes | `204`, `404` |
+
+```json
+{ "code": "SPORT", "libelle": "Sport", "motsCles": ["golf", "tennis"] }
+```
+
+Le `code` ne se modifie pas : pour le `PUT`, envoyer seulement `libelle` et `motsCles`.
+Sept centres sont créés au démarrage quand la table est vide.
+
 ## Fil personnalisé
 
 | Méthode | URL | Rôle |
 |---|---|---|
-| GET | `/api/themes` | Liste des intérêts à cocher à l'inscription |
 | PUT | `/api/touristes/{id}/interets` | Enregistrer les intérêts choisis |
 | GET | `/api/touristes/{id}/interets` | Intérêts choisis et score actuel de chaque thème |
 | POST | `/api/touristes/{id}/interactions` | Signaler une recherche, une vue, un j'aime ou un commentaire |
@@ -78,7 +100,7 @@ Calcul du fil :
 - Le poids d'une action est divisé par deux tous les 7 jours.
 - Une place sur cinq est réservée à la découverte.
 - Sans choix enregistré dans MS5, les préférences du profil MS1 servent d'intérêts.
-- Le thème d'un texte ou d'une activité est reconnu par mots-clés (voir `domain/Theme.java`).
+- Le thème d'un texte ou d'une activité est reconnu par les mots-clés des centres d'intérêt.
 
 À brancher : MS6 et le frontend doivent envoyer les actions à MS5.
 

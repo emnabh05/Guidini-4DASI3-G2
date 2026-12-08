@@ -4,9 +4,9 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/** Une action du touriste rattachee a un theme. */
+/** Une action du touriste rattachee a un centre d'interet. */
 @Entity
-@Table(name = "interactions")
+@Table(name = "actions_touristes")
 public class Interaction {
 
     @Id
@@ -20,9 +20,9 @@ public class Interaction {
     @Column(nullable = false)
     private TypeInteraction typeAction;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Theme theme;
+    /** Code du centre d'interet. */
+    @Column(nullable = false, length = 30)
+    private String theme;
 
     @Column(nullable = false)
     private LocalDateTime dateAction;
@@ -30,7 +30,7 @@ public class Interaction {
     protected Interaction() {
     }
 
-    public Interaction(Long idTouriste, TypeInteraction typeAction, Theme theme, LocalDateTime dateAction) {
+    public Interaction(Long idTouriste, TypeInteraction typeAction, String theme, LocalDateTime dateAction) {
         this.idTouriste = idTouriste;
         this.typeAction = typeAction;
         this.theme = theme;
@@ -41,7 +41,7 @@ public class Interaction {
         return typeAction;
     }
 
-    public Theme getTheme() {
+    public String getTheme() {
         return theme;
     }
 
