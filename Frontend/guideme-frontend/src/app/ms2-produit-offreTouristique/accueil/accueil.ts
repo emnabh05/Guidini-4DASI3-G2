@@ -1,9 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { CatalogueStore } from '../admin/catalogue.store';
+import { THEMES, cartesPubliques, correspond, typeLabel } from '../visiteur/catalogue-public';
 
 @Component({
   selector: 'app-accueil',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './accueil.html',
   styleUrl: './accueil.scss',
 })
@@ -13,24 +16,18 @@ export class Accueil {
   travelers: number | null = null;
   dateType = 'text';
 
-  categories = [
-    { icon: '🏛️', label: 'Culture' },
-    { icon: '🌿', label: 'Nature' },
-    { icon: '🏃', label: 'Aventure' },
-    { icon: '🌊', label: 'Mer & Plage' },
-    { icon: '🍴', label: 'Gastronomie' },
-  ];
+  private readonly router = inject(Router);
+  private readonly store = inject(CatalogueStore);
+  private readonly cartes = computed(() => cartesPubliques(this.store.produits(), this.store.offres()));
 
-  experiences = [
-    { title: 'Visite de Carthage', cat: 'Culture', duration: '1/2 journée', price: 45, rating: 4.8, reviews: 320,
-      img: 'https://images.unsplash.com/photo-1590059530466-2d3f29d3f9ea?w=800&q=80' },
-    { title: 'Découverte de Sidi Bou Saïd', cat: 'Culture', duration: '1 journée', price: 60, rating: 4.7, reviews: 280,
-      img: 'https://images.unsplash.com/photo-1553603227-2358aabe821e?w=800&q=80' },
-    { title: 'Aventure dans le Sahara', cat: 'Aventure', duration: '3 jours', price: 350, rating: 4.9, reviews: 410,
-      img: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=800&q=80' },
-    { title: 'Randonnée à Aïn Draham', cat: 'Nature', duration: '1 journée', price: 70, rating: 4.6, reviews: 190,
-      img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=800&q=80' },
-  ];
+  /** Zones cliquables dessinées sur l'image d'en-tête, dans le même ordre. */
+  categories = THEMES.slice(0, 5);
+
+  /** Les 4 produits publiés les plus récents. */
+  readonly experiences = computed(() =>
+    this.cartes().filter((c) => c.type !== 'OFFRE').sort((a, b) => b.creeLe.localeCompare(a.creeLe)).slice(0, 4),
+  );
+  readonly typeLabel = typeLabel;
 
   trust = [
     { label: 'Réservation sécurisée', paths: ['M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z', 'M8.5 12l2.5 2.5L15.5 10'] },
@@ -39,14 +36,17 @@ export class Accueil {
     { label: 'Expériences authentiques', paths: ['M5 19C4 11 9 5 20 4c0 11-6 16-14 15z', 'M5 19c3-5 6-8 10-10'] },
   ];
 
-  destinations = [
-    { name: 'Tunis & Carthage', emoji: '🏛️', count: 48, bg: 'linear-gradient(135deg,#f6a768,#d9570d)' },
-    { name: 'Sidi Bou Saïd', emoji: '🏘️', count: 26, bg: 'linear-gradient(135deg,#4f8fe0,#0b2a6f)' },
-    { name: 'Djerba', emoji: '🏝️', count: 35, bg: 'linear-gradient(135deg,#4fd1c5,#1e7f8c)' },
-    { name: 'Sahara & Douz', emoji: '🐪', count: 22, bg: 'linear-gradient(135deg,#f2c46d,#b9741f)' },
-    { name: 'Hammamet', emoji: '🌊', count: 31, bg: 'linear-gradient(135deg,#6fb7f2,#2c6fbb)' },
-    { name: 'Aïn Draham', emoji: '🌲', count: 14, bg: 'linear-gradient(135deg,#6cc08b,#1f6b45)' },
+  private readonly regions = [
+    { name: 'Tunis & Carthage', emoji: '🏛️', bg: 'linear-gradient(135deg,#f6a768,#d9570d)' },
+    { name: 'Sidi Bou Saïd', emoji: '🏘️', bg: 'linear-gradient(135deg,#4f8fe0,#0b2a6f)' },
+    { name: 'Djerba', emoji: '🏝️', bg: 'linear-gradient(135deg,#4fd1c5,#1e7f8c)' },
+    { name: 'Douz', emoji: '🐪', bg: 'linear-gradient(135deg,#f2c46d,#b9741f)' },
+    { name: 'Hammamet', emoji: '🌊', bg: 'linear-gradient(135deg,#6fb7f2,#2c6fbb)' },
+    { name: 'Aïn Draham', emoji: '🌲', bg: 'linear-gradient(135deg,#6cc08b,#1f6b45)' },
   ];
+
+  /** Nombre réel de publications par destination. */
+  readonly destinations = computed(() => this.regions.map((r) => ({ ...r, count: this.cartes().filter((c) => correspond(c, r.name)).length })));
 
   steps = [
     { title: 'Choisissez', text: 'Parcourez des centaines d’activités et de circuits proposés par des professionnels locaux.' },
@@ -64,5 +64,9 @@ export class Accueil {
   subscribed = false;
   subscribe() { if (this.email) this.subscribed = true; }
 
-  search() { /* TODO: brancher sur le microservice produits/offres */ }
+  search() {
+    this.router.navigate(['/catalogue'], {
+      queryParams: { q: this.destination.trim() || null, date: this.date || null, voyageurs: this.travelers || null },
+    });
+  }
 }

@@ -21,9 +21,13 @@
     }
   </nav>
 
-  <a class="bell" routerLink="/prestataire/missions" fragment="recherche" aria-label="Recherche et invitations">
+  @let corrections = aCorriger();
+  @let libelle = corrections === undefined ? 'Recherche et invitations' : corrections + ' ?l?ment(s) refus?(s) ? corriger';
+  <a class="bell" [routerLink]="corrections === undefined ? '/prestataire/missions' : '/prestataire/produits'"
+     [fragment]="corrections === undefined ? 'recherche' : undefined"
+     [attr.aria-label]="libelle" [attr.title]="libelle">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z" /><path d="M10 21h4" /></svg>
-    <i class="dot" aria-hidden="true"></i>
+    @if (corrections === undefined || corrections > 0) { <i class="dot" aria-hidden="true"></i> }
   </a>
   <span class="sep" aria-hidden="true"></span>
   <button class="user um" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">

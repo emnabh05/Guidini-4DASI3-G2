@@ -10,6 +10,7 @@
 
     <nav class="links" [class.open]="menuOpen()">
       <a routerLink="/" class="home" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="close()">Accueil</a>
+      <a routerLink="/catalogue" class="home" routerLinkActive="active" (click)="close()">Catalogue</a>
       @for (item of items; track item.label; let i = $index) {
         <div class="item" (mouseenter)="openIndex.set(i)">
           <button type="button" (click)="toggle(i)" [attr.aria-expanded]="openIndex() === i">
