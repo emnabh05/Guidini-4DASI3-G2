@@ -41,6 +41,10 @@ public class OffreProduitService {
         return repository.findByProprietaireId(proprietaireId);
     }
 
+    public List<OffreProduit> consulterTout() {
+        return repository.findAll();
+    }
+
     public List<OffreProduit> consulterDemandesPublication() {
         return repository.findByStatut(StatutPublication.EN_ATTENTE);
     }

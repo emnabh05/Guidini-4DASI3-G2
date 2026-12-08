@@ -1,4 +1,5 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Session } from '../../../ms1-users/session';
 
 @Component({
@@ -8,6 +9,7 @@ import { Session } from '../../../ms1-users/session';
 })
 export class AdminDashboard {
   private readonly session = inject(Session);
+  private readonly router = inject(Router);
 
   /** Maquette dessinée sur 1672 px de large : mise à l'échelle par `zoom`. */
   zoom = signal(typeof window !== 'undefined' ? window.innerWidth / 1672 : 1);
@@ -15,15 +17,50 @@ export class AdminDashboard {
 
   menuOpen = signal(false);
   active = signal('Tableau de bord');
+
+  /** Sous-menu déroulant ouvert (label du parent) et choix courant. */
+  openSub = signal<string | null>(null);
+  activeSub = signal<string | null>(null);
+  private readonly subItemH = 42;
+
+  clickNav(n: { label: string; sub?: string[] }) {
+    if (n.sub) {
+      this.openSub.set(this.openSub() === n.label ? null : n.label);
+    } else {
+      this.openSub.set(null);
+      this.activeSub.set(null);
+    }
+    this.active.set(n.label);
+  }
+
+  /** Pages du catalogue MS2 ouvertes par le sous-menu « Produits & Activités ». */
+  private readonly subLinks: Record<string, string> = {
+    'Activité': '/admin/catalogue/activites',
+    'Circuit': '/admin/catalogue/circuits',
+    'Offre touristique': '/admin/catalogue/offres',
+  };
+
+  chooseSub(parent: string, s: string) {
+    this.active.set(parent);
+    this.activeSub.set(s);
+    const lien = this.subLinks[s];
+    if (lien) this.router.navigateByUrl(lien);
+  }
+
+  /** Décalage vertical : les éléments situés sous un sous-menu ouvert descendent. */
+  shift(y: number) {
+    const open = this.nav.find((n) => n.label === this.openSub());
+    return open?.sub && y > open.y ? open.sub.length * this.subItemH + 10 : 0;
+  }
   logout() { this.session.logout(); }
   @HostListener('document:click', ['$event']) onDoc(e: Event) {
     if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);
   }
 
-  nav = [
+  nav: { label: string; y: number; tx: number; chev?: boolean; sub?: string[]; paths: string[] }[] = [
     { label: 'Tableau de bord', y: 127, tx: 86, paths: ['M3 11l9-8 9 8', 'M5 10v11h5v-7h4v7h5V10'] },
     { label: 'Utilisateurs', y: 186, tx: 87, chev: true, paths: ['M9 11a4 4 0 100-8 4 4 0 000 8', 'M2 21c0-8 14-8 14 0', 'M17 4a4 4 0 010 7', 'M18 15c3 1 4 3 4 6'] },
-    { label: 'Produits & Activités', y: 238, tx: 88, chev: true, paths: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'] },
+    { label: 'Produits & Activités', y: 238, tx: 88, chev: true, sub: ['Activité', 'Circuit', 'Offre touristique'], paths: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'] },
     { label: 'Offres', y: 291, tx: 91, paths: ['M3 12V4h8l10 10-8 8z', 'M7.5 8.5h.01'] },
     { label: 'Missions', y: 343, tx: 92, paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },
     { label: 'Réservations', y: 394, tx: 93, paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
