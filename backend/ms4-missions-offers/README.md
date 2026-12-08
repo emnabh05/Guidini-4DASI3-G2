@@ -51,6 +51,11 @@ Le client Eureka transmet l’état de santé Actuator au registre. Le lien de l
 
 ## API REST
 
+Pour rechercher des guides et des chauffeurs disponibles, appelle
+`GET /api/professionnels` sur MS4, avec les filtres facultatifs `type` et
+`langue`. MS4 transmet la recherche à MS1 avec OpenFeign, en résolvant
+`ms1-users` via Eureka. Exemple : `GET /api/professionnels?type=guide&langue=français`.
+
 Après le démarrage de MS4, ouvre [Swagger UI](http://localhost:8084/swagger-ui.html). Déplie une route, clique sur **Try it out**, renseigne les paramètres ou le corps JSON, puis clique sur **Execute**. Les exemples ci-dessous permettent de tester le parcours de recrutement.
 
 | Ressource | Créer | Lister | Consulter, modifier ou supprimer |
