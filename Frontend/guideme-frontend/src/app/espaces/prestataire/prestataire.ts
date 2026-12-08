@@ -1,24 +1,18 @@
 import { Component, computed, inject, HostListener, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { Session } from '../../ms1-users/session';
+import { Router } from '@angular/router';
+import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/navbar-prestataire';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
 import { CTX_PRESTATAIRE } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
 
 @Component({
   selector: 'app-prestataire',
-  imports: [RouterLink],
+  imports: [NavbarPrestataire],
   templateUrl: './prestataire.html',
   styleUrl: './prestataire.scss',
 })
 export class Prestataire {
-  private readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly store = inject(CatalogueStore);
-  menuOpen = signal(false);
-  logout() { this.session.logout(); }
-  @HostListener('document:click', ['$event']) onDoc(e: Event) {
-    if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);
-  }
 
   /** Maquette dessinée sur 1672 px de large : mise à l'échelle par `zoom`. */
   zoom = signal(typeof window !== 'undefined' ? window.innerWidth / 1672 : 1);
@@ -33,15 +27,6 @@ export class Prestataire {
   readonly aCorriger = computed(
     () => this.mesProduits().filter((p) => p.statut === 'REFUSEE').length + this.mesOffres().filter((o) => o.statut === 'REFUSEE').length,
   );
-
-  nav: { label: string; active?: boolean; link?: string; paths: string[] }[] = [
-    { label: 'Accueil', active: true, link: '/prestataire', paths: ['M3 11l9-8 9 8', 'M5 10v11h5v-7h4v7h5V10'] },
-    { label: 'Mes Produits', link: '/prestataire/produits', paths: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'] },
-    { label: 'Offre touristique', link: '/prestataire/offres', paths: ['M3 12V4h8l10 10-8 8z', 'M7.5 8.5h.01'] },
-    { label: 'Mes Missions', paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },
-    { label: 'Réservations', paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
-    { label: 'Revenus', paths: ['M4 20V14M4 20h16M9 20V9M14 20V5M19 20V11'] },
-  ];
 
   /** Raccourcis vers les pages du catalogue MS2 (les autres tuiles relèvent d'autres microservices). */
   ouvrir(a: { link?: string; query?: Record<string, string> }) {
@@ -65,7 +50,7 @@ export class Prestataire {
   actions: { label: string[]; primary?: boolean; link?: string; query?: Record<string, string>; paths: string[] }[] = [
     { label: ['Ajouter', 'un produit'], primary: true, link: '/prestataire/produits/nouveau', paths: ['M12 3v18M3 12h18'] },
     { label: ['Créer', 'une offre'], link: '/prestataire/offres/nouvelle', paths: ['M12 3l9 5-9 5-9-5z', 'M3 12.5l9 5 9-5', 'M3 17l9 5 9-5'] },
-    { label: ['Publier', 'une mission'], paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18M11 13v2h2v-2'] },
+    { label: ['Publier', 'une mission'], link: '/prestataire/missions', query: { action: 'creer' }, paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18M11 13v2h2v-2'] },
     { label: ['Consulter', 'mes réservations'], paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
   ];
 

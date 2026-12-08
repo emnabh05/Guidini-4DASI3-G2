@@ -25,13 +25,21 @@ Chaque invitation référence une mission. Les offres sont consultables indépen
 
 ## Lancement local
 
-Depuis ce dossier, avec un JDK 17 configuré sous Windows :
+Démarre le serveur Eureka depuis `backend/eureka-server`, avec un JDK 17 configuré sous Windows :
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Dans un autre terminal, lance MS4 depuis `backend/ms4-missions-offers` :
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
 L’application écoute sur le port `8084`. Hibernate crée les tables au démarrage. H2 conserve les données dans `data/ms4-missions-offers.mv.db`, relatif au dossier de lancement.
+
+Vérifie que `MS4-MISSIONS-OFFERS` apparaît dans le [tableau de bord Eureka](http://localhost:8761/) ou dans le [registre REST](http://localhost:8761/eureka/apps/MS4-MISSIONS-OFFERS). La variable `EUREKA_SERVER_URL` permet d’utiliser un autre serveur Eureka.
 
 ## API REST
 
