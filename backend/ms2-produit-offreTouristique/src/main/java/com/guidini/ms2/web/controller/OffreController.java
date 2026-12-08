@@ -38,6 +38,13 @@ public class OffreController {
                 AccesUtilisateur.gestionnaire(request)));
     }
 
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<OffreProduit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.offres(service.consulterTout());
+    }
+
     @GetMapping("/demandes-publication")
     @Transactional(readOnly = true)
     public List<OffreProduit> consulterDemandes(HttpServletRequest request) {

@@ -62,3 +62,7 @@ b { font-weight: 700; }
     .price { top: 19px; font-size: 21px; color: #f26a1b; letter-spacing: -.3px; }
     .st { position: absolute; left: 801px; top: 14px; width: 133px; height: 34px; font-size: 16.4px; font-weight: 700; } }
   .hr { left: 24px; top: 135px; width: 910px; height: 1px; background: #e8edf6; } }
+
+/* Indicateurs reliés au catalogue MS2 : ouvrent la liste correspondante. */
+.kpi.link { cursor: pointer; transition: transform .15s, box-shadow .15s;
+  &:hover, &:focus-visible { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(11,42,111,.16); outline: none; } }
