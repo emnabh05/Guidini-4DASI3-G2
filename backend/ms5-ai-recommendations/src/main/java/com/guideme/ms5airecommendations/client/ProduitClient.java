@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 
 /** MS2 : ne renvoie que les produits publies. */
-@FeignClient(name = "ms2-produits", url = "${services.ms2.url}")
+@FeignClient(name = "ms2-produit-offre-touristique", url = "${services.ms2.url:}")
 public interface ProduitClient {
 
     @GetMapping("/api/produits")

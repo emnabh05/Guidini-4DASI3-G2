@@ -2,6 +2,7 @@ package com.guideme.ms5airecommendations;
 
 import com.guideme.ms5airecommendations.client.ProduitDto;
 import com.guideme.ms5airecommendations.domain.*;
+import com.guideme.ms5airecommendations.service.CentresParDefaut;
 import com.guideme.ms5airecommendations.service.MoteurFil;
 import org.junit.jupiter.api.Test;
 
@@ -27,31 +28,31 @@ class MoteurFilTest {
     @Test
     void uneActionRecenteDepasseUneAncienne() {
         List<Interaction> actions = List.of(
-                new Interaction(1L, TypeInteraction.COMMENTAIRE, Theme.PLAGE, maintenant.minusDays(30)),
-                new Interaction(1L, TypeInteraction.VUE, Theme.CULTURE, maintenant));
+                new Interaction(1L, TypeInteraction.COMMENTAIRE, "PLAGE", maintenant.minusDays(30)),
+                new Interaction(1L, TypeInteraction.VUE, "CULTURE", maintenant));
 
-        Map<Theme, Double> scores = moteur.scores(Set.of(), actions, maintenant);
+        Map<String, Double> scores = moteur.scores(Set.of(), actions, maintenant);
 
-        assertEquals(Theme.CULTURE, scores.keySet().iterator().next());
+        assertEquals("CULTURE", scores.keySet().iterator().next());
     }
 
     @Test
     void lesActionsFontPasserUnThemeDevantLInteretChoisi() {
         List<Interaction> actions = List.of(
-                new Interaction(1L, TypeInteraction.JAIME, Theme.PLAGE, maintenant),
-                new Interaction(1L, TypeInteraction.COMMENTAIRE, Theme.PLAGE, maintenant));
+                new Interaction(1L, TypeInteraction.JAIME, "PLAGE", maintenant),
+                new Interaction(1L, TypeInteraction.COMMENTAIRE, "PLAGE", maintenant));
 
-        Map<Theme, Double> scores = moteur.scores(Set.of(Theme.DESERT), actions, maintenant);
+        Map<String, Double> scores = moteur.scores(Set.of("DESERT"), actions, maintenant);
 
-        assertEquals(List.of(Theme.PLAGE, Theme.DESERT), List.copyOf(scores.keySet()));
+        assertEquals(List.of("PLAGE", "DESERT"), List.copyOf(scores.keySet()));
     }
 
     @Test
     void sansInteretLeFilEstAleatoire() {
         List<ProduitDto> catalogue = serie(1, 20, "Visite");
 
-        List<LigneRecommandation> premier = moteur.composer(catalogue, Map.of(), 10, new Random(1));
-        List<LigneRecommandation> second = moteur.composer(catalogue, Map.of(), 10, new Random(2));
+        List<LigneRecommandation> premier = moteur.composer(catalogue, CentresParDefaut.liste(), Map.of(), 10, new Random(1));
+        List<LigneRecommandation> second = moteur.composer(catalogue, CentresParDefaut.liste(), Map.of(), 10, new Random(2));
 
         assertEquals(10, premier.size());
         assertTrue(premier.stream().allMatch(l -> l.raisons().equals("Découverte")));
@@ -63,7 +64,7 @@ class MoteurFilTest {
         List<ProduitDto> catalogue = new ArrayList<>(serie(1, 12, "Bivouac"));
         catalogue.addAll(serie(13, 20, "Visite du musée"));
 
-        List<LigneRecommandation> fil = moteur.composer(catalogue, Map.of(Theme.DESERT, 5.0), 10, new Random(1));
+        List<LigneRecommandation> fil = moteur.composer(catalogue, CentresParDefaut.liste(), Map.of("DESERT", 5.0), 10, new Random(1));
 
         assertEquals(10, fil.size());
         assertEquals(8, fil.stream().filter(l -> l.score() == 100).count());

@@ -7,27 +7,27 @@ import java.util.Set;
 
 /** Interets coches par le touriste a la creation de son compte. */
 @Entity
-@Table(name = "interets_touristes")
+@Table(name = "profils_interets")
 public class InteretsTouriste {
 
     @Id
     private Long idTouriste;
 
+    /** Codes des centres d'interet. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "interets_choisis", joinColumns = @JoinColumn(name = "id_touriste"))
-    @Column(name = "theme")
-    @Enumerated(EnumType.STRING)
-    private Set<Theme> themes = new HashSet<>();
+    @CollectionTable(name = "interets_selectionnes", joinColumns = @JoinColumn(name = "id_touriste"))
+    @Column(name = "theme", length = 30)
+    private Set<String> themes = new HashSet<>();
 
     protected InteretsTouriste() {
     }
 
-    public InteretsTouriste(Long idTouriste, Set<Theme> themes) {
+    public InteretsTouriste(Long idTouriste, Set<String> themes) {
         this.idTouriste = idTouriste;
         this.themes = new HashSet<>(themes);
     }
 
-    public Set<Theme> getThemes() {
+    public Set<String> getThemes() {
         return themes;
     }
 }
