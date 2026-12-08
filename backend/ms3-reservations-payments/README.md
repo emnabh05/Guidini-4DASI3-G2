@@ -9,7 +9,10 @@ Il appartient à la plateforme Guidini (architecture microservices) et possède 
 |---|---|
 | Framework | Spring Boot 4.1.2, Java 17 |
 | Base de données | MySQL 8 (base `ms3_db`) |
-| Messagerie asynchrone | RabbitMQ |
+| Messagerie asynchrone | Apache Kafka |
+| Découverte de services | Eureka Server |
+| Passerelle API | Spring Cloud Gateway |
+| Appels synchrones | OpenFeign (clients métier raccordés après validation des contrats) |
 | Documentation de l'API | Swagger (springdoc-openapi) |
 | Conteneurisation | Docker, Docker Compose |
 | Tests | JUnit 5, Mockito |
@@ -24,13 +27,22 @@ Prérequis : Docker Desktop ouvert.
 docker compose up -d --build
 ```
 
-Cette commande démarre MySQL, RabbitMQ et le service. Pour arrêter : `docker compose down`.
+Cette commande démarre Eureka, l'API Gateway, MySQL, Kafka et MS3. Pour arrêter : `docker compose down`.
 
-### En développement (service lancé depuis Maven)
+### En développement avec XAMPP (service lancé depuis Maven)
 
 ```
-docker compose up -d ms3-db rabbitmq
-./mvnw spring-boot:run
+$env:DB_USER = "root"
+$env:DB_PASSWORD = ""
+.\mvnw.cmd spring-boot:run
+```
+
+Démarrer MySQL dans le panneau XAMPP, puis créer la base `ms3_db` dans phpMyAdmin. Adapter `DB_USER` et `DB_PASSWORD` aux identifiants MySQL configurés dans XAMPP. MS3 utilise `localhost:3307` par défaut. Pour utiliser Eureka et Kafka, démarrer également les conteneurs d'infrastructure avec Docker Compose.
+
+Pour utiliser la configuration Docker préexistante à la place de XAMPP :
+
+```
+docker compose up -d --build
 ```
 
 ### Adresses utiles
@@ -39,8 +51,11 @@ docker compose up -d ms3-db rabbitmq
 |---|---|
 | Swagger UI | http://localhost:8083/swagger-ui.html |
 | API | http://localhost:8083/api |
-| Interface RabbitMQ | http://localhost:15672 (guest / guest) |
-| MySQL | localhost:3307 (root / root, base `ms3_db`) |
+| Eureka Dashboard | http://localhost:8761 |
+| API Gateway | http://localhost:8080 |
+| Kafka | localhost:9092 |
+| MySQL Docker | localhost:3307 (root / root, base `ms3_db`) |
+| MySQL XAMPP | localhost:3307 (identifiants XAMPP, base `ms3_db`) |
 
 ## Endpoints
 
@@ -93,21 +108,26 @@ Format des erreurs :
 
 ## Communication entre services
 
-### Asynchrone (RabbitMQ)
+### Asynchrone (Apache Kafka)
 
 Quand un paiement est validé, le service publie l'événement « réservation confirmée ».
 
 | Élément | Valeur |
 |---|---|
-| Exchange (topic) | `reservation.exchange` |
-| Routing key | `reservation.confirmee` |
-| Queue | `reservation.confirmee.queue` |
+| Topic | `reservation.confirmee` |
+| Clé du message | identifiant de réservation |
+| Partitions | 3 |
+| Réplication (local) | 1 |
 
 ```json
 {"idReservation":2,"idClient":1,"nombrePlaces":3,"montantTotal":150.00,"dateConfirmation":"2026-11-19T20:59:37.2823787"}
 ```
 
-Si RabbitMQ est indisponible, le paiement n'échoue pas : l'erreur est seulement journalisée.
+L'événement est déclenché après validation de la transaction MySQL. Si Kafka est indisponible, le paiement reste validé et l'erreur de publication est journalisée.
+
+### Découverte et appels synchrones
+
+MS3 s'enregistre auprès d'Eureka sous `ms3-reservations-payments`. La Gateway expose les routes `/api/reservations/**` et `/api/paiements/**` sur le port 8080 et les résout via Eureka. OpenFeign est activé avec des délais bornés ; les clients métier MS1/MS2 seront ajoutés après validation de leurs contrats REST.
 
 ## Tests
 
@@ -121,19 +141,19 @@ Si RabbitMQ est indisponible, le paiement n'échoue pas : l'erreur est seulement
 
 ```
 src/main/java/com/guideme/ms3_reservations_payments/
-  config/       RabbitMQ et planification
+  config/       Kafka et planification
   controller/   endpoints REST
   dto/          objets de requête et de réponse
   entity/       Reservation, Paiement
   enums/        TypeReservation, StatutReservation, StatutPaiement, ModePaiement
   exception/    exceptions métier et gestion globale des erreurs
-  messaging/    événement et publication RabbitMQ
+  messaging/    événement et publication Kafka
   repository/   accès à MySQL (Spring Data JPA)
   service/      logique métier
 ```
 
 ## État d'avancement
 
-Fait : entités, API REST, paiements, annulation et remboursement, expiration, RabbitMQ, Swagger, tests, Docker.
+Fait : entités, API REST, paiements, annulation et remboursement, expiration, Kafka, Eureka, API Gateway, OpenFeign, Swagger, tests, Docker.
 
 À venir (travail commun du groupe) : Config Server, Eureka, appel synchrone de MS2 (prix et disponibilité, aujourd'hui prix provisoire de 50 TND par place), API Gateway, Keycloak.
