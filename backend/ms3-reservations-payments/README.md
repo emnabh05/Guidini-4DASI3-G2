@@ -19,17 +19,17 @@ Il appartient à la plateforme Guidini (architecture microservices) et possède 
 
 ## Lancer le service
 
-### Avec Docker (recommandé)
+### XAMPP et Docker Compose
 
-Prérequis : Docker Desktop ouvert.
+Démarrer MySQL depuis le panneau XAMPP et vérifier qu'il écoute sur le port **3307**. La configuration par défaut utilise `root` sans mot de passe et la base `ms3_db`.
 
 ```
 docker compose up -d --build
 ```
 
-Cette commande démarre Eureka, l'API Gateway, MySQL, Kafka et MS3. Pour arrêter : `docker compose down`.
+Compose démarre Eureka, l'API Gateway, Kafka et MS3. Le conteneur MS3 se connecte au MySQL de XAMPP via `host.docker.internal:3307` ; aucun conteneur MySQL n'est lancé. Pour arrêter les conteneurs : `docker compose down`.
 
-### En développement avec XAMPP (service lancé depuis Maven)
+### Lancer MS3 directement depuis Maven
 
 ```
 $env:DB_USER = "root"
@@ -37,13 +37,7 @@ $env:DB_PASSWORD = ""
 .\mvnw.cmd spring-boot:run
 ```
 
-Démarrer MySQL dans le panneau XAMPP, puis créer la base `ms3_db` dans phpMyAdmin. Adapter `DB_USER` et `DB_PASSWORD` aux identifiants MySQL configurés dans XAMPP. MS3 utilise `localhost:3307` par défaut. Pour utiliser Eureka et Kafka, démarrer également les conteneurs d'infrastructure avec Docker Compose.
-
-Pour utiliser la configuration Docker préexistante à la place de XAMPP :
-
-```
-docker compose up -d --build
-```
+Démarrer MySQL dans XAMPP avant MS3. Si Eureka et Kafka sont aussi nécessaires en mode Maven, démarrer leurs conteneurs avec `docker compose up -d eureka-server kafka`.
 
 ### Adresses utiles
 
@@ -54,8 +48,7 @@ docker compose up -d --build
 | Eureka Dashboard | http://localhost:8761 |
 | API Gateway | http://localhost:8080 |
 | Kafka | localhost:9092 |
-| MySQL Docker | localhost:3307 (root / root, base `ms3_db`) |
-| MySQL XAMPP | localhost:3307 (identifiants XAMPP, base `ms3_db`) |
+| MySQL XAMPP | localhost:3307 (root, mot de passe vide par défaut, base `ms3_db`) |
 
 ## Endpoints
 
