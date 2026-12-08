@@ -39,6 +39,10 @@ public class ProduitService {
         return repository.findByProprietaireId(proprietaireId);
     }
 
+    public List<Produit> consulterTout() {
+        return repository.findAll();
+    }
+
     public List<Produit> consulterDemandesPublication() {
         return repository.findByStatut(StatutPublication.EN_ATTENTE);
     }
@@ -64,6 +68,19 @@ public class ProduitService {
         ValidationMetier.produit(donnees, false);
         copierChamps(donnees, cible);
         ValidationMetier.produit(cible, false);
+        remettreEnBrouillon(cible);
+        return repository.save(cible);
+    }
+
+    /** Remplace les champs et les etapes en une seule transaction. */
+    @Transactional
+    public Produit modifierAvecEtapes(Long id, Produit donnees) {
+        Produit cible = consulterProduit(id);
+        ValidationMetier.modifiable(cible.getStatut());
+        ValidationMetier.produit(donnees, false);
+        List.copyOf(cible.getEtapes()).forEach(cible::supprimerEtape);
+        copierChamps(donnees, cible);
+        donnees.getEtapes().forEach(e -> cible.ajouterEtape(EtapeCircuitService.copierEtape(e)));
         remettreEnBrouillon(cible);
         return repository.save(cible);
     }

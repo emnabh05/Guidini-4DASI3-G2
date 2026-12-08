@@ -1,10 +1,35 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+
+export type Role = 'TOURISTE' | 'PRESTATAIRE' | 'ADMIN';
+export interface Utilisateur { id: number; role: Role; }
+
+/**
+ * TEMPORAIRE, en attendant la connexion MS1 : l'utilisateur est déduit de l'espace ouvert.
+ * Les noms reprennent les identifiants des données de démonstration de MS2.
+ */
+export const NOMS: Record<number, string> = {
+  1: 'Administration Guidini', 2: 'Agence Tunivoyages', 3: 'Heritage Travel', 4: 'Sahara Travel',
+  5: 'Tunisia Tours', 6: 'Cap Bon Loisirs', 7: 'Blue Way Travel',
+};
 
 /** Gestion de session : à brancher plus tard sur le microservice d'authentification. */
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly router = inject(Router);
+
+  /** `null` : visiteur non connecté. */
+  readonly utilisateur = signal<Utilisateur | null>(null);
+
+  /** TEMPORAIRE : à remplacer par la lecture du jeton MS1. */
+  ouvrirEspace(url: string) {
+    this.utilisateur.set(
+      url.startsWith('/admin') ? { id: 1, role: 'ADMIN' }
+        : url.startsWith('/prestataire') ? { id: 2, role: 'PRESTATAIRE' }
+          : url.startsWith('/touriste') ? { id: 100, role: 'TOURISTE' }
+            : null,
+    );
+  }
 
   logout() {
     try {
@@ -12,6 +37,7 @@ export class Session {
       localStorage.removeItem('user');
       sessionStorage.clear();
     } catch { /* stockage indisponible */ }
+    this.utilisateur.set(null);
     this.router.navigateByUrl('/login');
   }
 }
