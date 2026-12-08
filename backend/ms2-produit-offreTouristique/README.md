@@ -69,14 +69,29 @@ Démarrer MS2 avec le profil `dev` (dans IntelliJ : *Active profiles* = `dev`), 
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Le profil `dev` :
+Le profil `dev` charge le catalogue de démonstration si la base est vide.
 
-- charge le catalogue de démonstration si la base est vide ;
-- simule l'utilisateur avec les en-têtes `X-Dev-User` et `X-Dev-Role`, **en attendant MS1**.
-  N'importe qui peut alors se déclarer administrateur : à ne jamais utiliser en production.
-
-Sans ce profil, la consultation publique fonctionne, mais les routes de gestion répondent 401.
+L'authentification relève de MS1 et n'est pas encore disponible : la consultation publique
+fonctionne, mais les routes de gestion répondent 401.
 
 À faire pour brancher MS1 : Spring Security + JWT dans MS2, enregistrer le jeton sous
-`localStorage.token` à la connexion (Angular l'envoie déjà), remplacer `ouvrirEspace` et
-`NOMS` dans `ms1-users/session.ts`, puis supprimer `dev/AuthentificationDev.java`.
+`localStorage.token` à la connexion (Angular l'envoie déjà), puis remplacer `ouvrirEspace` et
+`NOMS` dans `ms1-users/session.ts`.
+
+## Communication avec MS1 (OpenFeign)
+
+Quand un prestataire crée ou duplique un produit ou une offre, MS2 appelle `ms1-users` (trouvé par Eureka) :
+`GET /api/utilisateurs/{id}` puis `GET /api/utilisateurs/{id}/prestataire`.
+
+- 403 si l'utilisateur n'est pas un prestataire actif ou n'a pas d'agence ;
+- 503 si MS1 ne répond pas ;
+- aucune vérification pour un administrateur.
+
+## Observabilité (Actuator)
+
+- `/actuator/health` : base H2, Eureka, disque et `stockageImages` (indicateur propre à MS2) ;
+- `/actuator/info`, `/actuator/metrics`, `/actuator/loggers` ;
+- le statut de santé est transmis à Eureka (UP / DOWN). Dans la première minute après le
+  démarrage, le service peut apparaître DOWN le temps que le registre se mette à jour.
+
+`loggers` n'est pas protégé : à restreindre avant toute mise en production.
