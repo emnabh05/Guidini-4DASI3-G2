@@ -10,7 +10,7 @@ Il appartient à la plateforme Guidini (architecture microservices) et possède 
 | Framework | Spring Boot 4.1.2, Java 17 |
 | Base de données | MySQL 8 (base `ms3_db`) |
 | Messagerie asynchrone | Apache Kafka |
-| Découverte de services | Eureka Server |
+| Découverte de services | Client Eureka (serveur partagé) |
 | Passerelle API | Spring Cloud Gateway |
 | Appels synchrones | OpenFeign (clients métier raccordés après validation des contrats) |
 | Documentation de l'API | Swagger (springdoc-openapi) |
@@ -21,13 +21,13 @@ Il appartient à la plateforme Guidini (architecture microservices) et possède 
 
 ### XAMPP et Docker Compose
 
-Démarrer MySQL depuis le panneau XAMPP et vérifier qu'il écoute sur le port **3307**. La configuration par défaut utilise `root` sans mot de passe et la base `ms3_db`.
+Démarrer MySQL depuis le panneau XAMPP sur le port **3307** et le serveur Eureka partagé de l'équipe sur le port **8761**. La configuration MySQL par défaut utilise `root` sans mot de passe et la base `ms3_db`.
 
 ```
 docker compose up -d --build
 ```
 
-Compose démarre Eureka, l'API Gateway, Kafka et MS3. Le conteneur MS3 se connecte au MySQL de XAMPP via `host.docker.internal:3307` ; aucun conteneur MySQL n'est lancé. Pour arrêter les conteneurs : `docker compose down`.
+Compose démarre l'API Gateway, Kafka et MS3. MS3 et la Gateway rejoignent le serveur Eureka partagé via `host.docker.internal:8761`. Aucun serveur Eureka ni MySQL n'est lancé par ce Compose. Pour arrêter les conteneurs : `docker compose down`.
 
 ### Lancer MS3 directement depuis Maven
 
@@ -37,7 +37,7 @@ $env:DB_PASSWORD = ""
 .\mvnw.cmd spring-boot:run
 ```
 
-Démarrer MySQL dans XAMPP avant MS3. Si Eureka et Kafka sont aussi nécessaires en mode Maven, démarrer leurs conteneurs avec `docker compose up -d eureka-server kafka`.
+Démarrer MySQL dans XAMPP et le serveur Eureka partagé avant MS3. Si Kafka est aussi nécessaire en mode Maven, démarrer son conteneur avec `docker compose up -d kafka`.
 
 ### Adresses utiles
 
@@ -147,6 +147,6 @@ src/main/java/com/guideme/ms3_reservations_payments/
 
 ## État d'avancement
 
-Fait : entités, API REST, paiements, annulation et remboursement, expiration, Kafka, Eureka, API Gateway, OpenFeign, Swagger, tests, Docker.
+Fait : entités, API REST, paiements, annulation et remboursement, expiration, Kafka, client Eureka, API Gateway, OpenFeign, Swagger, tests, Docker.
 
-À venir (travail commun du groupe) : Config Server, Eureka, appel synchrone de MS2 (prix et disponibilité, aujourd'hui prix provisoire de 50 TND par place), API Gateway, Keycloak.
+À venir (travail commun du groupe) : Config Server, appel synchrone de MS2 (prix et disponibilité, aujourd'hui prix provisoire de 50 TND par place), Keycloak.
