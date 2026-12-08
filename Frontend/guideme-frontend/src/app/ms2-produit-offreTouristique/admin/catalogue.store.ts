@@ -1,0 +1,319 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { NOMS, Session } from '../../ms1-users/session';
+import { MS2_URL } from '../api';
+import { CategorieProduit, EtapeCircuit, OffreProduit, Produit } from './catalogue.model';
+
+/** Réponses de MS2 : les champs vides valent null et une offre contient ses produits. */
+type ProduitApi = Produit & { proprietaireId?: number };
+type OffreApi = Omit<OffreProduit, 'produitIds'> & { proprietaireId?: number; produits: ProduitApi[] };
+
+/** Catalogue relié au microservice MS2 (/api/produits, /api/offres). */
+@Injectable({ providedIn: 'root' })
+export class CatalogueStore {
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(Session);
+
+  readonly produits = signal<Produit[]>([]);
+  readonly offres = signal<OffreProduit[]>([]);
+  /** Renseigné quand le dernier chargement a échoué. */
+  readonly erreur = signal<string | null>(null);
+
+  readonly activites = computed(() => this.produits().filter((p) => p.categorie === 'ACTIVITE'));
+  readonly circuits = computed(() => this.produits().filter((p) => p.categorie === 'CIRCUIT'));
+  readonly produitsPublies = computed(() => this.produits().filter((p) => p.statut === 'PUBLIEE'));
+  readonly enAttente = computed(
+    () => this.produits().filter((p) => p.statut === 'EN_ATTENTE').length + this.offres().filter((o) => o.statut === 'EN_ATTENTE').length,
+  );
+
+  /** Message de confirmation affiché en bas à droite. */
+  readonly toast = signal<{ texte: string; type: 'ok' | 'error' } | null>(null);
+  private toastTimer?: ReturnType<typeof setTimeout>;
+
+  notifier(texte: string, type: 'ok' | 'error' = 'ok') {
+    clearTimeout(this.toastTimer);
+    this.toast.set({ texte, type });
+    this.toastTimer = setTimeout(() => this.toast.set(null), 3500);
+  }
+
+  /** Exécute une action métier et affiche le succès ou l'erreur. */
+  async essayer(action: () => Promise<unknown>, succes: string): Promise<boolean> {
+    try {
+      await action();
+      this.notifier(succes);
+      return true;
+    } catch (e) {
+      this.notifier(message(e), 'error');
+      return false;
+    }
+  }
+
+  /** Charge ce que l'utilisateur courant a le droit de voir. */
+  async charger(): Promise<void> {
+    const role = this.session.utilisateur()?.role;
+    try {
+      if (role === 'ADMIN') {
+        const [p, o] = await Promise.all([this.get<ProduitApi[]>('/produits/gestion'), this.get<OffreApi[]>('/offres/gestion')]);
+        this.remplacer(p, o);
+      } else if (role === 'PRESTATAIRE') {
+        // Les publications de tous, plus tous mes éléments quel que soit leur statut.
+        const [p, o, mesP, mesO] = await Promise.all([
+          this.get<ProduitApi[]>('/produits'), this.get<OffreApi[]>('/offres'),
+          this.get<ProduitApi[]>('/produits/mes-publications'), this.get<OffreApi[]>('/offres/mes-publications'),
+        ]);
+        this.remplacer(fusionner(p, mesP, (x) => x.idProduit), fusionner(o, mesO, (x) => x.idOffre));
+      } else {
+        const [p, o] = await Promise.all([this.get<ProduitApi[]>('/produits'), this.get<OffreApi[]>('/offres')]);
+        this.remplacer(p, o);
+      }
+      this.erreur.set(null);
+    } catch (e) {
+      this.remplacer([], []);
+      this.erreur.set(message(e));
+      this.notifier(message(e), 'error');
+    }
+  }
+
+  // ---------- Produits ----------
+
+  produit(id: number) {
+    return this.produits().find((p) => p.idProduit === id);
+  }
+
+  nouveauProduit(categorie: CategorieProduit, proprietaire: string): Produit {
+    const now = new Date().toISOString();
+    return {
+      idProduit: 0, titre: '', description: '', categorie, destination: '', adresse: '', pointRendezVous: '', sousCategorie: '',
+      dureeMinutes: categorie === 'ACTIVITE' ? 120 : null, dureeJours: categorie === 'CIRCUIT' ? 3 : null,
+      prixAdulte: null, prixEnfant: null, capaciteMin: 1, capaciteMax: 20, ageMinimum: null,
+      langues: 'Français', accessiblePMR: false, niveauDifficulte: 'Facile', transport: '',
+      inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
+      statut: 'BROUILLON', prestataire: proprietaire, createdAt: now, updatedAt: now, etapes: [],
+    };
+  }
+
+  /** Crée ou modifie, puis soumet si demandé. Retourne l'id enregistré. */
+  async enregistrerProduit(p: Produit, soumettre: boolean): Promise<number> {
+    validerProduit(p, soumettre);
+    const corps = corpsProduit(p);
+    if (p.idProduit) {
+      await this.envoyer('put', `/produits/${p.idProduit}/complet`, corps);
+    } else {
+      // L'id est gardé tout de suite : si la soumission échoue, un second essai modifie au lieu de recréer.
+      p.idProduit = (await this.envoyer<ProduitApi>('post', '/produits', corps)).idProduit;
+    }
+    try {
+      if (soumettre) await this.envoyer('post', `/produits/${p.idProduit}/soumettre`);
+    } finally {
+      await this.charger();
+    }
+    return p.idProduit;
+  }
+
+  soumettreProduit(id: number) { return this.action('post', `/produits/${id}/soumettre`); }
+  accepterProduit(id: number) { return this.action('post', `/produits/${id}/accepter`); }
+  refuserProduit(id: number, motif: string) { return this.action('post', `/produits/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
+  publierProduit(id: number) { return this.action('post', `/produits/${id}/publier`); }
+  /** MS2 n'a pas de suppression : on archive. */
+  archiverProduit(id: number) { return this.action('patch', `/produits/${id}/archiver`); }
+
+  /** La copie repart en brouillon. */
+  async dupliquerProduit(id: number): Promise<number> {
+    const copie = await this.envoyer<ProduitApi>('post', `/produits/${id}/dupliquer`);
+    await this.charger();
+    return copie.idProduit;
+  }
+
+  /** Envoie une photo à MS2 et retourne son adresse. */
+  async envoyerImage(fichier: File): Promise<string> {
+    const corps = new FormData();
+    corps.append('fichier', fichier);
+    return (await this.envoyer<{ url: string }>('post', '/images', corps)).url;
+  }
+
+  // ---------- Offres ----------
+
+  offre(id: number) {
+    return this.offres().find((o) => o.idOffre === id);
+  }
+
+  nouvelleOffre(proprietaire: string): OffreProduit {
+    const now = new Date().toISOString();
+    return {
+      idOffre: 0, titre: '', description: '', prixGlobal: null, dateDebut: '', dateFin: '',
+      inclus: '', nonInclus: '', conditions: '', statut: 'BROUILLON', prestataire: proprietaire,
+      createdAt: now, updatedAt: now, produitIds: [],
+    };
+  }
+
+  async enregistrerOffre(o: OffreProduit, soumettre: boolean): Promise<number> {
+    const corps = {
+      titre: o.titre, description: o.description, prixGlobal: o.prixGlobal, dateDebut: o.dateDebut || null, dateFin: o.dateFin || null,
+      inclus: o.inclus, nonInclus: o.nonInclus, conditions: o.conditions,
+    };
+    try {
+      if (o.idOffre) {
+        const url = `/offres/${o.idOffre}`;
+        const actuels = (await this.envoyer<OffreApi>('put', url, corps)).produits.map((p) => p.idProduit);
+        for (const id of actuels.filter((x) => !o.produitIds.includes(x))) await this.envoyer('delete', `${url}/produits/${id}`);
+        for (const id of o.produitIds.filter((x) => !actuels.includes(x))) await this.envoyer('post', `${url}/produits/${id}`);
+      } else {
+        const produits = o.produitIds.map((idProduit) => ({ idProduit }));
+        o.idOffre = (await this.envoyer<OffreApi>('post', '/offres', { ...corps, produits })).idOffre;
+      }
+      if (soumettre) await this.envoyer('post', `/offres/${o.idOffre}/soumettre`);
+    } finally {
+      await this.charger();
+    }
+    return o.idOffre;
+  }
+
+  soumettreOffre(id: number) { return this.action('post', `/offres/${id}/soumettre`); }
+  accepterOffre(id: number) { return this.action('post', `/offres/${id}/accepter`); }
+  refuserOffre(id: number, motif: string) { return this.action('post', `/offres/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
+  publierOffre(id: number) { return this.action('post', `/offres/${id}/publier`); }
+  archiverOffre(id: number) { return this.action('patch', `/offres/${id}/archiver`); }
+
+  async dupliquerOffre(id: number): Promise<number> {
+    const copie = await this.envoyer<OffreApi>('post', `/offres/${id}/dupliquer`);
+    await this.charger();
+    return copie.idOffre;
+  }
+
+  // ---------- Interne ----------
+
+  private get<T>(chemin: string) {
+    return firstValueFrom(this.http.get<T>(MS2_URL + chemin));
+  }
+
+  private envoyer<T>(methode: 'post' | 'put' | 'patch' | 'delete', chemin: string, body?: unknown) {
+    return firstValueFrom(this.http.request<T>(methode, MS2_URL + chemin, { body }));
+  }
+
+  private async action(methode: 'post' | 'patch', chemin: string) {
+    await this.envoyer(methode, chemin);
+    await this.charger();
+  }
+
+  private remplacer(produits: ProduitApi[], offres: OffreApi[]) {
+    this.produits.set(produits.map(versProduit).sort((a, b) => b.idProduit - a.idProduit));
+    this.offres.set(offres.map(versOffre).sort((a, b) => b.idOffre - a.idOffre));
+  }
+}
+
+// ---------- Conversion MS2 <-> front ----------
+
+const sansNull = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) as Partial<T>;
+
+const nomDe = (id?: number) => (id ? NOMS[id] ?? `Prestataire n°${id}` : undefined);
+
+const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
+
+function versProduit(p: ProduitApi): Produit {
+  const vide = {
+    titre: '', description: '', destination: '', sousCategorie: '', adresse: '', pointRendezVous: '', lieuDepart: '', lieuArrivee: '',
+    transport: '', niveauDifficulte: '', langues: '', inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
+    dureeMinutes: null, dureeJours: null, distanceKm: null, prixAdulte: null, prixEnfant: null,
+    capaciteMin: null, capaciteMax: null, ageMinimum: null, accessiblePMR: false,
+  };
+  return {
+    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId),
+    etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '' })),
+  };
+}
+
+function versOffre(o: OffreApi): OffreProduit {
+  const { produits, ...reste } = o;
+  const vide = { titre: '', description: '', prixGlobal: null, dateDebut: '', dateFin: '', inclus: '', nonInclus: '', conditions: '' };
+  return { ...vide, ...(sansNull(reste) as OffreProduit), prestataire: nomDe(o.proprietaireId), produitIds: produits.map((p) => p.idProduit) };
+}
+
+/** Champs modifiables seulement : MS2 gère l'identité, le statut et les dates. */
+function corpsProduit(p: Produit) {
+  const { idProduit, statut, proprietaireId, prestataire, motifRefus, createdAt, updatedAt, etapes, ...champs } = p as Produit & Record<string, unknown>;
+  delete (champs as Record<string, unknown>)['createdBy'];
+  delete (champs as Record<string, unknown>)['validatedBy'];
+  return {
+    ...champs,
+    etapes: trierEtapes(etapes).map((e) => ({
+      numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
+      distanceKm: e.distanceKm ?? null, description: e.description ?? null,
+    })),
+  };
+}
+
+/** Message lisible à partir d'une erreur HTTP (MS2 répond avec un « detail »). */
+function message(e: unknown): string {
+  if (!(e instanceof HttpErrorResponse)) return (e as Error).message;
+  if (e.status === 0) return 'Le service MS2 est injoignable : vérifiez qu’il est démarré (port 8082).';
+  if (e.status === 401) return 'Connexion requise : MS2 n’a pas reçu d’utilisateur authentifié.';
+  return e.error?.detail ?? `Erreur MS2 (${e.status}).`;
+}
+
+// ---------- Règles métier (copie de ValidationMetier.java) ----------
+
+function exiger(condition: boolean, message: string) {
+  if (!condition) throw new Error(message);
+}
+
+function texte(v: string | undefined, champ: string) {
+  exiger(!!v && !!v.trim(), `${champ} est obligatoire.`);
+}
+
+function prix(v: number | null | undefined) {
+  exiger(v == null || (v >= 0 && Math.round(v * 100) === v * 100), 'Le prix doit être positif ou nul, avec au plus deux décimales.');
+}
+
+function positif(v: number | null | undefined, champ: string) {
+  exiger(v == null || v > 0, `${champ} doit être positif.`);
+}
+
+function distance(v: number | null | undefined) {
+  exiger(v == null || (Number.isFinite(v) && v >= 0), 'Distance invalide.');
+}
+
+export function validerProduit(p: Produit, publication: boolean) {
+  exiger(!!p.categorie, 'Catégorie obligatoire.');
+  prix(p.prixAdulte);
+  prix(p.prixEnfant);
+  positif(p.dureeMinutes, 'La durée en minutes');
+  positif(p.dureeJours, 'La durée en jours');
+  positif(p.capaciteMin, 'La capacité minimale');
+  positif(p.capaciteMax, 'La capacité maximale');
+  exiger(p.capaciteMin == null || p.capaciteMax == null || p.capaciteMin <= p.capaciteMax, 'Capacités incohérentes : le minimum dépasse le maximum.');
+  exiger(p.ageMinimum == null || p.ageMinimum >= 0, 'Âge minimum invalide.');
+  distance(p.distanceKm);
+  if (publication) {
+    texte(p.titre, 'Le titre');
+    texte(p.description, 'La description');
+    texte(p.destination, 'La destination');
+    exiger(p.prixAdulte != null && p.capaciteMax != null, 'Le prix adulte et la capacité maximale sont obligatoires.');
+    if (p.categorie === 'CIRCUIT') {
+      exiger(p.dureeJours != null && p.etapes.length > 0, 'Un circuit doit avoir une durée en jours et au moins une étape.');
+    } else {
+      exiger(p.dureeMinutes != null, 'La durée en minutes est obligatoire.');
+    }
+  }
+  const positions = new Set<string>();
+  for (const e of p.etapes) {
+    etape(e, p);
+    const cle = `${e.numeroJour}:${e.ordre}`;
+    exiger(!positions.has(cle), `Deux étapes occupent la même position (jour ${e.numeroJour}, ordre ${e.ordre}).`);
+    positions.add(cle);
+  }
+}
+
+function etape(e: EtapeCircuit, p: Produit) {
+  exiger(p.categorie === 'CIRCUIT', 'Seul un circuit peut avoir des étapes.');
+  exiger(e.numeroJour > 0, 'Numéro de jour invalide.');
+  exiger(e.ordre > 0, 'Ordre invalide.');
+  exiger(p.dureeJours == null || e.numeroJour <= p.dureeJours, `L’étape « ${e.lieu || '?'} » dépasse la durée du circuit.`);
+  texte(e.lieu, 'Le lieu de chaque étape');
+  distance(e.distanceKm);
+  exiger(!e.heureDebut || !e.heureFin || e.heureFin > e.heureDebut, `Horaires incohérents pour l’étape « ${e.lieu} ».`);
+}
+
+export function trierEtapes(etapes: EtapeCircuit[]) {
+  return [...etapes].sort((a, b) => a.numeroJour - b.numeroJour || a.ordre - b.ordre);
+}

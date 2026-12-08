@@ -2,6 +2,7 @@ package com.guidini.ms2.web.controller;
 
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.service.OffreProduitService;
+import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +15,11 @@ import java.util.List;
 @Transactional
 public class OffreController {
     private final OffreProduitService service;
+    private final VerificationAgence verificationAgence;
 
-    public OffreController(OffreProduitService service) {
+    public OffreController(OffreProduitService service, VerificationAgence verificationAgence) {
         this.service = service;
+        this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
@@ -38,6 +41,13 @@ public class OffreController {
                 AccesUtilisateur.gestionnaire(request)));
     }
 
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<OffreProduit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.offres(service.consulterTout());
+    }
+
     @GetMapping("/demandes-publication")
     @Transactional(readOnly = true)
     public List<OffreProduit> consulterDemandes(HttpServletRequest request) {
@@ -54,7 +64,7 @@ public class OffreController {
 
     @PostMapping
     public ResponseEntity<OffreProduit> creer(@RequestBody OffreProduit donnees, HttpServletRequest request) {
-        OffreProduit cree = service.creerOffre(donnees, AccesUtilisateur.gestionnaire(request));
+        OffreProduit cree = service.creerOffre(donnees, auteur(request));
         return reponseCreation(cree);
     }
 
@@ -68,7 +78,7 @@ public class OffreController {
     @PostMapping("/{id}/dupliquer")
     public ResponseEntity<OffreProduit> dupliquer(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
-        return reponseCreation(service.dupliquerOffre(id, AccesUtilisateur.gestionnaire(request)));
+        return reponseCreation(service.dupliquerOffre(id, auteur(request)));
     }
 
     @PatchMapping("/{id}/archiver")
@@ -126,5 +136,13 @@ public class OffreController {
         verifierAcces(id, request);
         return ChargementReponse.offre(service.retirerProduit(id, idProduit));
     }
-}
 
+    /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
+    private Long auteur(HttpServletRequest request) {
+        Long id = AccesUtilisateur.gestionnaire(request);
+        if (!request.isUserInRole("ADMIN")) {
+            verificationAgence.verifier(id);
+        }
+        return id;
+    }
+}
