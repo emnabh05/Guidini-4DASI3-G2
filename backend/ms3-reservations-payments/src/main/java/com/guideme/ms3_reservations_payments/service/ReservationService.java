@@ -1,5 +1,9 @@
 package com.guideme.ms3_reservations_payments.service;
 
+import com.guideme.ms3_reservations_payments.client.Ms2CatalogueClient;
+import com.guideme.ms3_reservations_payments.client.dto.OffreCatalogueResponse;
+import com.guideme.ms3_reservations_payments.client.dto.ProduitCatalogueResponse;
+import com.guideme.ms3_reservations_payments.dto.DisponibiliteResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationResponse;
@@ -9,7 +13,9 @@ import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.exception.BadRequestException;
 import com.guideme.ms3_reservations_payments.exception.ConflictException;
 import com.guideme.ms3_reservations_payments.exception.ResourceNotFoundException;
+import com.guideme.ms3_reservations_payments.exception.ServiceUnavailableException;
 import com.guideme.ms3_reservations_payments.repository.ReservationRepository;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,6 +28,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -29,14 +36,18 @@ public class ReservationService {
 
     private final ReservationRepository reservationRepository;
     private final PaiementRepository paiementRepository;
-
-    @Value("${ms3.prix-unitaire-defaut:50}")
-    private BigDecimal prixUnitaireDefaut;
+    private final Ms2CatalogueClient ms2CatalogueClient;
 
     @Transactional
     public ReservationResponse creerReservation(ReservationRequest req) {
         verifierCible(req);
         verifierParticipants(req.participants(), req.nombrePlaces());
+        DisponibiliteResponse disponibilite = calculerDisponibilite(
+                req.typeReservation(), req.idActivite(), req.idOffre());
+        if (req.nombrePlaces() > disponibilite.placesDisponibles()) {
+            throw new ConflictException("Places insuffisantes : " + disponibilite.placesDisponibles()
+                    + " disponible(s), " + req.nombrePlaces() + " demandée(s)");
+        }
 
         Reservation reservation = Reservation.builder()
                 .idClient(req.idClient())
@@ -45,11 +56,93 @@ public class ReservationService {
                 .idOffre(req.idOffre())
                 .nombrePlaces(req.nombrePlaces())
                 .participants(new ArrayList<>(req.participants()))
-                .montantTotal(calculerMontant(prixUnitaireDefaut, req.nombrePlaces()))
+                .montantTotal(calculerMontant(disponibilite.prixUnitaire(), req.nombrePlaces()))
                 .statut(StatutReservation.EN_ATTENTE_PAIEMENT)
                 .build();
 
         return ReservationResponse.from(reservationRepository.save(reservation));
+    }
+
+    @Transactional(readOnly = true)
+    public DisponibiliteResponse getDisponibilite(TypeReservation typeReservation,
+                                                   Long idActivite,
+                                                   Long idOffre) {
+        verifierCible(typeReservation, idActivite, idOffre);
+        return calculerDisponibilite(typeReservation, idActivite, idOffre);
+    }
+
+    private DisponibiliteResponse calculerDisponibilite(TypeReservation typeReservation,
+                                                         Long idActivite,
+                                                         Long idOffre) {
+        BigDecimal prixUnitaire;
+        long capaciteTotale;
+        long placesReservees;
+        List<StatutReservation> statutsOccupants = List.of(
+                StatutReservation.EN_ATTENTE_PAIEMENT,
+                StatutReservation.CONFIRMEE);
+
+        if (typeReservation == TypeReservation.ACTIVITE) {
+            ProduitCatalogueResponse produit = appelerMs2(
+                    () -> ms2CatalogueClient.getProduitPublie(idActivite),
+                    "activité " + idActivite);
+            prixUnitaire = exigerPrix(produit.prixAdulte(), "activité " + idActivite);
+            capaciteTotale = exigerCapacite(produit.capaciteMax(), "activité " + idActivite);
+            placesReservees = reservationRepository.sommePlacesReserveesPourActivite(
+                    TypeReservation.ACTIVITE, idActivite, statutsOccupants);
+        } else {
+            OffreCatalogueResponse offre = appelerMs2(
+                    () -> ms2CatalogueClient.getOffrePubliee(idOffre),
+                    "offre " + idOffre);
+            prixUnitaire = exigerPrix(offre.prixGlobal(), "offre " + idOffre);
+            capaciteTotale = capaciteOffre(offre, idOffre);
+            placesReservees = reservationRepository.sommePlacesReserveesPourOffre(
+                    TypeReservation.OFFRE, idOffre, statutsOccupants);
+        }
+
+        long placesDisponibles = Math.max(0, capaciteTotale - placesReservees);
+        return new DisponibiliteResponse(typeReservation, idActivite, idOffre, prixUnitaire,
+                capaciteTotale, placesReservees, placesDisponibles);
+    }
+
+    private <T> T appelerMs2(Supplier<T> appel, String ressource) {
+        try {
+            T resultat = appel.get();
+            if (resultat == null) {
+                throw new ServiceUnavailableException("MS2 n'a retourné aucune donnée pour " + ressource);
+            }
+            return resultat;
+        } catch (FeignException.NotFound ex) {
+            throw new ResourceNotFoundException("Publication MS2 introuvable pour " + ressource);
+        } catch (FeignException ex) {
+            throw new ServiceUnavailableException("MS2 est indisponible pour consulter " + ressource);
+        }
+    }
+
+    private BigDecimal exigerPrix(BigDecimal prix, String ressource) {
+        if (prix == null || prix.signum() < 0) {
+            throw new ServiceUnavailableException("MS2 ne fournit pas de prix valide pour " + ressource);
+        }
+        return prix;
+    }
+
+    private long exigerCapacite(Integer capacite, String ressource) {
+        if (capacite == null || capacite <= 0) {
+            throw new ServiceUnavailableException("MS2 ne fournit pas de capacité valide pour " + ressource);
+        }
+        return capacite;
+    }
+
+    private long capaciteOffre(OffreCatalogueResponse offre, Long idOffre) {
+        if (offre.produits() == null || offre.produits().isEmpty()) {
+            throw new ServiceUnavailableException("L'offre " + idOffre + " ne contient aucun produit capacitaire");
+        }
+        // MS2 ne définit pas de capacité propre à une offre : on applique celle du produit le plus limité.
+        return offre.produits().stream()
+                .map(ProduitCatalogueResponse::capaciteMax)
+                .map(capacite -> exigerCapacite(capacite, "produit de l'offre " + idOffre))
+                .min(Long::compareTo)
+                .orElseThrow(() -> new ServiceUnavailableException(
+                        "Impossible de déterminer la capacité de l'offre " + idOffre));
     }
 
     @Transactional(readOnly = true)
@@ -144,10 +237,17 @@ public class ReservationService {
     }
 
     private void verifierCible(ReservationRequest req) {
-        if (req.typeReservation() == TypeReservation.ACTIVITE && req.idActivite() == null) {
+        verifierCible(req.typeReservation(), req.idActivite(), req.idOffre());
+    }
+
+    private void verifierCible(TypeReservation typeReservation, Long idActivite, Long idOffre) {
+        if (typeReservation == null) {
+            throw new BadRequestException("typeReservation est obligatoire");
+        }
+        if (typeReservation == TypeReservation.ACTIVITE && idActivite == null) {
             throw new BadRequestException("idActivite est obligatoire pour une réservation d'activité");
         }
-        if (req.typeReservation() == TypeReservation.OFFRE && req.idOffre() == null) {
+        if (typeReservation == TypeReservation.OFFRE && idOffre == null) {
             throw new BadRequestException("idOffre est obligatoire pour une réservation d'offre");
         }
     }
