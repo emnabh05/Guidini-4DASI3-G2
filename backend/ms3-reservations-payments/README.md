@@ -123,7 +123,7 @@ Quand un paiement est validé, le service publie l'événement « réservation c
 {"idReservation":2,"idClient":1,"nombrePlaces":3,"montantTotal":150.00,"dateConfirmation":"2026-11-19T20:59:37.2823787"}
 ```
 
-L'événement est déclenché après validation de la transaction MySQL. Si Kafka est indisponible, le paiement reste validé et l'erreur de publication est journalisée.
+L'événement est écrit dans la table outbox dans la même transaction MySQL que le paiement. Un dispatcher l'envoie à Kafka toutes les 5 secondes et applique un délai exponentiel entre les tentatives en cas d'indisponibilité. Après redémarrage, les événements encore en attente sont repris automatiquement. La livraison est au moins une fois : un consommateur doit traiter `idReservation` de façon idempotente.
 
 ### Découverte et appels synchrones
 
@@ -147,9 +147,9 @@ src/main/java/com/guideme/ms3_reservations_payments/
   entity/       Reservation, Paiement
   enums/        TypeReservation, StatutReservation, StatutPaiement, ModePaiement
   exception/    exceptions métier et gestion globale des erreurs
-  messaging/    événement et publication Kafka
+  messaging/    événements Kafka et dispatcher outbox
   repository/   accès à MySQL (Spring Data JPA)
-  service/      logique métier
+  service/      logique métier et publication durable des événements
 ```
 
 ## État d'avancement
