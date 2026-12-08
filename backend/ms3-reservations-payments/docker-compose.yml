@@ -1,11 +1,4 @@
 services:
-  eureka-server:
-    build:
-      context: ../eureka-server
-    container_name: ms3-eureka
-    ports:
-      - "8761:8761"
-
   api-gateway:
     build:
       context: ../api-gateway
@@ -13,9 +6,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka/
-    depends_on:
-      - eureka-server
+      EUREKA_URL: http://host.docker.internal:8761/eureka/
 
   kafka:
     image: apache/kafka:4.1.1
@@ -51,10 +42,8 @@ services:
       DB_NAME: ms3_db
       DB_USER: root
       DB_PASSWORD: ""
-      EUREKA_URL: http://eureka-server:8761/eureka/
+      EUREKA_URL: http://host.docker.internal:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
-      eureka-server:
-        condition: service_started
       kafka:
         condition: service_healthy
