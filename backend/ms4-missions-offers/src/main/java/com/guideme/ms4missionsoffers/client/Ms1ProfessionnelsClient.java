@@ -1,0 +1,22 @@
+package com.guideme.ms4missionsoffers.client;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
+
+@FeignClient(name = "ms1-users")
+public interface Ms1ProfessionnelsClient {
+    @GetMapping("/api/professionnels")
+    List<Professionnel> rechercher(
+            @RequestParam("type") String type,
+            @RequestParam("langue") String langue,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String autorisation);
+
+    record Professionnel(Long idUtilisateur, String nom, String prenom, String typeProfessionnel,
+                          String description, String disponibilite, String langues, Integer experienceAns) {
+    }
+}

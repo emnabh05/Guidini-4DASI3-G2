@@ -1,0 +1,21 @@
+dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 0; border: 0; border-radius: 22px; background: #fff; color: #0b2a6f;
+  box-shadow: 0 24px 60px rgba(11, 42, 111, .28); font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif; animation: apparition .18s ease-out;
+  &::backdrop { background: rgba(8, 24, 62, .5); backdrop-filter: blur(3px); } }
+@keyframes apparition { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { dialog { animation: none; } }
+form { padding: 28px 28px 24px; text-align: center; }
+.icone { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: #e6effd; color: #1a56db;
+  svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  &.danger { background: #fdecea; color: #d93025; } }
+h2 { margin: 14px 0 8px; font-size: 21px; font-weight: 700; }
+p { margin: 0; color: #44546f; font-size: 14.5px; line-height: 1.6; }
+label { display: grid; gap: 6px; margin-top: 18px; text-align: left; font-size: 13.5px; font-weight: 600; }
+textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1.5px solid #dbe3f3; border-radius: 12px; font: inherit; font-weight: 400; color: #0b2a6f;
+  &:focus { outline: 2px solid #1a56db; outline-offset: 1px; } }
+.actions { display: flex; gap: 12px; margin-top: 24px; }
+button { flex: 1; padding: 12px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer;
+  &:focus-visible { outline: 2px solid #0b2a6f; outline-offset: 2px; }
+  &:disabled { opacity: .5; cursor: not-allowed; } }
+.annuler { background: #fff; color: #0b2a6f; border: 1.5px solid #dbe3f3; &:hover { background: #f3f6fc; } }
+.ok { border: 0; background: #f26a1b; color: #fff; &:hover:not(:disabled) { filter: brightness(1.07); }
+  &.danger { background: #d93025; } }

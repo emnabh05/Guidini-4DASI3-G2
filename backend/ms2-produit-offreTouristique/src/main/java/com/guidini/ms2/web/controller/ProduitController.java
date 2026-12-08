@@ -2,6 +2,7 @@ package com.guidini.ms2.web.controller;
 
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.service.ProduitService;
+import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +15,11 @@ import java.util.List;
 @Transactional
 public class ProduitController {
     private final ProduitService service;
+    private final VerificationAgence verificationAgence;
 
-    public ProduitController(ProduitService service) {
+    public ProduitController(ProduitService service, VerificationAgence verificationAgence) {
         this.service = service;
+        this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
@@ -38,6 +41,13 @@ public class ProduitController {
                 AccesUtilisateur.gestionnaire(request)));
     }
 
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<Produit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.produits(service.consulterTout());
+    }
+
     @GetMapping("/demandes-publication")
     @Transactional(readOnly = true)
     public List<Produit> consulterDemandes(HttpServletRequest request) {
@@ -54,7 +64,7 @@ public class ProduitController {
 
     @PostMapping
     public ResponseEntity<Produit> creer(@RequestBody Produit donnees, HttpServletRequest request) {
-        Produit cree = service.creerProduit(donnees, AccesUtilisateur.gestionnaire(request));
+        Produit cree = service.creerProduit(donnees, auteur(request));
         return reponseCreation(cree);
     }
 
@@ -65,10 +75,17 @@ public class ProduitController {
         return ChargementReponse.produit(service.modifierProduit(id, donnees));
     }
 
+    @PutMapping("/{id}/complet")
+    public Produit modifierAvecEtapes(@PathVariable Long id, @RequestBody Produit donnees,
+            HttpServletRequest request) {
+        verifierAcces(id, request);
+        return ChargementReponse.produit(service.modifierAvecEtapes(id, donnees));
+    }
+
     @PostMapping("/{id}/dupliquer")
     public ResponseEntity<Produit> dupliquer(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
-        return reponseCreation(service.dupliquerProduit(id, AccesUtilisateur.gestionnaire(request)));
+        return reponseCreation(service.dupliquerProduit(id, auteur(request)));
     }
 
     @PatchMapping("/{id}/archiver")
@@ -124,5 +141,13 @@ public class ProduitController {
     public List<Produit> filtrer(@PathVariable CategorieProduit categorie) {
         return ChargementReponse.produits(service.filtrerParCategorie(categorie));
     }
-}
 
+    /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
+    private Long auteur(HttpServletRequest request) {
+        Long id = AccesUtilisateur.gestionnaire(request);
+        if (!request.isUserInRole("ADMIN")) {
+            verificationAgence.verifier(id);
+        }
+        return id;
+    }
+}

@@ -27,6 +27,8 @@ public class Utilisateur {
 
     @Column(nullable = false, unique = true)
     private String email;
+    @Column(length = 100)
+    private String motDePasse;
 
     private String telephone;
 
