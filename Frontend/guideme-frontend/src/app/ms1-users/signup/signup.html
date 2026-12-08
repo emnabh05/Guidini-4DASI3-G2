@@ -95,6 +95,7 @@
           S’inscrire
         </button>
         @if (message) { <p class="ok" role="status">{{ message }}</p> }
+              @if (erreur) { <p class="error" role="alert">{{ erreur }}</p> }
       </form>
 
       <footer>Déjà un compte ? <a routerLink="/login">Se connecter</a></footer>
