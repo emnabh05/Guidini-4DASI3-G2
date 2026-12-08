@@ -41,7 +41,20 @@ L’application écoute sur le port `8084`. Hibernate crée les tables au démar
 
 Vérifie que `MS4-MISSIONS-OFFERS` apparaît dans le [tableau de bord Eureka](http://localhost:8761/) ou dans le [registre REST](http://localhost:8761/eureka/apps/MS4-MISSIONS-OFFERS). La variable `EUREKA_SERVER_URL` permet d’utiliser un autre serveur Eureka.
 
+## Observabilité
+
+- [Santé](http://localhost:8084/actuator/health) — statut global et état des composants, dont H2.
+- [Informations](http://localhost:8084/actuator/info) — nom et description du service.
+- [Métriques](http://localhost:8084/actuator/metrics) — liste des métriques disponibles.
+
+Le client Eureka transmet l’état de santé Actuator au registre. Le lien de l’instance dans le tableau de bord ouvre `/actuator/info`.
+
 ## API REST
+
+Pour rechercher des guides et des chauffeurs disponibles, appelle
+`GET /api/professionnels` sur MS4, avec les filtres facultatifs `type` et
+`langue`. MS4 transmet la recherche à MS1 avec OpenFeign, en résolvant
+`ms1-users` via Eureka. Exemple : `GET /api/professionnels?type=guide&langue=français`.
 
 Après le démarrage de MS4, ouvre [Swagger UI](http://localhost:8084/swagger-ui.html). Déplie une route, clique sur **Try it out**, renseigne les paramètres ou le corps JSON, puis clique sur **Execute**. Les exemples ci-dessous permettent de tester le parcours de recrutement.
 
