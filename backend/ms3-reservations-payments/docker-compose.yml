@@ -17,22 +17,6 @@ services:
     depends_on:
       - eureka-server
 
-  ms3-db:
-    image: mysql:8
-    container_name: ms3-mysql
-    environment:
-      MYSQL_DATABASE: ms3_db
-      MYSQL_ROOT_PASSWORD: root
-    ports:
-      - "3307:3306"
-    volumes:
-      - ms3-db-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
   kafka:
     image: apache/kafka:4.1.1
     container_name: ms3-kafka
@@ -62,18 +46,15 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://ms3-db:3306/ms3_db
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: root
+      DB_HOST: host.docker.internal
+      DB_PORT: 3307
+      DB_NAME: ms3_db
+      DB_USER: root
+      DB_PASSWORD: ""
       EUREKA_URL: http://eureka-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       eureka-server:
         condition: service_started
-      ms3-db:
-        condition: service_healthy
       kafka:
         condition: service_healthy
-
-volumes:
-  ms3-db-data:
