@@ -1,0 +1,67 @@
+<div class="adm" [class.nav-open]="menuMobile()">
+  <aside class="adm-side">
+    <a routerLink="/admin" class="adm-brand">
+      <svg width="34" height="44" viewBox="0 0 40 46" aria-hidden="true">
+        <path d="M20 0C9 0 1 8 1 18c0 12 19 28 19 28s19-16 19-28C39 8 31 0 20 0z" fill="#f59a0c" />
+        <path d="M29 11l-7 7-10-3-2 2 8 4-3 6-3 .5 1 2 4-1 4 1 .5-3 4-3 3 6 2-2-3-9 6-6c1-1 0-3-2-2z" fill="#fff" transform="translate(0 1) scale(.9)" />
+      </svg>
+      <span><b>Guidini</b><small>Administration</small></span>
+    </a>
+
+    <nav>
+      @for (n of nav; track n.label) {
+        @if (n.sub) {
+          <button type="button" class="adm-nav" [class.on]="dansCatalogue()" (click)="catalogueOuvert.set(!catalogueOuvert())"
+            [attr.aria-expanded]="catalogueOuvert()">
+            <svg viewBox="0 0 24 24">@for (p of n.icon; track p) { <path [attr.d]="p" /> }</svg>
+            <span>{{ n.label }}</span>
+            <svg class="chev" [class.up]="catalogueOuvert()" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
+          </button>
+          @if (catalogueOuvert()) {
+            <ul class="adm-sub">
+              @for (s of n.sub; track s.link) {
+                <li><a [routerLink]="s.link" routerLinkActive="on">{{ s.label }}</a></li>
+              }
+            </ul>
+          }
+        } @else {
+          <a class="adm-nav" [routerLink]="n.link">
+            <svg viewBox="0 0 24 24">@for (p of n.icon; track p) { <path [attr.d]="p" /> }</svg>
+            <span>{{ n.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <button type="button" class="adm-logout" (click)="logout()">
+      <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+      Se déconnecter
+    </button>
+  </aside>
+
+  <div class="adm-main">
+    <header class="adm-top">
+      <button type="button" class="adm-burger" (click)="menuMobile.set(!menuMobile())" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <span class="adm-fill"></span>
+      <span class="adm-bell" [attr.aria-label]="store.enAttente() + ' demandes en attente'">
+        <svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15zM10 21h4" /></svg>
+        @if (store.enAttente()) { <i>{{ store.enAttente() }}</i> }
+      </span>
+      <img src="/admin/avatar.jpg" alt="" />
+      <span class="adm-user"><b>Admin</b><small>Administrateur</small></span>
+    </header>
+    <main class="adm-content">
+      <router-outlet />
+    </main>
+    @if (store.toast(); as t) {
+      <div class="alert toast" [class.ok]="t.type === 'ok'" [class.error]="t.type === 'error'" role="status">
+        <svg viewBox="0 0 24 24">
+          @if (t.type === 'ok') { <path d="M5 12.5l4.5 4.5L19 7.5" /> } @else { <path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /> }
+        </svg>
+        {{ t.texte }}
+      </div>
+    }
+  </div>
+</div>

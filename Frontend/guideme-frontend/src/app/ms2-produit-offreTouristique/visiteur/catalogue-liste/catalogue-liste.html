@@ -1,0 +1,86 @@
+<header class="tete">
+  <h1>Explorez la Tunisie</h1>
+  <p>Activités, circuits et offres proposés par des professionnels vérifiés.</p>
+  <label class="recherche">
+    <span class="sr">Destination ou mot-clé</span>
+    <input type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Destination ou mot-clé : Carthage, Douz, désert…" />
+  </label>
+</header>
+
+<div class="onglets" role="group" aria-label="Type">
+  @for (t of types; track t.cle) {
+    <button type="button" [class.on]="type() === t.cle" [attr.aria-pressed]="type() === t.cle" (click)="type.set(t.cle)">{{ t.label }}</button>
+  }
+</div>
+
+<div class="corps">
+  <aside class="filtres">
+    <h2>Filtres</h2>
+    <label>Thème
+      <select [ngModel]="theme()" (ngModelChange)="theme.set($event)">
+        <option value="">Tous les thèmes</option>
+        @for (t of themes; track t.cle) { <option [value]="t.cle">{{ t.label }}</option> }
+      </select>
+    </label>
+    <label>Prix maximum (TND)
+      <input type="number" min="0" [ngModel]="prixMax()" (ngModelChange)="prixMax.set($event)" placeholder="Sans limite" />
+    </label>
+    <label>Voyageurs
+      <input type="number" min="1" [ngModel]="voyageurs()" (ngModelChange)="voyageurs.set($event)" placeholder="Ex : 4" />
+    </label>
+    <label>Date (validité des offres)
+      <input type="date" [ngModel]="date()" (ngModelChange)="date.set($event)" />
+    </label>
+    <label>Difficulté
+      <select [ngModel]="difficulte()" (ngModelChange)="difficulte.set($event)">
+        <option value="">Toutes</option>
+        @for (d of difficultes; track d) { <option [value]="d">{{ d }}</option> }
+      </select>
+    </label>
+    <label>Langue
+      <select [ngModel]="langue()" (ngModelChange)="langue.set($event)">
+        <option value="">Toutes</option>
+        @for (l of languesDispo; track l) { <option [value]="l">{{ l }}</option> }
+      </select>
+    </label>
+    <button type="button" class="effacer" (click)="effacer()">Effacer les filtres</button>
+  </aside>
+
+  <section class="resultats">
+    <div class="barre">
+      <b aria-live="polite">{{ resultats().length }} résultat{{ resultats().length > 1 ? 's' : '' }}</b>
+      <label>Trier par
+        <select [ngModel]="tri()" (ngModelChange)="tri.set($event)">
+          <option value="recent">Nouveautés</option>
+          <option value="prix-asc">Prix croissant</option>
+          <option value="prix-desc">Prix décroissant</option>
+        </select>
+      </label>
+    </div>
+
+    @if (erreur(); as message) { <p class="panne" role="alert">{{ message }}</p> }
+
+    <div class="grille">
+      @for (c of resultats(); track c.type + c.id) {
+        <a class="carte" [routerLink]="base + c.lien.join('/')">
+          <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null">
+            <span [class]="'badge ' + c.type">{{ typeLabel(c.type) }}</span>
+          </div>
+          <div class="txt">
+            <h3>{{ c.titre }}</h3>
+            <p>📍 {{ c.lieu }}</p>
+            <div class="pied">
+              <span>{{ c.info }}</span>
+              @if (c.prix != null) { <span><b>{{ c.prix }} TND</b>{{ c.type === 'OFFRE' ? '' : ' / adulte' }}</span> }
+            </div>
+          </div>
+        </a>
+      } @empty {
+        <div class="vide">
+          <p>Aucun résultat pour ces critères.</p>
+          <button type="button" class="effacer" (click)="effacer()">Effacer les filtres</button>
+        </div>
+      }
+    </div>
+  </section>
+</div>

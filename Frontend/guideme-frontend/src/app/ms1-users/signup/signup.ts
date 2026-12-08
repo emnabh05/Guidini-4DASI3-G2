@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-signup',
@@ -10,7 +11,10 @@ import { FormsModule, NgForm } from '@angular/forms';
 })
 export class Signup {
   private router = inject(Router);
-
+  private http = inject(HttpClient);
+  erreur = '';
+  envoi = false;
+  
   showPassword = false;
   showConfirm = false;
   submitted = false;
@@ -29,9 +33,36 @@ export class Signup {
 
   onSubmit(f: NgForm) {
     this.submitted = true;
+    this.message = '';
+    this.erreur = '';
     if (f.invalid || !this.passwordsMatch || !this.form.terms) return;
-    // TODO: brancher sur le microservice d'authentification (API)
-    this.message = 'Compte créé avec succès ✓';
-    setTimeout(() => this.router.navigateByUrl('/'), 1200);
+
+    const phone = this.form.phone.trim();
+    const body = {
+  nom: this.form.lastName.trim(),
+  prenom: this.form.firstName.trim(),
+  email: this.form.email.trim(),
+  telephone: phone ? this.form.dial + phone : null,
+  motDePasse: this.form.password,
+  role: this.form.role.toUpperCase()
+};
+
+    this.envoi = true;
+    this.http.post<any>('http://localhost:8081/api/utilisateurs', body).subscribe({
+      next: (u) => {
+        this.envoi = false;
+        this.message = u.statut === 'ACTIF'
+          ? 'Compte créé avec succès ✓'
+          : 'Compte créé ✓ En attente de validation de vos documents';
+        setTimeout(() => this.router.navigateByUrl('/'), 1800);
+      },
+      error: (e) => {
+        this.envoi = false;
+        const detail = e.error?.message ?? Object.values(e.error?.errors ?? {}).join(' / ');
+        this.erreur = e.status === 0
+          ? 'Serveur indisponible (MS1 est-il lancé ?)'
+          : (detail || "Erreur lors de l'inscription");
+      }
+    });
   }
 }

@@ -9,8 +9,13 @@ import com.guideme.ms1users.exception.EmailAlreadyUsedException;
 import com.guideme.ms1users.exception.ResourceNotFoundException;
 import com.guideme.ms1users.repository.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -20,8 +25,17 @@ import java.util.List;
 public class UtilisateurService {
 
     private final UtilisateurRepository repository;
+    private final PasswordEncoder passwordEncoder;
 
     public UtilisateurResponse create(UtilisateurRequest req) {
+        if (req.motDePasse() == null || req.motDePasse().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le mot de passe est obligatoire (6 caractères minimum)");
+        }
+        if (req.role() == Role.ADMIN && !isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul un administrateur peut créer un compte ADMIN");
+        }
         if (repository.existsByEmail(req.email())) {
             throw new EmailAlreadyUsedException(req.email());
         }
@@ -30,6 +44,7 @@ public class UtilisateurService {
                 .prenom(req.prenom())
                 .email(req.email())
                 .telephone(req.telephone())
+                .motDePasse(passwordEncoder.encode(req.motDePasse()))
                 .role(req.role())
                 .statut(statutInitial(req.role()))
                 .build();
@@ -48,6 +63,12 @@ public class UtilisateurService {
 
     public UtilisateurResponse update(Long id, UtilisateurRequest req) {
         Utilisateur u = findOrThrow(id);
+        if (!isAdmin() && !u.getEmail().equals(currentEmail())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez modifier que votre compte");
+        }
+        if (!isAdmin() && req.role() != u.getRole()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez pas changer le rôle");
+        }
         if (repository.existsByEmailAndIdUtilisateurNot(req.email(), id)) {
             throw new EmailAlreadyUsedException(req.email());
         }
@@ -56,6 +77,9 @@ public class UtilisateurService {
         u.setEmail(req.email());
         u.setTelephone(req.telephone());
         u.setRole(req.role());
+        if (req.motDePasse() != null && !req.motDePasse().isBlank()) {
+            u.setMotDePasse(passwordEncoder.encode(req.motDePasse()));
+        }
         return toResponse(repository.save(u));
     }
 
@@ -68,6 +92,17 @@ public class UtilisateurService {
         return (role == Role.TOURISTE || role == Role.ADMIN)
                 ? StatutUtilisateur.ACTIF
                 : StatutUtilisateur.EN_ATTENTE_VALIDATION;
+    }
+
+    private boolean isAdmin() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        return a != null && a.getAuthorities().stream()
+                .anyMatch(g -> g.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private String currentEmail() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        return a == null ? null : a.getName();
     }
 
     private Utilisateur findOrThrow(Long id) {

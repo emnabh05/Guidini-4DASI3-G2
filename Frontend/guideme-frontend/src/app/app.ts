@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Navbar } from './core/navbar/navbar';
 import { Footer } from './core/footer/footer';
+import { Dialogue } from './core/dialogue/dialogue';
 
 @Component({
-  imports: [RouterOutlet, Navbar, Footer],
+  imports: [RouterOutlet, Navbar, Footer, Dialogue],
   selector: 'app-root',
-  template: `@if (!hideChrome) { <app-navbar /> }<router-outlet />@if (!hideChrome) { <app-footer /> }`,
+  template: `@if (!hideChrome) { <app-navbar /> }<router-outlet />@if (!hideChrome) { <app-footer /> }<app-dialogue />`,
 })
 export class App {
   private readonly router = inject(Router);
@@ -14,6 +15,6 @@ export class App {
   /** Pages plein écran sans navbar/footer publics (inscription, espace admin). */
   get hideChrome() {
     const path = this.router.url.split(/[?#]/)[0];
-    return ['/register', '/signup'].includes(path) || path.startsWith('/admin') || path.startsWith('/touriste') || path.startsWith('/prestataire');
+    return ['/register', '/signup', '/missions', '/professionnel'].includes(path) || path.startsWith('/professionnel/') || path.startsWith('/admin') || path.startsWith('/touriste') || path.startsWith('/prestataire');
   }
 }

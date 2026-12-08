@@ -7,16 +7,49 @@ import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
 import { AdminDashboard } from './espaces/admin/admin-dashboard/admin-dashboard';
 import { AdminAccueil } from './espaces/admin/admin-accueil/admin-accueil';
+import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
+import { ProduitFiche } from './ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche';
+import { OffreFiche } from './ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche';
+import { TouristeShell } from './espaces/touriste/touriste-shell';
+import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue.guard';
+import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 
 export const routes: Routes = [
-  { path: '', component: Accueil },
+  { path: '', component: Accueil, canActivate: [chargerCatalogue] },
+  // Catalogue public (visiteur / touriste).
+  { path: 'catalogue', component: CatalogueListe, canActivate: [chargerCatalogue], title: 'Catalogue · Guidini' },
+  { path: 'catalogue/produits/:id', component: ProduitFiche, canActivate: [chargerCatalogue], title: 'Produit · Guidini' },
+  { path: 'catalogue/offres/:id', component: OffreFiche, canActivate: [chargerCatalogue], title: 'Offre · Guidini' },
+  // Même catalogue, vu depuis l'espace touriste (en-tête touriste conservé).
+  {
+    path: 'touriste/catalogue',
+    component: TouristeShell,
+    canActivateChild: [chargerCatalogue],
+    children: [
+      { path: '', component: CatalogueListe, title: 'Catalogue · Guidini' },
+      { path: 'produits/:id', component: ProduitFiche, title: 'Produit · Guidini' },
+      { path: 'offres/:id', component: OffreFiche, title: 'Offre · Guidini' },
+    ],
+  },
   { path: 'login', component: SeConnecter },
   { path: 'register', component: Signup },
   { path: 'signup', component: Signup },
-  { path: 'touriste', component: Touriste },
-  { path: 'prestataire', component: Prestataire },
+  { path: 'touriste', component: Touriste, canActivate: [chargerCatalogue] },
+  { path: 'prestataire', component: Prestataire, canActivate: [chargerCatalogue] },
+  {
+    path: 'prestataire/missions',
+    title: 'Gestion des missions | Guidini',
+    loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then((m) => m.GestionMissions),
+  },
+  {
+    path: '',
+    loadChildren: () => import('./ms4-missions-offers/espace-professionnel/espace-professionnel.routes')
+      .then((m) => m.routesProfessionnelles),
+  },
   { path: 'admin', component: AdminDashboard },
   { path: 'admin-legacy', component: AdminAccueil },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, data: { section: path } })),
+  // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
+  ...CATALOGUE_ROUTES,
   { path: '**', redirectTo: '' },
 ];
