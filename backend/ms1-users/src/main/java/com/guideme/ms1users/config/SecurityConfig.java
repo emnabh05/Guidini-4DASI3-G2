@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
+                .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/utilisateurs").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/utilisateurs/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/utilisateurs/*/prestataire").permitAll()
