@@ -11,15 +11,23 @@
   </a>
   <nav>
     @for (n of nav; track n.label) {
-      <button type="button" [style.top.px]="n.y" [class.on]="active() === n.label" (click)="active.set(n.label)">
+      <button type="button" [style.top.px]="n.y + shift(n.y)" [class.on]="active() === n.label" (click)="clickNav(n)"
+        [attr.aria-expanded]="n.sub ? openSub() === n.label : null">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           @for (p of n.paths; track p) { <path [attr.d]="p" /> }
         </svg>
         <span [style.left.px]="n.tx - 12">{{ n.label }}</span>
-        @if (n.chev) { <svg class="ch" width="14" height="9" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg> }
+        @if (n.chev) { <svg class="ch" [class.up]="openSub() === n.label" width="14" height="9" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg> }
       </button>
+      @if (n.sub && openSub() === n.label) {
+        <ul class="sub" [style.top.px]="n.y + 56">
+          @for (s of n.sub; track s) {
+            <li><button type="button" [class.on]="activeSub() === s" (click)="chooseSub(n.label, s)">{{ s }}</button></li>
+          }
+        </ul>
+      }
     }
-    <i class="line"></i>
+    <i class="line" [style.top.px]="508 + shift(508)"></i>
   </nav>
 </aside>
 
