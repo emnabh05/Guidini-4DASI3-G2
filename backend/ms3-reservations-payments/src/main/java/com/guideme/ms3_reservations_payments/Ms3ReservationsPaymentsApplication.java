@@ -7,7 +7,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 
 @SpringBootApplication
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = "com.guideme.ms3_reservations_payments.client")
 public class Ms3ReservationsPaymentsApplication {
 
 	public static void main(String[] args) {

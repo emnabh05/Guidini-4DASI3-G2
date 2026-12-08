@@ -1,5 +1,7 @@
 package com.guideme.ms3_reservations_payments.service;
 
+import com.guideme.ms3_reservations_payments.client.Ms2CatalogueClient;
+import com.guideme.ms3_reservations_payments.client.dto.ProduitCatalogueResponse;
 import com.guideme.ms3_reservations_payments.dto.AnnulationResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
@@ -40,13 +42,17 @@ class ReservationServiceTest {
     @Mock
     private PaiementRepository paiementRepository;
 
+    @Mock
+    private Ms2CatalogueClient ms2CatalogueClient;
+
     @InjectMocks
     private ReservationService service;
 
     @BeforeEach
     void init() {
-        ReflectionTestUtils.setField(service, "prixUnitaireDefaut", new BigDecimal("50"));
         ReflectionTestUtils.setField(service, "expirationMinutes", 15L);
+        when(ms2CatalogueClient.getProduitPublie(10L))
+                .thenReturn(new ProduitCatalogueResponse(10L, new BigDecimal("50"), 20));
     }
 
     private Reservation reservation(StatutReservation statut, LocalDateTime date) {
