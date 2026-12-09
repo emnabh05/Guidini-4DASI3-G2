@@ -1,6 +1,8 @@
 package com.guidini.ms2.web.controller;
 
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.web.dto.*;
+import com.guidini.ms2.service.CataloguePublicService;
 import com.guidini.ms2.service.ProduitService;
 import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,22 +18,24 @@ import java.util.List;
 public class ProduitController {
     private final ProduitService service;
     private final VerificationAgence verificationAgence;
+    private final CataloguePublicService catalogue;
 
-    public ProduitController(ProduitService service, VerificationAgence verificationAgence) {
+    public ProduitController(ProduitService service, VerificationAgence verificationAgence, CataloguePublicService catalogue) {
+        this.catalogue = catalogue;
         this.service = service;
         this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<Produit> consulterPublications() {
-        return ChargementReponse.produits(service.consulterPublications());
+    public List<ProduitPublic> consulterPublications() {
+        return service.consulterPublications().stream().map(ProduitPublic::de).toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public Produit consulterPublication(@PathVariable Long id) {
-        return ChargementReponse.produit(service.consulterPublication(id));
+    public ProduitPublic consulterPublication(@PathVariable Long id) {
+        return ProduitPublic.de(service.consulterPublication(id));
     }
 
     @GetMapping("/mes-publications")
@@ -132,20 +136,20 @@ public class ProduitController {
 
     @GetMapping("/recherche")
     @Transactional(readOnly = true)
-    public List<Produit> rechercher(@RequestParam String destination) {
-        return ChargementReponse.produits(service.rechercherParDestination(destination));
+    public PagePublique<ProduitPublic> rechercher(@ModelAttribute RechercheCatalogue recherche) {
+        return catalogue.produits(recherche);
     }
 
     @GetMapping("/categorie/{categorie}")
     @Transactional(readOnly = true)
-    public List<Produit> filtrer(@PathVariable CategorieProduit categorie) {
-        return ChargementReponse.produits(service.filtrerParCategorie(categorie));
+    public List<ProduitPublic> filtrer(@PathVariable CategorieProduit categorie) {
+        return service.filtrerParCategorie(categorie).stream().map(ProduitPublic::de).toList();
     }
 
     /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
     private Long auteur(HttpServletRequest request) {
         Long id = AccesUtilisateur.gestionnaire(request);
-        if (!request.isUserInRole("ADMIN")) {
+        if (!AccesUtilisateur.estAdmin(request)) {
             verificationAgence.verifier(id);
         }
         return id;
