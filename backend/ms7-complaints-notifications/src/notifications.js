@@ -1,11 +1,13 @@
 const champs = `event_id AS "id", invitation_id AS "invitationId", mission_id AS "missionId",
-                type, titre, message, cree_le AS "creeLe", lue_le AS "lueLe"`;
+                type, titre, message, cree_le AS "creeLe", lue_le AS "lueLe",
+                resource_type AS "resourceType", resource_id AS "resourceId"`;
 
 function notification(row) {
   return {
     ...row,
     invitationId: row.invitationId === null ? null : Number(row.invitationId),
-    missionId: Number(row.missionId),
+    missionId: row.missionId === null ? null : Number(row.missionId),
+    resourceId: row.resourceId == null ? null : Number(row.resourceId),
   };
 }
 
@@ -14,11 +16,13 @@ export function creerDepotNotifications(pool) {
     async enregistrer(evenement) {
       const { rows } = await pool.query(
         `INSERT INTO notifications_invitation
-         (event_id, invitation_id, mission_id, professionnel_id, cree_le, type, titre, message)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (event_id) DO NOTHING
+         (event_id, invitation_id, mission_id, professionnel_id, cree_le, type, titre, message,
+          resource_type, resource_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (event_id) DO NOTHING
          RETURNING ${champs}`,
         [evenement.id, evenement.invitationId, evenement.missionId, evenement.destinataire,
-          evenement.creeLe, evenement.type, evenement.titre, evenement.message],
+          evenement.creeLe, evenement.type, evenement.titre, evenement.message,
+          evenement.resourceType ?? null, evenement.resourceId ?? null],
       );
       return rows.length ? notification(rows[0]) : null;
     },
