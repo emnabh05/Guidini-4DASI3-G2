@@ -28,7 +28,7 @@ export class SeConnecter {
     this.connexionEnCours = true;
     this.message = '';
     const { email, password, remember } = this.login;
-    this.http.post<{ token: string; role: string }>('/api/auth/login', { email, password }).subscribe({
+    this.http.post<{ token: string; role: string }>('/api/auth/login', { email, motDePasse: password }).subscribe({
       next: ({ token, role }) => {
         this.session.connecter(token, remember);
         this.connexionEnCours = false;
