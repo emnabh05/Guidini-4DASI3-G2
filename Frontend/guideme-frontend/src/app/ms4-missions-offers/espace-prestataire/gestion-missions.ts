@@ -3,11 +3,11 @@ import { afterNextRender, Component, computed, ElementRef, inject, signal, viewC
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NavbarPrestataire } from './navbar-prestataire';
-import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4 } from '../api-ms4';
+import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
 
 type Statut = 'Publiée' | 'En cours' | 'En attente' | 'Terminée' | 'Annulée';
 type Type = 'Guide' | 'Chauffeur';
-type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche';
+type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche' | 'offre';
 
 interface MissionAgence {
   id: number;
@@ -39,6 +39,28 @@ export class GestionMissions {
   readonly page = signal(0);
   readonly invitations = signal<InvitationMs4[]>([]);
   readonly offres = signal<OffreMs4[]>([]);
+  readonly offreSelectionnee = signal<OffreMs4 | null>(null);
+  readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
+  readonly messageProfil = signal('');
+  readonly rechercheOffre = signal('');
+  readonly offresFiltrees = computed(() => {
+    const terme = this.rechercheOffre().trim().toLowerCase();
+    return this.offres().filter(offre =>
+      [offre.services, offre.typePrestation, offre.localisation, offre.langue]
+        .some(champ => champ.toLowerCase().includes(terme)));
+  });
+  readonly missionsPourOffre = computed(() => {
+    const offre = this.offreSelectionnee();
+    if (!offre) return [];
+    return this.missions().filter(mission =>
+      mission.statut === 'Publiée' &&
+      mission.type.toUpperCase() === offre.typePrestation &&
+      mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
+      mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
+      mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
+      !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
+  });
+  missionOffreId: number | null = null;
   readonly selectee = signal<MissionAgence | null>(null);
   readonly message = signal('');
   readonly operationEnCours = signal(false);
@@ -178,6 +200,52 @@ export class GestionMissions {
     const missionId = this.missionRecherche;
     if (missionId === null) return;
     await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
+  }
+
+  ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
+    this.offreSelectionnee.set(offre);
+    this.profilOffre.set(null);
+    this.messageProfil.set('');
+    this.missionOffreId = null;
+    this.ouvrir(dialogue, 'offre');
+  }
+
+  async consulterProfilOffre(offre: OffreMs4) {
+    this.messageProfil.set('Chargement du profil…');
+    try {
+      const profil = await this.api.profilProfessionnel(offre.prestataireId);
+      if (this.offreSelectionnee() !== offre) return;
+      this.profilOffre.set(profil);
+      this.messageProfil.set('');
+    } catch (erreur) {
+      if (this.offreSelectionnee() !== offre) return;
+      this.messageProfil.set((erreur as { status?: number }).status === 404
+        ? 'Ce professionnel n’a pas encore renseigné son profil.'
+        : 'Impossible de charger le profil professionnel.');
+    }
+  }
+
+  nombreRetenus(id: number) {
+    return this.invitationsMission(id).filter(invitation => invitation.statut === 'RETENUE').length;
+  }
+
+  statutAffiche(invitation: InvitationMs4) {
+    const statut = invitation.statut;
+    if (statut === 'REFUSEE' || statut === 'ANNULEE') return statut;
+    if (invitation.mission.statut === 'ANNULEE') return 'Mission annulée';
+    if (statut !== 'RETENUE' &&
+        (invitation.mission.statut === 'ATTRIBUEE' || invitation.mission.statut === 'TERMINEE')) return 'Non retenu';
+    return statut;
+  }
+
+  async inviterDepuisOffre(dialogue: HTMLDialogElement) {
+    const offre = this.offreSelectionnee();
+    const missionId = this.missionOffreId;
+    if (!offre || missionId === null) return;
+    await this.effectuer(async () => {
+      await this.api.inviterDepuisOffre(missionId, offre.id);
+      dialogue.close();
+    }, 'Invitation envoyée.');
   }
 
   invitationsMission(id: number) {
