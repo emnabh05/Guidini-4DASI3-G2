@@ -1,0 +1,131 @@
+<main class="booking-page">
+  <div class="page-shell">
+    <div class="breadcrumb"><span>GUIDINI</span><i></i><span>RÉSERVATION</span><i></i><b>PAIEMENT</b></div>
+
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">LE VOYAGE COMMENCE ICI</p>
+        <h1>Une expérience,<br /><em>un souvenir à créer.</em></h1>
+        <p class="intro">Réserve ta place en quelques instants. Ce parcours de démonstration utilise directement le service MS3.</p>
+      </div>
+      <div class="heading-stamp" aria-hidden="true"><span>TN</span><b>36° 48′ N</b><small>La Tunisie<br />autrement</small></div>
+    </header>
+
+    <div class="checkout-grid">
+      <section class="main-panel">
+        <div class="steps" aria-label="Étapes de réservation">
+          <div [class.current]="etape() === 1" [class.done]="etape() > 1"><span>01</span><b>Réservation</b></div>
+          <i [class.done]="etape() > 1"></i>
+          <div [class.current]="etape() === 2" [class.done]="etape() > 2"><span>02</span><b>Paiement</b></div>
+          <i [class.done]="etape() > 2"></i>
+          <div [class.current]="etape() === 3"><span>03</span><b>Confirmation</b></div>
+        </div>
+
+        @if (!reservation()) {
+          <section class="form-section">
+            <div class="section-title"><span class="title-icon">✦</span><div><h2>Compose ton escapade</h2><p>Quelques détails et c’est réservé.</p></div></div>
+
+            <form (ngSubmit)="creerReservation()" #reservationForm="ngForm">
+              <label class="field full">
+                <span>Référence client de démonstration</span>
+                <div class="input-wrap"><span class="field-icon">♙</span><input type="number" name="idClient" min="1" [(ngModel)]="idClient" required /><small>TEST</small></div>
+                <small class="hint">En attendant la liaison avec MS1, utilise l’ID test 1.</small>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Je réserve</span>
+                  <div class="input-wrap"><span class="field-icon">⌄</span><select name="typeReservation" [ngModel]="typeReservation" (ngModelChange)="changerType($event)"><option value="ACTIVITE">Une activité</option><option value="OFFRE">Une offre</option></select></div>
+                </label>
+                @if (typeReservation === 'ACTIVITE') {
+                  <label class="field"><span>ID activité test</span><div class="input-wrap"><span class="field-icon">#</span><input type="number" name="idActivite" min="1" [(ngModel)]="idActivite" required /></div></label>
+                } @else {
+                  <label class="field"><span>ID offre test</span><div class="input-wrap"><span class="field-icon">#</span><input type="number" name="idOffre" min="1" [(ngModel)]="idOffre" required /></div></label>
+                }
+              </div>
+
+              <div class="field-row">
+                <label class="field"><span>Nombre de voyageurs</span><div class="input-wrap"><span class="field-icon">♧</span><input type="number" name="nombrePlaces" min="1" max="20" [(ngModel)]="nombrePlaces" required /></div><small class="hint">50 TND par place pour cette démo.</small></label>
+                <label class="field"><span>Nom(s) des participants</span><textarea name="participants" [(ngModel)]="participants" rows="3" placeholder="Un nom par ligne" required></textarea><small class="hint">Un nom doit correspondre à chaque place.</small></label>
+              </div>
+
+              <button class="primary-button" type="submit" [disabled]="reservationForm.invalid || chargementReservation()">
+                <span>{{ chargementReservation() ? 'Préparation de ta réservation…' : 'Continuer vers le paiement' }}</span><b>→</b>
+              </button>
+            </form>
+
+            <div class="resume-existing">
+              <span>Tu as déjà une réservation ?</span>
+              <input type="number" aria-label="Numéro de réservation existante" name="idReservationRecherche" min="1" [(ngModel)]="idReservationRecherche" />
+              <button type="button" [disabled]="!idReservationRecherche || chargementRecherche()" (click)="chargerReservation()">{{ chargementRecherche() ? 'Chargement…' : 'La retrouver' }}</button>
+            </div>
+          </section>
+        } @else {
+          @if (reservation(); as r) {
+            @if (r.statut === 'EN_ATTENTE_PAIEMENT') {
+              <section class="form-section payment-section">
+                <div class="section-title"><span class="title-icon">◈</span><div><h2>Choisis ton paiement</h2><p>Réservation #{{ r.idReservation }} · {{ r.nombrePlaces }} place(s)</p></div></div>
+
+                <div class="payment-options">
+                  <label class="payment-option" [class.selected]="mode === 'CARTE_BANCAIRE'">
+                    <input type="radio" name="mode" value="CARTE_BANCAIRE" [(ngModel)]="mode" />
+                    <span class="payment-symbol">▰</span><span class="payment-copy"><b>Carte bancaire</b><small>Simulation sécurisée</small></span><span class="radio-mark"></span>
+                  </label>
+                  <label class="payment-option" [class.selected]="mode === 'ESPECES'">
+                    <input type="radio" name="mode" value="ESPECES" [(ngModel)]="mode" />
+                    <span class="payment-symbol cash">د.ت</span><span class="payment-copy"><b>Espèces</b><small>Paiement sur place</small></span><span class="radio-mark"></span>
+                  </label>
+                </div>
+
+                <button class="primary-button" type="button" [disabled]="chargementPaiement()" (click)="payer()">
+                  <span>{{ chargementPaiement() ? 'Validation du paiement…' : 'Payer ' + r.montantTotal + ' TND' }}</span><b>→</b>
+                </button>
+                <button class="text-button" type="button" (click)="nouvelleReservation()">← Modifier la réservation</button>
+              </section>
+            } @else {
+              <section class="confirmation-panel">
+                <div class="confirmation-burst">✓</div>
+                <p class="eyebrow">C’EST DANS LA POCHE</p>
+                <h2>Ton escapade<br /><em>est confirmée.</em></h2>
+                <p>La réservation <b>#{{ r.idReservation }}</b> est maintenant confirmée. Prépare-toi à vivre un beau moment en Tunisie.</p>
+                @if (paiement(); as p) { <div class="confirmation-ref">PAIEMENT #{{ p.idPaiement }} <span>{{ p.statut }}</span></div> }
+                <button class="primary-button" type="button" (click)="nouvelleReservation()"><span>Faire une autre réservation</span><b>→</b></button>
+              </section>
+            }
+          }
+        }
+
+        @if (erreur()) { <p class="message error" role="alert">{{ erreur() }}</p> }
+      </section>
+
+      <aside class="summary-panel">
+        <div class="experience-art">
+          <div class="sun"></div><div class="arch arch-back"></div><div class="arch arch-front"></div><div class="coast-line"></div>
+          <span class="art-label">CARNET DE VOYAGE · TUNISIE</span><span class="art-stamp">GUIDINI<br /><b>✦</b></span>
+        </div>
+        <div class="summary-content">
+          <div class="summary-top"><div><p class="eyebrow">TON RÉCAPITULATIF</p><h2>Une belle idée.</h2></div><span class="secure-badge">● TEST</span></div>
+
+          @if (reservation(); as r) {
+            <div class="booking-reference"><span>RÉSERVATION</span><b>#{{ r.idReservation }}</b></div>
+            <div class="summary-line"><span>Type</span><b>{{ r.typeReservation === 'ACTIVITE' ? 'Activité' : 'Offre' }}</b></div>
+            <div class="summary-line"><span>Référence test</span><b>#{{ r.typeReservation === 'ACTIVITE' ? r.idActivite : r.idOffre }}</b></div>
+            <div class="summary-line"><span>Voyageurs</span><b>{{ r.nombrePlaces }}</b></div>
+            <div class="guest-list"><span>PARTICIPANTS</span>@for (nom of r.participants; track $index) { <b>{{ nom }}</b> }</div>
+            <div class="summary-line status-line"><span>Statut</span><b [class.confirmed]="r.statut === 'CONFIRMEE'">{{ r.statut === 'EN_ATTENTE_PAIEMENT' ? 'À régler' : r.statut === 'CONFIRMEE' ? 'Confirmée' : r.statut }}</b></div>
+            <div class="total-line"><span>Total à payer</span><b>{{ r.montantTotal }} <small>TND</small></b></div>
+          } @else {
+            <div class="summary-line"><span>Expérience</span><b>{{ typeReservation === 'ACTIVITE' ? 'Activité' : 'Offre' }} · #{{ typeReservation === 'ACTIVITE' ? (idActivite || '—') : (idOffre || '—') }}</b></div>
+            <div class="summary-line"><span>Voyageurs</span><b>{{ nombrePlaces }}</b></div>
+            <div class="guest-list"><span>PARTICIPANTS</span>@for (nom of participantsSaisis(); track $index) { <b>{{ nom }}</b> } @if (!participantsSaisis().length) { <small>Ajoute les noms dans le formulaire</small> }</div>
+            <div class="total-line"><span>Estimation</span><b>{{ montantApercu() }} <small>TND</small></b></div>
+          }
+
+          <div class="secure-note"><span>✓</span><p><b>Simple et transparent</b><small>Le montant est calculé selon le nombre de places.</small></p></div>
+          <p class="demo-note">Démo MS3 · le paiement est simulé. Aucun débit bancaire réel. La disponibilité sera vérifiée avec MS2 dans l’intégration complète.</p>
+        </div>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>GUIDINI</span><span>Les plus beaux souvenirs commencent par une réservation.</span><span>MS3 · 2026</span></footer>
+  </div>
+</main>

@@ -21,7 +21,7 @@ Il appartient à la plateforme Guidini (architecture microservices) et possède 
 
 ### XAMPP et Docker Compose
 
-Démarrer MySQL depuis le panneau XAMPP sur le port **3307** et le serveur Eureka partagé de l'équipe sur le port **8761**. La configuration MySQL par défaut utilise `root` sans mot de passe et la base `ms3_db`.
+Démarrer MySQL depuis le panneau XAMPP sur le port **3306** et le serveur Eureka partagé de l'équipe sur le port **8761**. La configuration MySQL par défaut utilise `root` sans mot de passe et la base `ms3_db`.
 
 ```
 docker compose up -d --build
@@ -48,7 +48,7 @@ Démarrer MySQL dans XAMPP et le serveur Eureka partagé avant MS3. Si Kafka est
 | Eureka Dashboard | http://localhost:8761 |
 | API Gateway | http://localhost:8080 |
 | Kafka | localhost:9092 |
-| MySQL XAMPP | localhost:3307 (root, mot de passe vide par défaut, base `ms3_db`) |
+| MySQL XAMPP | localhost:3306 (root, mot de passe vide par défaut, base `ms3_db`) |
 
 ## Endpoints
 
