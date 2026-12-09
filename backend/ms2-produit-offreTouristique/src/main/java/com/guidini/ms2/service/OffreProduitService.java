@@ -1,5 +1,8 @@
 package com.guidini.ms2.service;
 
+import com.guidini.ms2.messaging.ProductEvent;
+import com.guidini.ms2.messaging.ProductEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.exception.RessourceIntrouvableException;
 import com.guidini.ms2.repository.*;
@@ -17,10 +20,13 @@ import java.util.Objects;
 public class OffreProduitService {
     private final OffreProduitRepository repository;
     private final ProduitRepository produitRepository;
+    private final ApplicationEventPublisher evenements;
 
-    public OffreProduitService(OffreProduitRepository repository, ProduitRepository produitRepository) {
+    public OffreProduitService(OffreProduitRepository repository, ProduitRepository produitRepository,
+            ApplicationEventPublisher evenements) {
         this.repository = repository;
         this.produitRepository = produitRepository;
+        this.evenements = evenements;
     }
 
     public OffreProduit consulterOffre(Long id) {
@@ -95,7 +101,11 @@ public class OffreProduitService {
         cible.setStatut(StatutPublication.EN_ATTENTE);
         cible.setValidatedBy(null);
         cible.setMotifRefus(null);
-        return repository.save(cible);
+        OffreProduit enregistree = repository.save(cible);
+        evenements.publishEvent(ProductEvent.soumission(ProductEventType.OFFER_SUBMITTED,
+                ProductEvent.RESOURCE_OFFER, enregistree.getIdOffre(), enregistree.getTitre(), null,
+                enregistree.getProprietaireId(), enregistree.getStatut()));
+        return enregistree;
     }
 
     @Transactional
@@ -104,7 +114,11 @@ public class OffreProduitService {
         OffreProduit cible = consulterOffre(id);
         ValidationMetier.enAttente(cible.getStatut());
         ValidationMetier.offre(cible, true);
-        return publier(cible, administrateurId);
+        OffreProduit publiee = publier(cible, administrateurId);
+        evenements.publishEvent(ProductEvent.decision(ProductEventType.OFFER_PUBLISHED,
+                ProductEvent.RESOURCE_OFFER, publiee.getIdOffre(), publiee.getTitre(), null,
+                administrateurId, publiee.getProprietaireId(), publiee.getStatut(), null));
+        return publiee;
     }
 
     @Transactional
@@ -116,7 +130,11 @@ public class OffreProduitService {
         cible.setStatut(StatutPublication.REFUSEE);
         cible.setValidatedBy(administrateurId);
         cible.setMotifRefus(motif.trim());
-        return repository.save(cible);
+        OffreProduit refusee = repository.save(cible);
+        evenements.publishEvent(ProductEvent.decision(ProductEventType.OFFER_REFUSED,
+                ProductEvent.RESOURCE_OFFER, refusee.getIdOffre(), refusee.getTitre(), null,
+                administrateurId, refusee.getProprietaireId(), refusee.getStatut(), refusee.getMotifRefus()));
+        return refusee;
     }
 
     @Transactional
