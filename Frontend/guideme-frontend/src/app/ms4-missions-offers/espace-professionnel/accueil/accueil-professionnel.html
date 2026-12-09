@@ -41,7 +41,7 @@
             <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'brief' }" />Mes missions du moment</h2>
             <a class="lien-action lien-bleu" routerLink="/missions">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
           </div>
-          @for (entree of missionsDuMoment; track entree.mission.id) {
+          @for (entree of missionsDuMoment(); track entree.mission.id) {
             <article class="mission-moment">
               <img [src]="entree.mission.image" alt="" />
               <div class="moment-texte">

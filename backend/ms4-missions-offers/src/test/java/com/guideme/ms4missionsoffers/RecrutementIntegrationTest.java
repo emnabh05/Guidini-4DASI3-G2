@@ -1,9 +1,17 @@
 package com.guideme.ms4missionsoffers;
 
 import com.jayway.jsonpath.JsonPath;
+import com.guideme.ms4missionsoffers.client.Ms1ProfessionnelsClient;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.guideme.ms4missionsoffers.messaging.MissionOutboxRepository;
 import com.guideme.ms4missionsoffers.messaging.MissionEventType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -16,6 +24,8 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyLong;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:ms4-integration",
@@ -30,7 +40,15 @@ class RecrutementIntegrationTest {
     @Autowired
     private MissionOutboxRepository outbox;
 
+    @MockitoBean
+    private Ms1ProfessionnelsClient professionnels;
+
     private final HttpClient client = HttpClient.newHttpClient();
+
+    @BeforeEach
+    void comptesProfessionnels() {
+        when(professionnels.consulterCompte(anyLong())).thenReturn(new Ms1ProfessionnelsClient.Compte("GUIDE", "ACTIF"));
+    }
 
     @Test
     void publieUneMissionEtRetientUnProfessionnelCompatible() throws Exception {
@@ -49,14 +67,15 @@ class RecrutementIntegrationTest {
         assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_SENT)).isTrue();
         assertThat(corps(appeler("POST", recherche, null), 201)).isEqualTo("[]");
 
-        String boite = corps(appeler("GET", "/invitations/notifications?professionnelId=21", null), 200);
+        String boite = corps(appeler("GET", "/invitations/notifications?professionnelId=21", null, 21, "GUIDE"), 200);
+        corps(appeler("GET", "/invitations/notifications?professionnelId=21", null, 23, "GUIDE"), 403);
         assertThat(JsonPath.parse(boite).read("$[0].notifieeLe", String.class)).isNotBlank();
 
         String route = "/invitations/" + invitation;
         corps(appeler("POST", route + "/selection", null), 409);
         String acceptation = corps(appeler("POST", route + "/reponse", """
                 {"statut":"ACCEPTEE","tarifPropose":145}
-                """), 200);
+                """, 21, "GUIDE"), 200);
         Number tarif = JsonPath.read(acceptation, "$.tarifPropose");
         assertThat(tarif.doubleValue()).isEqualTo(145.0);
         verifier(appeler("POST", route + "/selection", null), 200, "$.statut", "RETENUE");
@@ -82,10 +101,10 @@ class RecrutementIntegrationTest {
         String reponse = "/invitations/" + invitation + "/reponse";
         corps(appeler("POST", reponse, """
                 {"statut":"ACCEPTEE","tarifPropose":-1}
-                """), 400);
+                """, 42, "GUIDE"), 400);
         verifier(appeler("POST", reponse, """
                 {"statut":"REFUSEE"}
-                """), 200, "$.statut", "REFUSEE");
+                """, 42, "GUIDE"), 200, "$.statut", "REFUSEE");
         assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_REFUSED)).isTrue();
         corps(appeler("POST", "/invitations/" + invitation + "/selection", null), 409);
         verifier(appeler("POST", "/missions/" + mission + "/annuler", null), 200, "$.statut", "ANNULEE");
@@ -103,7 +122,7 @@ class RecrutementIntegrationTest {
         int nonRetenue = JsonPath.read(corps(appeler("POST", creation, "{\"prestataireId\":52}"), 201), "$.id");
 
         corps(appeler("POST", "/invitations/" + retenue + "/reponse",
-                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}"), 200);
+                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}", 51, "GUIDE"), 200);
         corps(appeler("POST", "/invitations/" + retenue + "/selection", null), 200);
         assertThat(outbox.existsByInvitationIdAndEventType((long) nonRetenue,
                 MissionEventType.PROFESSIONAL_NOT_SELECTED)).isTrue();
@@ -114,20 +133,55 @@ class RecrutementIntegrationTest {
     }
 
     @Test
-    void rejetteUneMissionSansActiviteEtSignaleUneMissionAbsente() throws Exception {
+    void protegeLaProprieteEtRefuseLesDestinatairesIncompatibles() throws Exception {
+        int mission = creerMission();
+        corps(appeler("POST", "/missions/" + mission + "/publier", null, 9, "PRESTATAIRE"), 403);
+        corps(appeler("GET", "/missions/" + mission, null, 21, "GUIDE"), 403);
+        corps(appeler("POST", "/missions/" + mission + "/publier", null), 200);
+        when(professionnels.consulterCompte(909L)).thenReturn(new Ms1ProfessionnelsClient.Compte("ADMIN", "ACTIF"));
+        corps(appeler("POST", "/invitations?missionId=" + mission, "{\"prestataireId\":909}"), 400);
+
+        String saisie = """
+                {"titre":"Visite","description":"Un groupe",
+                 "lieu":"Carthage","dateDebut":"2026-12-01","dateFin":"2026-12-02",
+                 "langue":"fr","typePrestation":"GUIDE","nombreProfessionnels":1}
+                """;
+        corps(appeler("POST", "/missions", saisie, 21, "GUIDE"), 403);
+        var anonyme = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/missions")).build();
+        assertThat(client.send(anonyme, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void documenteLesDtosDistinctsDesEntitesDansSwagger() throws Exception {
+        var requete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/v3/api-docs")).build();
+        var json = JsonPath.parse(corps(client.send(requete, HttpResponse.BodyHandlers.ofString()), 200));
+        assertThat(json.read("$.paths['/api/missions'].post.requestBody.content['application/json'].schema['$ref']", String.class))
+                .isEqualTo("#/components/schemas/MissionDemande");
+        assertThat(json.read("$.paths['/api/missions'].post.responses['201'].content.*.schema['$ref']", List.class))
+                .contains("#/components/schemas/MissionReponse");
+        assertThat(json.read("$.components.schemas.InvitationReponse.properties.mission['$ref']", String.class))
+                .isEqualTo("#/components/schemas/MissionReponse");
+        assertThat(json.read("$.components.schemas.MissionDemande.properties", java.util.Map.class))
+                .doesNotContainKeys("id", "createurId", "statut");
+    }
+
+    @Test
+    void rejetteUneMissionIncompleteEtSignaleUneMissionAbsente() throws Exception {
         corps(appeler("POST", "/missions", """
-                {"createurId":1,"titre":"Sans activité"}
+                {"titre":"Mission incomplète"}
                 """), 400);
         corps(appeler("GET", "/missions/999999", null), 404);
     }
 
     private int creerMission() throws Exception {
         String mission = corps(appeler("POST", "/missions", """
-                {"createurId":1,"activiteId":10,"titre":"Visite","description":"Un groupe",
+                {"createurId":987,"titre":"Visite","description":"Un groupe",
                  "lieu":"Carthage","dateDebut":"2026-12-01","dateFin":"2026-12-02",
                  "langue":"fr","typePrestation":"GUIDE","nombreProfessionnels":1}
                 """), 201);
         assertThat(JsonPath.parse(mission).read("$.statut", String.class)).isEqualTo("BROUILLON");
+        assertThat(JsonPath.parse(mission).read("$.createurId", Integer.class)).isEqualTo(1);
+        assertThat(mission).doesNotContain("\"activiteId\"");
         return JsonPath.read(mission, "$.id");
     }
 
@@ -135,13 +189,20 @@ class RecrutementIntegrationTest {
         verifier(appeler("POST", "/offres", """
                 {"prestataireId":%d,"services":"Visites","tarifPropose":120,"localisation":"carthage",
                  "langue":"FR","typePrestation":"%s","disponibleDu":"2026-11-30","disponibleAu":"%s"}
-                """.formatted(professionnel, type, disponibleAu)), 201, "$.statut", "PUBLIEE");
+                """.formatted(professionnel, type, disponibleAu), professionnel, type), 201, "$.statut", "PUBLIEE");
     }
 
     private HttpResponse<String> appeler(String methode, String chemin, String json) throws Exception {
+        return appeler(methode, chemin, json, 1, "PRESTATAIRE");
+    }
+
+    private HttpResponse<String> appeler(String methode, String chemin, String json, long id, String role) throws Exception {
         HttpRequest requete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + chemin))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + Jwts.builder().claim("id", id).claim("role", role)
+                        .expiration(Date.from(Instant.now().plusSeconds(60))).signWith(Keys.hmacShaKeyFor(
+                                "guidini-dev-secret-key-change-me-0123456789".getBytes(StandardCharsets.UTF_8))).compact())
                 .method(methode, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return client.send(requete, HttpResponse.BodyHandlers.ofString());

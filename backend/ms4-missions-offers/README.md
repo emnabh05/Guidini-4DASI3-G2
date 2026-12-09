@@ -13,15 +13,15 @@ Ce microservice Spring Boot utilise Java 17, Spring Data JPA et H2.
 | `service` | Règles métier des missions, offres et invitations. |
 | `web.controller` | Points d’entrée de l’API REST. |
 
-Les contrôleurs utilisent les entités du domaine pour les échanges avec l’API.
+ Les contrôleurs utilisent des DTO dans `web.dto` pour les requêtes et les réponses.
 
 | Entité | Rôle |
 | --- | --- |
-| `Mission` | Un recruteur indique l’activité MS2, le lieu, les dates, la langue, le type de professionnel et le nombre de places. |
+| `Mission` | Un recruteur indique le lieu, les dates, la langue, le type de professionnel et le nombre de places. |
 | `OffrePrestation` | Un guide ou un chauffeur publie ses services, son tarif, sa localisation, sa langue et sa période de disponibilité. |
 | `Invitation` | Un professionnel peut refuser la mission ou accepter en proposant son tarif. Le recruteur peut ensuite retenir cette réponse. |
 
-Chaque invitation référence une mission. Les offres sont consultables indépendamment des missions. Les identifiants des comptes MS1 et de l’activité MS2 sont stockés comme références numériques. La boîte de réception locale expose les invitations en attendant un contrat d’intégration avec MS7.
+Chaque invitation référence une mission. Les offres sont consultables indépendamment des missions. Les identifiants des comptes MS1 sont stockés comme valeurs numériques. La boîte de réception locale expose les invitations en complément des notifications MS7.
 
 ## Lancement local
 
@@ -50,6 +50,14 @@ Vérifie que `MS4-MISSIONS-OFFERS` apparaît dans le [tableau de bord Eureka](ht
 Le client Eureka transmet l’état de santé Actuator au registre. Le lien de l’instance dans le tableau de bord ouvre `/actuator/info`.
 
 ## API REST
+
+Les missions, offres et invitations exigent un JWT de MS1, directement ou via
+la Gateway. L’agence gère ses propres missions et invitations, les guides et
+chauffeurs gèrent leurs offres et répondent à leurs invitations. Les identifiants
+de création viennent du jeton. Le catalogue des offres professionnelles publiées
+est consultable par les agences via `/api/offres`.
+
+Démarrer MS1, Eureka et la Gateway pour utiliser les écrans de recrutement.
 
 ### Événement Kafka
 
@@ -92,7 +100,7 @@ Après le démarrage de MS4, ouvre [Swagger UI](http://localhost:8084/swagger-ui
 1. Créer un brouillon avec `POST /api/missions`. Exemple de corps JSON.
 
    ```json
-   {"createurId":1,"activiteId":10,"titre":"Visite guidée","description":"Accompagner un groupe","lieu":"Carthage","dateDebut":"2026-12-01","dateFin":"2026-12-02","langue":"français","typePrestation":"GUIDE","nombreProfessionnels":1}
+   {"titre":"Visite guidée","description":"Accompagner un groupe","lieu":"Carthage","dateDebut":"2026-12-01","dateFin":"2026-12-02","langue":"français","typePrestation":"GUIDE","nombreProfessionnels":1}
    ```
 
 2. Publier la mission avec `POST /api/missions/{id}/publier`. Une mission ouverte reste modifiable jusqu’à la première invitation.

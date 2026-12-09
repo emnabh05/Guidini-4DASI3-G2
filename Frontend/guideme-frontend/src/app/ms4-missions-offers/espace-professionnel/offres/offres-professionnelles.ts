@@ -29,9 +29,8 @@ export class OffresProfessionnelles {
   readonly type = signal<TypeOffre | ''>('');
   readonly zone = signal('');
   readonly disponibilite = signal('');
-  readonly mois = signal({ annee: 2026, numero: 11 });
-  readonly editionCalendrier = signal(false);
-  readonly joursBrouillon = signal<string[]>([]);
+  readonly mois = signal({ annee: new Date().getFullYear(), numero: new Date().getMonth() });
+  readonly transactionEnCours = signal(false);
   readonly message = signal('');
   readonly selection = signal<OffreProfessionnelle | null>(null);
   mode: 'voir' | 'modifier' | 'publier' | 'supprimer' = 'voir';
@@ -57,8 +56,9 @@ export class OffresProfessionnelles {
       return jour < 1 ? null : { jour, date: dateIso(annee, numero, jour) };
     });
   });
-  readonly joursDisponibles = computed(() => new Set(this.editionCalendrier()
-    ? this.joursBrouillon() : this.etat.disponibilites()));
+  readonly joursDisponibles = computed(() => new Set(this.cases().flatMap(jour =>
+    jour && this.etat.offres().some(o => o.debut <= jour.date && o.fin >= jour.date) ? [jour.date] : [],
+  )));
   readonly resultats = computed(() => {
     const recherche = normaliser(this.recherche());
     const { annee, numero } = this.mois();
@@ -68,7 +68,6 @@ export class OffresProfessionnelles {
       if (this.type() && offre.type !== this.type()) return false;
       if (this.zone() && offre.zone !== this.zone()) return false;
       if (!normaliser([offre.titre, offre.type, offre.zone, offre.description].join(' ')).includes(recherche)) return false;
-      if (this.disponibilite() === 'annee') return !offre.debut;
       return this.disponibilite() !== 'mois' || !offre.debut || (offre.debut <= moisFin && offre.fin >= moisDebut);
     });
   });
@@ -110,24 +109,6 @@ export class OffresProfessionnelles {
     this.mois.set({ annee: date.getUTCFullYear(), numero: date.getUTCMonth() });
   }
 
-  gererDisponibilites(): void {
-    this.joursBrouillon.set([...this.etat.disponibilites()]);
-    this.editionCalendrier.set(true);
-  }
-
-  basculerJour(date: string): void {
-    if (!this.editionCalendrier()) return;
-    this.joursBrouillon.update((jours) => jours.includes(date)
-      ? jours.filter((jour) => jour !== date)
-      : [...jours, date]);
-  }
-
-  validerCalendrier(): void {
-    this.etat.enregistrerDisponibilites([...this.joursBrouillon()].sort());
-    this.editionCalendrier.set(false);
-    this.message.set('Disponibilités enregistrées.');
-  }
-
   ouvrir(dialogue: HTMLDialogElement, mode: typeof this.mode, offre?: OffreProfessionnelle): void {
     this.message.set('');
     this.erreur = '';
@@ -139,37 +120,45 @@ export class OffresProfessionnelles {
     dialogue.showModal();
   }
 
-  enregistrer(dialogue: HTMLDialogElement): void {
+  async enregistrer(dialogue: HTMLDialogElement) {
+    if (this.transactionEnCours()) return;
     const { titre, zone, tarif, debut, fin } = this.formulaire;
     if (!titre.trim() || !zone.trim() || tarif === null || !Number.isFinite(tarif) || tarif < 0) {
       this.erreur = 'Renseignez le titre, la zone et un tarif valide.';
       return;
     }
-    if (Boolean(debut) !== Boolean(fin) || (debut && fin < debut)) {
+    if (!debut || !fin || fin < debut || !this.formulaire.description.trim() || !this.formulaire.langue.trim()) {
       this.erreur = 'Indiquez une période complète et une fin postérieure ou égale au début.';
       return;
     }
     const image = this.formulaire.type === 'Chauffeur' ? '/images/sahara.jpg' : '/images/carthage.jpg';
-    this.etat.sauvegarder({
-      ...this.formulaire,
-      id: this.formulaire.id || crypto.randomUUID(),
-      titre: titre.trim(),
-      zone: zone.trim(),
-      description: this.formulaire.description.trim(),
-      tarif,
-      image: this.selection()?.type === this.formulaire.type ? this.formulaire.image : image,
-    });
-    this.message.set(this.mode === 'publier' ? 'Offre publiée.' : 'Offre modifiée.');
-    dialogue.close();
+    this.transactionEnCours.set(true);
+    try {
+      await this.etat.sauvegarder({ ...this.formulaire, titre: titre.trim(), zone: zone.trim(),
+        description: this.formulaire.description.trim(), tarif, image });
+      this.message.set(this.mode === 'publier' ? 'Offre publiée.' : 'Offre modifiée.');
+      dialogue.close();
+    } catch {
+      this.erreur = 'Impossible d’enregistrer cette offre. Vérifiez votre rôle et les champs saisis.';
+    } finally {
+      this.transactionEnCours.set(false);
+    }
   }
 
-  supprimer(dialogue: HTMLDialogElement): void {
+  async supprimer(dialogue: HTMLDialogElement) {
     const offre = this.selection();
-    if (!offre) return;
-    this.etat.supprimer(offre.id);
-    if (this.zone() && !this.zones().includes(this.zone())) this.zone.set('');
-    this.message.set('Offre supprimée.');
-    dialogue.close();
+    if (!offre || this.transactionEnCours()) return;
+    this.transactionEnCours.set(true);
+    try {
+      await this.etat.supprimer(offre.id);
+      if (this.zone() && !this.zones().includes(this.zone())) this.zone.set('');
+      this.message.set('Offre supprimée.');
+      dialogue.close();
+    } catch {
+      this.erreur = 'Impossible de supprimer cette offre.';
+    } finally {
+      this.transactionEnCours.set(false);
+    }
   }
 
   reinitialiser(): void {
@@ -180,7 +169,7 @@ export class OffresProfessionnelles {
   }
 
   private nouvelleOffre(): Omit<OffreProfessionnelle, 'tarif'> & { tarif: number | null } {
-    return { id: '', titre: '', type: 'Guide touristique', zone: '', description: '', tarif: null,
+    return { id: '', titre: '', type: 'Guide touristique', zone: '', description: '', langue: 'Français', tarif: null,
       debut: '', fin: '', statut: 'Publiée', image: '' };
   }
 }

@@ -3,6 +3,7 @@ package com.guideme.ms4missionsoffers.client;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -18,5 +19,11 @@ public interface Ms1ProfessionnelsClient {
 
     record Professionnel(Long idUtilisateur, String nom, String prenom, String typeProfessionnel,
                           String description, String disponibilite, String langues, Integer experienceAns) {
+    }
+
+    @GetMapping("/api/utilisateurs/{id}")
+    Compte consulterCompte(@PathVariable("id") Long id);
+
+    record Compte(String role, String statut) {
     }
 }

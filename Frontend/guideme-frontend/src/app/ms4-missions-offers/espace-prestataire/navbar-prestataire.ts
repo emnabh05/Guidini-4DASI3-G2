@@ -1,6 +1,5 @@
 import { Component, HostListener, inject, input, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { CTX_PRESTATAIRE } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
 import { Session } from '../../ms1-users/session';
 import { ClocheNotifications } from '../../ms7-complaints-notifications/cloche-notifications';
 
@@ -16,7 +15,7 @@ export class NavbarPrestataire {
   readonly fixe = input(false);
   readonly aCorriger = input<number>();
   readonly menuOpen = signal(false);
-  readonly agency = CTX_PRESTATAIRE.proprietaire;
+  readonly agency = input('Compte prestataire');
 
   logout(): void {
     this.session.logout();

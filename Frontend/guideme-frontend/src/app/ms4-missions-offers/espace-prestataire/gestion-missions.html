@@ -94,14 +94,23 @@
         </section>
       </aside>
     </div>
-    <p class="sr-only" role="status">{{ message() }}</p>
+    <section class="panneau" aria-labelledby="offres-ms4">
+      <h2 id="offres-ms4">Offres de prestation publiées</h2>
+      <ul class="profils">
+        @for (offre of offres(); track offre.id) {
+          <li><span><b>{{ offre.services }}</b><small>{{ offre.typePrestation }} · {{ offre.localisation }} · {{ offre.langue }}</small></span>
+            <span>{{ offre.tarifPropose }} DT · {{ offre.disponibleDu }} au {{ offre.disponibleAu }}</span></li>
+        } @empty { <li>Aucune offre publiée.</li> }
+      </ul>
+    </section>
+    @if (message()) { <p role="status">{{ message() }}</p> }
   </div>
 </main>
 
 <dialog #dialogue aria-labelledby="titre-gestion-dialogue">
-  @if (modeDialogue() === 'creation') {
+  @if (modeDialogue() === 'creation' || modeDialogue() === 'modification') {
     <form class="dialogue" (ngSubmit)="creer(dialogue)">
-      <h2 id="titre-gestion-dialogue">Créer une mission</h2>
+      <h2 id="titre-gestion-dialogue">{{ modeDialogue() === 'creation' ? 'Créer une mission' : 'Modifier la mission' }}</h2>
       <label>Titre <input name="titre" required [(ngModel)]="formulaire.titre" /></label>
       <label>Description <textarea name="description" rows="2" required [(ngModel)]="formulaire.description"></textarea></label>
       <div class="champs">
@@ -113,7 +122,7 @@
         <label>Postes <input type="number" name="postes" min="1" step="1" required [(ngModel)]="formulaire.postes" /></label>
       </div>
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
-      <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Annuler</button><button type="submit" class="principal">Créer</button></div>
+      <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Annuler</button><button type="submit" class="principal" [disabled]="operationEnCours()">Enregistrer</button></div>
     </form>
   } @else if (modeDialogue() === 'recherche') {
     <section class="dialogue">
@@ -126,15 +135,22 @@
           }
         </select>
       </label>
+      @if (modeRecherche === 'automatique') {
+        <button type="button" class="principal" [disabled]="missionRecherche === null || operationEnCours()" (click)="inviterAutomatiquement()">
+          Inviter les professionnels compatibles
+        </button>
+      } @else {
       <ul class="profils">
         @for (profil of resultatsProfils; track profil.id) {
-          <li><span><b>{{ profil.nom }}</b><small>{{ profil.type }} · {{ profil.zone }} · {{ profil.tarif }} DT / jour</small></span>
+          <li><span><b>{{ profil.nom }}</b><small>{{ profil.langue }}</small></span>
             <button type="button" class="secondaire" [disabled]="invite(profil.id)" (click)="inviter(profil.id)">{{ invite(profil.id) ? 'Invité' : 'Inviter' }}</button>
           </li>
         } @empty {
           <li>Aucun profil compatible pour cette sélection.</li>
         }
       </ul>
+      }
+      @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button></div>
     </section>
   } @else if (selectee(); as mission) {
@@ -144,8 +160,25 @@
       <p>{{ mission.lieu }} · {{ periode(mission) }}</p>
       <p>{{ mission.type }} · {{ mission.langue }} · {{ mission.postes }} poste(s) · {{ mission.candidatures }} candidature(s)</p>
       <p><b>{{ mission.statut }}</b></p>
+      @if (erreur) { <p role="alert">{{ erreur }}</p> }
+      <h3>Invitations et tarifs reçus</h3>
+      <ul class="profils">
+        @for (invitation of invitationsMission(mission.id); track invitation.id) {
+          <li>
+            <span>Professionnel n°{{ invitation.prestataireId }} · {{ invitation.statut }}
+              @if (invitation.tarifPropose !== null) { · {{ invitation.tarifPropose }} DT }
+            </span>
+            @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE') {
+              <button type="button" class="secondaire" (click)="selectionner(invitation.id)">Retenir</button>
+            }
+          </li>
+        } @empty { <li>Aucune invitation.</li> }
+      </ul>
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
+        @if (mission.statut === 'En attente' || (mission.statut === 'Publiée' && !invitationsMission(mission.id).length)) {
+          <button type="button" class="secondaire" (click)="dialogue.close(); ouvrir(dialogue, 'modification', mission)">Modifier</button>
+        }
         @if (mission.statut === 'Publiée' || mission.statut === 'En attente' || mission.statut === 'En cours') {
           <button type="button" class="secondaire" (click)="changerStatut(mission, 'Annulée')">Annuler la mission</button>
         }
