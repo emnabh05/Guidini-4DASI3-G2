@@ -30,8 +30,13 @@ export class Session {
   /** `null` : visiteur non connecté. */
   readonly utilisateur = signal<Utilisateur | null>(null);
 
-  /** TEMPORAIRE : à remplacer par la lecture du jeton MS1. */
+  /** Identité lue dans le jeton MS1 (claims `id` et `role`) ; sans jeton, repli sur l'espace ouvert (démo). */
   ouvrirEspace(url: string) {
+    const connecte = lireJeton(this.token());
+    if (connecte) {
+      this.utilisateur.set(connecte);
+      return;
+    }
     this.utilisateur.set(
       url.startsWith('/admin') ? { id: 1, role: 'ADMIN' }
         : url.startsWith('/prestataire') ? { id: 2, role: 'PRESTATAIRE' }
@@ -49,5 +54,20 @@ export class Session {
     this.utilisateur.set(null);
     this.token.set(null);
     this.router.navigateByUrl('/login');
+  }
+}
+
+/** Lit `id` et `role` dans la charge utile du JWT (la signature est vérifiée par la Gateway). */
+export function lireJeton(token: string | null): Utilisateur | null {
+  try {
+    const base64 = token?.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    if (!base64) return null;
+    const claims = JSON.parse(atob(base64));
+    const roles: Role[] = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
+    const expire = typeof claims.exp === 'number' && claims.exp * 1000 < Date.now();
+    return Number.isInteger(claims.id) && roles.includes(claims.role) && !expire
+      ? { id: claims.id, role: claims.role } : null;
+  } catch {
+    return null;
   }
 }
