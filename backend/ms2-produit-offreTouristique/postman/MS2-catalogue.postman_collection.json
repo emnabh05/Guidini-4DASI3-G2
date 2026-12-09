@@ -85,7 +85,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/offres"
+        "url": "{{baseUrl}}/api/offresTouristiques"
       },
       "event": [
         {
@@ -104,7 +104,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/offres/{{offreId}}"
+        "url": "{{baseUrl}}/api/offresTouristiques/{{offreId}}"
       },
       "event": [
         {
@@ -123,7 +123,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/offres/recherche?prixMax=500&size=10"
+        "url": "{{baseUrl}}/api/offresTouristiques/recherche?prixMax=500&size=10"
       },
       "event": [
         {

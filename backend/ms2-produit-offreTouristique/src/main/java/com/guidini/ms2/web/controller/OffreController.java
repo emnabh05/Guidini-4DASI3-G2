@@ -1,5 +1,6 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.web.dto.*;
 import com.guidini.ms2.service.CataloguePublicService;
@@ -13,7 +14,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/offres")
+@Tag(name = "Offres touristiques", description = "Offres touristiques regroupant des produits")
+@RequestMapping("/api/offresTouristiques")
 @Transactional
 public class OffreController {
     private final OffreProduitService service;
@@ -128,7 +130,7 @@ public class OffreController {
 
     private ResponseEntity<OffreProduit> reponseCreation(OffreProduit cree) {
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/offres/{id}/gestion").buildAndExpand(cree.getIdOffre()).toUri())
+                .path("/api/offresTouristiques/{id}/gestion").buildAndExpand(cree.getIdOffre()).toUri())
                 .body(ChargementReponse.offre(cree));
     }
 
