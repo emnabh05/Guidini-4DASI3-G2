@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
+import { Session } from '../session';
 
 @Component({
   selector: 'app-se-connecter',
@@ -10,19 +12,36 @@ import { FormsModule, NgForm } from '@angular/forms';
 })
 export class SeConnecter {
   private router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(Session);
 
   showPassword = false;
   submitted = false;
   message = '';
+  connexionEnCours = false;
 
   login = { email: '', password: '', remember: false };
 
   onSubmit(form: NgForm) {
     this.submitted = true;
-    if (form.invalid) return;
-    // TODO: brancher sur le microservice d'authentification (API)
-    this.message = 'Connexion réussie ✓';
-    setTimeout(() => this.router.navigateByUrl('/'), 1200);
+    if (form.invalid || this.connexionEnCours) return;
+    this.connexionEnCours = true;
+    this.message = '';
+    const { email, password, remember } = this.login;
+    this.http.post<{ token: string; role: string }>('/api/auth/login', { email, password }).subscribe({
+      next: ({ token, role }) => {
+        this.session.connecter(token, remember);
+        this.connexionEnCours = false;
+        void this.router.navigateByUrl(role === 'GUIDE' || role === 'CHAUFFEUR' ? '/professionnel'
+          : role === 'PRESTATAIRE' ? '/prestataire' : '/');
+      },
+      error: (erreur) => {
+        this.connexionEnCours = false;
+        this.message = erreur.status === 401 || erreur.status === 403
+          ? 'Adresse e-mail ou mot de passe incorrect.'
+          : 'Le service de connexion est indisponible.';
+      },
+    });
   }
 
   social(provider: 'google' | 'facebook') {
