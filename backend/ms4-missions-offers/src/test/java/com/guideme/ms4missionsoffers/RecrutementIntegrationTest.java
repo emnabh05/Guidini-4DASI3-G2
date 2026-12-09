@@ -1,7 +1,8 @@
 package com.guideme.ms4missionsoffers;
 
 import com.jayway.jsonpath.JsonPath;
-import com.guideme.ms4missionsoffers.messaging.InvitationOutboxRepository;
+import com.guideme.ms4missionsoffers.messaging.MissionOutboxRepository;
+import com.guideme.ms4missionsoffers.messaging.MissionEventType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,7 +28,7 @@ class RecrutementIntegrationTest {
     private int port;
 
     @Autowired
-    private InvitationOutboxRepository outbox;
+    private MissionOutboxRepository outbox;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -45,7 +46,7 @@ class RecrutementIntegrationTest {
         List<Integer> professionnels = JsonPath.read(invitations, "$[*].prestataireId");
         assertThat(professionnels).containsExactly(21);
         int invitation = JsonPath.read(invitations, "$[0].id");
-        assertThat(outbox.existsById((long) invitation)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_SENT)).isTrue();
         assertThat(corps(appeler("POST", recherche, null), 201)).isEqualTo("[]");
 
         String boite = corps(appeler("GET", "/invitations/notifications?professionnelId=21", null), 200);
@@ -59,6 +60,8 @@ class RecrutementIntegrationTest {
         Number tarif = JsonPath.read(acceptation, "$.tarifPropose");
         assertThat(tarif.doubleValue()).isEqualTo(145.0);
         verifier(appeler("POST", route + "/selection", null), 200, "$.statut", "RETENUE");
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_ACCEPTED)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.PROFESSIONAL_SELECTED)).isTrue();
         verifier(appeler("GET", "/missions/" + mission, null), 200, "$.statut", "ATTRIBUEE");
         verifier(appeler("POST", "/missions/" + mission + "/terminer", null), 200, "$.statut", "TERMINEE");
     }
@@ -74,7 +77,7 @@ class RecrutementIntegrationTest {
         corps(appeler("POST", "/missions/" + mission + "/publier", null), 200);
 
         int invitation = JsonPath.read(corps(appeler("POST", creation, destinataire), 201), "$.id");
-        assertThat(outbox.existsById((long) invitation)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_SENT)).isTrue();
         corps(appeler("POST", creation, destinataire), 409);
         String reponse = "/invitations/" + invitation + "/reponse";
         corps(appeler("POST", reponse, """
@@ -83,11 +86,31 @@ class RecrutementIntegrationTest {
         verifier(appeler("POST", reponse, """
                 {"statut":"REFUSEE"}
                 """), 200, "$.statut", "REFUSEE");
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_REFUSED)).isTrue();
         corps(appeler("POST", "/invitations/" + invitation + "/selection", null), 409);
         verifier(appeler("POST", "/missions/" + mission + "/annuler", null), 200, "$.statut", "ANNULEE");
         corps(appeler("POST", creation, """
                 {"prestataireId":43}
                 """), 409);
+    }
+
+    @Test
+    void notifieLaNonSelectionPuisLAnnulationSeulementAuxProfessionnelsConcernes() throws Exception {
+        int mission = creerMission();
+        corps(appeler("POST", "/missions/" + mission + "/publier", null), 200);
+        String creation = "/invitations?missionId=" + mission;
+        int retenue = JsonPath.read(corps(appeler("POST", creation, "{\"prestataireId\":51}"), 201), "$.id");
+        int nonRetenue = JsonPath.read(corps(appeler("POST", creation, "{\"prestataireId\":52}"), 201), "$.id");
+
+        corps(appeler("POST", "/invitations/" + retenue + "/reponse",
+                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}"), 200);
+        corps(appeler("POST", "/invitations/" + retenue + "/selection", null), 200);
+        assertThat(outbox.existsByInvitationIdAndEventType((long) nonRetenue,
+                MissionEventType.PROFESSIONAL_NOT_SELECTED)).isTrue();
+
+        corps(appeler("POST", "/missions/" + mission + "/annuler", null), 200);
+        assertThat(outbox.existsByInvitationIdAndEventType((long) retenue, MissionEventType.MISSION_CANCELLED)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) nonRetenue, MissionEventType.MISSION_CANCELLED)).isFalse();
     }
 
     @Test

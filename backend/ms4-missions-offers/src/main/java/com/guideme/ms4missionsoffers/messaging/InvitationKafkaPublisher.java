@@ -21,15 +21,25 @@ public class InvitationKafkaPublisher {
     private static final Logger log = LoggerFactory.getLogger(InvitationKafkaPublisher.class);
 
     private final InvitationOutboxRepository outbox;
-    private final KafkaTemplate<String, InvitationOutboxEvent.InvitationCreee> kafka;
+    private final MissionOutboxRepository missions;
+    private final KafkaTemplate<String, Object> kafka;
     private final String topic;
+    private final String topicMissions;
 
     public InvitationKafkaPublisher(InvitationOutboxRepository outbox,
-                                    KafkaTemplate<String, InvitationOutboxEvent.InvitationCreee> kafka,
-                                    @Value("${ms4.kafka.topic.invitation-creee}") String topic) {
+                                    MissionOutboxRepository missions, KafkaTemplate<String, Object> kafka,
+                                    @Value("${ms4.kafka.topic.invitation-creee}") String topic,
+                                    @Value("${ms4.kafka.topic.mission-events}") String topicMissions) {
         this.outbox = outbox;
         this.kafka = kafka;
         this.topic = topic;
+        this.missions = missions;
+        this.topicMissions = topicMissions;
+    }
+
+    @Bean
+    NewTopic missionEventsTopic() {
+        return TopicBuilder.name(topicMissions).build();
     }
 
     @Bean
@@ -41,16 +51,25 @@ public class InvitationKafkaPublisher {
     void publierInvitations() {
         for (InvitationOutboxEvent evenement : outbox.findTop20ByOrderByInvitationIdAsc()) {
             Long id = evenement.getInvitationId();
-            try {
-                kafka.send(topic, id.toString(), evenement.versMessage()).get();
-            } catch (InterruptedException erreur) {
-                Thread.currentThread().interrupt();
-                return;
-            } catch (ExecutionException | RuntimeException erreur) {
-                log.warn("Publication Kafka différée pour l’invitation {} : {}", id, erreur.getMessage());
-                return;
-            }
+            if (!envoyer(topic, id.toString(), evenement.versMessage())) return;
             outbox.deleteById(id);
         }
+        for (MissionOutboxEvent evenement : missions.findTop20ByOrderByIdAsc()) {
+            MissionEvent message = evenement.message();
+            if (!envoyer(topicMissions, message.missionId().toString(), message)) return;
+            missions.deleteById(evenement.id());
+        }
+    }
+
+    private boolean envoyer(String destination, String cle, Object message) {
+        try {
+            kafka.send(destination, cle, message).get();
+            return true;
+        } catch (InterruptedException erreur) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | RuntimeException erreur) {
+            log.warn("Publication Kafka différée sur {} pour la clé {} : {}", destination, cle, erreur.getMessage());
+        }
+        return false;
     }
 }
