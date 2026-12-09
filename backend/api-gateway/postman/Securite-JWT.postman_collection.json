@@ -410,7 +410,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
                 ]
               }
             }

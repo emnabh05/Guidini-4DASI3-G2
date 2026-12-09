@@ -19,7 +19,7 @@
         <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'pin' }" />
         <select name="lieu" [(ngModel)]="lieu" aria-label="Lieu">
           <option value="">Lieu</option>
-          @for (option of lieux; track option) { <option [value]="option">{{ option }}</option> }
+          @for (option of lieux(); track option) { <option [value]="option">{{ option }}</option> }
         </select>
         <span class="fleche"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'chevron' }" /></span>
       </label>
@@ -55,12 +55,7 @@
               </div>
             </div>
             <div class="mission-actions">
-              <span class="tarif">{{ etat.montant(mission.tarif) }}</span>
-              <button class="principal" type="button" [disabled]="etat.candidatures().has(mission.id)"
-                      (click)="etat.ouvrir(mission, 'postuler')">
-                <ng-container *ngTemplateOutlet="icone; context: { $implicit: etat.candidatures().has(mission.id) ? 'check' : 'send' }" />
-                {{ etat.candidatures().has(mission.id) ? 'Candidature faite' : 'Postuler' }}
-              </button>
+              <button class="principal" type="button" (click)="etat.ouvrir(mission, 'details')">Voir la mission</button>
             </div>
             <button class="ic-bouton favori" type="button" [class.choisi]="etat.favoris().has(mission.id)"
                     [attr.aria-pressed]="etat.favoris().has(mission.id)" [attr.aria-label]="'Favori : ' + mission.titre"

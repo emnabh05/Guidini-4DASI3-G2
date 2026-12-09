@@ -1,6 +1,13 @@
 package com.guideme.ms4missionsoffers.service;
 
 import com.guideme.ms4missionsoffers.domain.Invitation;
+import com.guideme.ms4missionsoffers.client.Ms1ProfessionnelsClient;
+import feign.FeignException;
+import com.guideme.ms4missionsoffers.web.dto.InvitationDemande;
+import com.guideme.ms4missionsoffers.web.dto.ModificationInvitationDemande;
+import com.guideme.ms4missionsoffers.web.dto.ReponseInvitationDemande;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.guideme.ms4missionsoffers.domain.Mission;
 import com.guideme.ms4missionsoffers.domain.OffrePrestation;
 import com.guideme.ms4missionsoffers.domain.StatutInvitation;
@@ -22,13 +29,16 @@ public class InvitationService {
     private final MissionService missionService;
     private final OffrePrestationService offreService;
     private final MissionEvenements evenements;
+    private final Ms1ProfessionnelsClient professionnels;
 
     public InvitationService(InvitationRepository repository, MissionService missionService,
-                             OffrePrestationService offreService, MissionEvenements evenements) {
+                             OffrePrestationService offreService, MissionEvenements evenements,
+                             Ms1ProfessionnelsClient professionnels) {
         this.repository = repository;
         this.missionService = missionService;
         this.offreService = offreService;
         this.evenements = evenements;
+        this.professionnels = professionnels;
     }
 
     public List<Invitation> lister() {
@@ -41,16 +51,17 @@ public class InvitationService {
     }
 
     @Transactional
-    public Invitation creer(Long missionId, Invitation saisie) {
+    public Invitation creer(Long missionId, InvitationDemande saisie) {
         Mission mission = missionOuverte(missionId);
-        Long professionnel = saisie.getPrestataireId();
+        Long professionnel = saisie.prestataireId();
         if (professionnel == null || professionnel <= 0) {
             throw new IllegalArgumentException("Le professionnel est obligatoire.");
         }
         if (repository.existsByMissionIdAndPrestataireId(missionId, professionnel)) {
             throw new IllegalStateException("Ce professionnel a déjà été invité.");
         }
-        return enregistrerInvitation(mission, professionnel, saisie.getMessage());
+        verifierProfessionnel(mission, professionnel);
+        return enregistrerInvitation(mission, professionnel, saisie.message());
     }
 
     public List<Invitation> parMission(Long missionId) {
@@ -80,13 +91,27 @@ public class InvitationService {
         return invitation;
     }
 
+    private void verifierProfessionnel(Mission mission, Long id) {
+        try {
+            var compte = professionnels.consulterCompte(id);
+            if (compte == null || !"ACTIF".equals(compte.statut())
+                    || !mission.getTypePrestation().name().equals(compte.role())) {
+                throw new IllegalArgumentException("Le compte doit être actif et correspondre au type de la mission.");
+            }
+        } catch (FeignException.NotFound erreur) {
+            throw new IllegalArgumentException("Ce professionnel n’existe pas dans MS1.");
+        } catch (FeignException erreur) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le service MS1 est indisponible.");
+        }
+    }
+
     @Transactional
-    public Invitation repondre(Long id, Invitation saisie) {
+    public Invitation repondre(Long id, ReponseInvitationDemande saisie) {
         Mission mission = missionOuvertePourInvitation(id);
         Invitation invitation = rechercher(id);
         exigerEnAttente(invitation);
-        StatutInvitation statut = saisie.getStatut();
-        BigDecimal tarif = saisie.getTarifPropose();
+        StatutInvitation statut = saisie.statut();
+        BigDecimal tarif = saisie.tarifPropose();
         if (statut == StatutInvitation.ACCEPTEE && tarif != null && tarif.signum() >= 0) {
             invitation.repondre(statut, tarif);
         } else if (statut == StatutInvitation.REFUSEE && tarif == null) {
@@ -144,11 +169,11 @@ public class InvitationService {
     }
 
     @Transactional
-    public Invitation modifier(Long id, Invitation saisie) {
+    public Invitation modifier(Long id, ModificationInvitationDemande saisie) {
         missionOuvertePourInvitation(id);
         Invitation entite = rechercher(id);
         exigerEnAttente(entite);
-        entite.modifier(saisie.getMessage());
+        entite.modifier(saisie.message());
         return entite;
     }
 

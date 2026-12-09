@@ -1,0 +1,16 @@
+package com.guideme.ms4missionsoffers.web.dto;
+
+import com.guideme.ms4missionsoffers.domain.Mission;
+import com.guideme.ms4missionsoffers.domain.StatutMission;
+import com.guideme.ms4missionsoffers.domain.TypePrestation;
+import java.time.LocalDate;
+
+public record MissionReponse(Long id, Long createurId, String titre, String description, String lieu,
+                            LocalDate dateDebut, LocalDate dateFin, StatutMission statut, String langue,
+                            TypePrestation typePrestation, Integer nombreProfessionnels) {
+    public static MissionReponse de(Mission mission) {
+        return new MissionReponse(mission.getId(), mission.getCreateurId(), mission.getTitre(),
+                mission.getDescription(), mission.getLieu(), mission.getDateDebut(), mission.getDateFin(),
+                mission.getStatut(), mission.getLangue(), mission.getTypePrestation(), mission.getNombreProfessionnels());
+    }
+}

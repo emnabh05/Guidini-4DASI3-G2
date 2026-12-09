@@ -4,4 +4,11 @@ module.exports = {
   '/api/auth/**': { target },
   '/api/notifications': { target },
   '/api/notifications/**': { target },
+  '/api/missions': { target },
+  '/api/missions/**': { target },
+  '/api/offres': { target },
+  '/api/offres/**': { target },
+  '/api/invitations': { target },
+  '/api/invitations/**': { target },
+  '/api/professionnels': { target },
 };
