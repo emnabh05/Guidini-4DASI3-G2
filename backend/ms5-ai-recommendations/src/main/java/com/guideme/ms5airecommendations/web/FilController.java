@@ -13,7 +13,6 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/touristes/{idTouriste}")
-@CrossOrigin(origins = "http://localhost:4200")
 public class FilController {
 
     private final FilService service;

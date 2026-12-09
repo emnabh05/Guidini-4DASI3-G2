@@ -13,7 +13,6 @@ import java.util.List;
 // L'identifiant du touriste vient de la requete tant que l'authentification n'est pas en place.
 @RestController
 @RequestMapping("/api/recommandations")
-@CrossOrigin(origins = "http://localhost:4200")
 public class RecommandationController {
 
     private final RecommandationService service;
