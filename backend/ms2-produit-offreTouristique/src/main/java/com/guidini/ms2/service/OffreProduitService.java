@@ -29,11 +29,11 @@ public class OffreProduitService {
     }
 
     public List<OffreProduit> consulterPublications() {
-        return repository.findByStatut(StatutPublication.PUBLIEE);
+        return repository.findAll(CataloguePublicService.offresVisibles());
     }
 
     public OffreProduit consulterPublication(Long id) {
-        return repository.findByIdOffreAndStatut(id, StatutPublication.PUBLIEE).orElseThrow(
+        return repository.findOne(CataloguePublicService.offresVisibles().and((r, q, cb) -> cb.equal(r.get("idOffre"), id))).orElseThrow(
                 () -> new RessourceIntrouvableException("Publication introuvable : " + id));
     }
 
