@@ -1,6 +1,8 @@
 package com.guidini.ms2.web.controller;
 
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.web.dto.*;
+import com.guidini.ms2.service.CataloguePublicService;
 import com.guidini.ms2.service.OffreProduitService;
 import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,22 +18,29 @@ import java.util.List;
 public class OffreController {
     private final OffreProduitService service;
     private final VerificationAgence verificationAgence;
+    private final CataloguePublicService catalogue;
 
-    public OffreController(OffreProduitService service, VerificationAgence verificationAgence) {
+    public OffreController(OffreProduitService service, VerificationAgence verificationAgence, CataloguePublicService catalogue) {
+        this.catalogue = catalogue;
         this.service = service;
         this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<OffreProduit> consulterPublications() {
-        return ChargementReponse.offres(service.consulterPublications());
+    public List<OffreProduitPublic> consulterPublications() {
+        return service.consulterPublications().stream().map(OffreProduitPublic::de).toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public OffreProduit consulterPublication(@PathVariable Long id) {
-        return ChargementReponse.offre(service.consulterPublication(id));
+    public OffreProduitPublic consulterPublication(@PathVariable Long id) {
+        return OffreProduitPublic.de(service.consulterPublication(id));
+    }
+
+    @GetMapping("/recherche")
+    public PagePublique<OffreProduitPublic> rechercher(@ModelAttribute RechercheCatalogue recherche) {
+        return catalogue.offres(recherche);
     }
 
     @GetMapping("/mes-publications")
@@ -140,7 +149,7 @@ public class OffreController {
     /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
     private Long auteur(HttpServletRequest request) {
         Long id = AccesUtilisateur.gestionnaire(request);
-        if (!request.isUserInRole("ADMIN")) {
+        if (!AccesUtilisateur.estAdmin(request)) {
             verificationAgence.verifier(id);
         }
         return id;

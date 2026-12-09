@@ -92,11 +92,7 @@ class ControleursTest {
     }
 
     private RequestPostProcessor acteur(long id, String role) {
-        return request -> {
-            request.setUserPrincipal(() -> Long.toString(id));
-            request.addUserRole(role);
-            return request;
-        };
+        return request -> { request.addHeader("X-User-Id", Long.toString(id)); request.addHeader("X-User-Role", role); return request; };
     }
 
     private Produit produit(StatutPublication statut) {
