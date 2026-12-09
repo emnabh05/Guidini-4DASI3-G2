@@ -2,6 +2,9 @@ package com.guideme.ms4missionsoffers.service;
 
 import com.guideme.ms4missionsoffers.domain.Mission;
 import com.guideme.ms4missionsoffers.domain.StatutMission;
+import com.guideme.ms4missionsoffers.domain.StatutInvitation;
+import com.guideme.ms4missionsoffers.messaging.MissionEvenements;
+import com.guideme.ms4missionsoffers.messaging.MissionEventType;
 import com.guideme.ms4missionsoffers.exception.RessourceIntrouvableException;
 import com.guideme.ms4missionsoffers.repository.InvitationRepository;
 import com.guideme.ms4missionsoffers.repository.MissionRepository;
@@ -15,10 +18,13 @@ import java.util.List;
 public class MissionService {
     private final MissionRepository repository;
     private final InvitationRepository invitationRepository;
+    private final MissionEvenements evenements;
 
-    public MissionService(MissionRepository repository, InvitationRepository invitationRepository) {
+    public MissionService(MissionRepository repository, InvitationRepository invitationRepository,
+                          MissionEvenements evenements) {
         this.repository = repository;
         this.invitationRepository = invitationRepository;
+        this.evenements = evenements;
     }
 
     public List<Mission> lister() {
@@ -78,7 +84,13 @@ public class MissionService {
         if (mission.getStatut() == StatutMission.TERMINEE || mission.getStatut() == StatutMission.ANNULEE) {
             throw new IllegalStateException("Cette mission ne peut plus être annulée.");
         }
+        boolean etaitAttribuee = mission.getStatut() == StatutMission.ATTRIBUEE;
         mission.changerStatut(StatutMission.ANNULEE);
+        invitationRepository.findByMissionIdOrderById(id).stream()
+                .filter(i -> i.getStatut() != StatutInvitation.REFUSEE && i.getStatut() != StatutInvitation.ANNULEE)
+                .filter(i -> !etaitAttribuee || i.getStatut() == StatutInvitation.RETENUE)
+                .forEach(i -> evenements.ajouter(MissionEventType.MISSION_CANCELLED, mission, i,
+                        mission.getCreateurId(), i.getPrestataireId()));
         return mission;
     }
 
@@ -87,6 +99,10 @@ public class MissionService {
         Mission mission = verrouiller(id);
         exigerStatut(mission, StatutMission.ATTRIBUEE, "La mission doit être attribuée pour être terminée.");
         mission.changerStatut(StatutMission.TERMINEE);
+        invitationRepository.findByMissionIdOrderById(id).stream()
+                .filter(i -> i.getStatut() == StatutInvitation.RETENUE)
+                .forEach(i -> evenements.ajouter(MissionEventType.MISSION_STATUS_CHANGED, mission, i,
+                        mission.getCreateurId(), i.getPrestataireId()));
         return mission;
     }
 

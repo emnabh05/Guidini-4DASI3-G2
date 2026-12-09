@@ -1,0 +1,255 @@
+{
+  "info": {
+    "name": "Atelier API Gateway",
+    "description": "Une requete par microservice, toutes via la Gateway (port 8080). MS6 et MS7 : pas encore de service expose.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "MS1 - professionnels",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms1-users via lb://ms1-users",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/professionnels",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "professionnels"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS2 - produits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms2-produit-offre-touristique (Round Robin)",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/produits",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "produits"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS2 - offres touristiques",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms2-produit-offre-touristique (Round Robin)",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/offresTouristiques",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "offresTouristiques"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS3 - reservations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms3-reservations-payments",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/reservations",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS4 - missions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms4-missions-offers (Round Robin)",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/missions",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "missions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS4 - offres professionnelles",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms4-missions-offers",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/offres",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "offres"
+          ]
+        }
+      }
+    },
+    {
+      "name": "MS5 - centres d'interet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200 via la Gateway', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reponse JSON', function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "ms5-ai-recommendations",
+        "url": {
+          "raw": "{{gatewayUrl}}/api/centres-interet",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "centres-interet"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Gateway - portail Swagger (swagger-config)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('5 microservices documentes', function () { pm.expect(pm.response.json().urls.length).to.eql(5); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/v3/api-docs/swagger-config",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "v3",
+            "api-docs",
+            "swagger-config"
+          ]
+        }
+      }
+    }
+  ]
+}
