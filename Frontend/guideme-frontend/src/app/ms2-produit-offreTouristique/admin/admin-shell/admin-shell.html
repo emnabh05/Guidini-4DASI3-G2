@@ -45,10 +45,7 @@
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       <span class="adm-fill"></span>
-      <span class="adm-bell" [attr.aria-label]="store.enAttente() + ' demandes en attente'">
-        <svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15zM10 21h4" /></svg>
-        @if (store.enAttente()) { <i>{{ store.enAttente() }}</i> }
-      </span>
+      <app-cloche-notifications class="adm-bell" />
       <img src="/admin/avatar.jpg" alt="" />
       <span class="adm-user"><b>Admin</b><small>Administrateur</small></span>
     </header>

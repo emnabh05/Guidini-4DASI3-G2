@@ -34,8 +34,7 @@ b { font-weight: 700; }
 .top { left: 277px; top: 0; width: 1395px; height: 71px; background: rgba(250,252,255,.9); box-shadow: 0 1px 0 #e5ecf7; }
 .search { left: 38px; top: 14px; width: 621px; height: 43px; display: flex; align-items: center; gap: 12px; padding: 0 22px; background: #f7faff; border: 1px solid #d6e0f2; border-radius: 999px; color: #0b2a6f;
   svg { width: 22px; height: 22px; } input { flex: 1; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: #0b2a6f; &::placeholder { color: #0b2a6f; opacity: .9; } } }
-.bell { left: 1006px; top: 20px; background: none; border: 0; color: #0b2a6f; svg { width: 31px; height: 31px; display: block; }
-  .dot { position: absolute; top: -1px; right: 0; width: 13px; height: 13px; border-radius: 50%; background: #ff3b30; border: 2px solid #fff; } }
+.bell { left: 1000px; top: 15px; display: block; color: #0b2a6f; }
 .help { left: 1074px; top: 19px; background: none; border: 0; color: #0b2a6f; svg { width: 33px; height: 33px; display: block; } }
 .sep { left: 1131px; top: 19px; width: 1px; height: 36px; background: #dfe6f3; }
 .user { left: 1155px; top: 13px; height: 46px; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: #0b2a6f; text-align: left;

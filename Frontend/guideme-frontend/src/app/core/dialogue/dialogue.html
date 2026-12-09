@@ -1,5 +1,5 @@
 @if (dialogues.question(); as q) {
-  <dialog #boite aria-labelledby="dlg-titre" aria-describedby="dlg-message" (cancel)="annuler($event)" (click)="$event.target === boite && annuler()">
+  <dialog #boite aria-labelledby="dlg-titre" aria-describedby="dlg-message" (cancel)="annuler($event)" (click)="clicFond($event, boite)">
     <form (submit)="$event.preventDefault(); valider()">
       <span class="icone" [class.danger]="q.danger" aria-hidden="true">
         <svg viewBox="0 0 24 24">
