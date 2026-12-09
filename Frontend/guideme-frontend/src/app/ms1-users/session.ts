@@ -17,6 +17,15 @@ export const NOMS: Record<number, string> = {
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly router = inject(Router);
+  readonly token = signal(typeof window === 'undefined' ? null :
+    sessionStorage.getItem('token') ?? localStorage.getItem('token'));
+
+  connecter(token: string, memoriser: boolean) {
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+    (memoriser ? localStorage : sessionStorage).setItem('token', token);
+    this.token.set(token);
+  }
 
   /** `null` : visiteur non connecté. */
   readonly utilisateur = signal<Utilisateur | null>(null);
@@ -38,6 +47,7 @@ export class Session {
       sessionStorage.clear();
     } catch { /* stockage indisponible */ }
     this.utilisateur.set(null);
+    this.token.set(null);
     this.router.navigateByUrl('/login');
   }
 }

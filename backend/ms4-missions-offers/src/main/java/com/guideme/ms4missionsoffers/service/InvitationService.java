@@ -6,6 +6,8 @@ import com.guideme.ms4missionsoffers.domain.OffrePrestation;
 import com.guideme.ms4missionsoffers.domain.StatutInvitation;
 import com.guideme.ms4missionsoffers.domain.StatutMission;
 import com.guideme.ms4missionsoffers.exception.RessourceIntrouvableException;
+import com.guideme.ms4missionsoffers.messaging.MissionEvenements;
+import com.guideme.ms4missionsoffers.messaging.MissionEventType;
 import com.guideme.ms4missionsoffers.repository.InvitationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,12 +21,14 @@ public class InvitationService {
     private final InvitationRepository repository;
     private final MissionService missionService;
     private final OffrePrestationService offreService;
+    private final MissionEvenements evenements;
 
     public InvitationService(InvitationRepository repository, MissionService missionService,
-                             OffrePrestationService offreService) {
+                             OffrePrestationService offreService, MissionEvenements evenements) {
         this.repository = repository;
         this.missionService = missionService;
         this.offreService = offreService;
+        this.evenements = evenements;
     }
 
     public List<Invitation> lister() {
@@ -46,7 +50,7 @@ public class InvitationService {
         if (repository.existsByMissionIdAndPrestataireId(missionId, professionnel)) {
             throw new IllegalStateException("Ce professionnel a déjà été invité.");
         }
-        return repository.save(new Invitation(mission, professionnel, saisie.getMessage()));
+        return enregistrerInvitation(mission, professionnel, saisie.getMessage());
     }
 
     public List<Invitation> parMission(Long missionId) {
@@ -65,13 +69,20 @@ public class InvitationService {
                 .map(OffrePrestation::getPrestataireId)
                 .distinct()
                 .filter(id -> !repository.existsByMissionIdAndPrestataireId(missionId, id))
-                .map(id -> repository.save(new Invitation(mission, id, "Une mission correspond à ton offre.")))
+                .map(id -> enregistrerInvitation(mission, id, "Une mission correspond à ton offre."))
                 .toList();
+    }
+
+    private Invitation enregistrerInvitation(Mission mission, Long professionnelId, String message) {
+        Invitation invitation = repository.save(new Invitation(mission, professionnelId, message));
+        evenements.ajouter(MissionEventType.INVITATION_SENT, mission, invitation,
+                mission.getCreateurId(), professionnelId);
+        return invitation;
     }
 
     @Transactional
     public Invitation repondre(Long id, Invitation saisie) {
-        missionOuvertePourInvitation(id);
+        Mission mission = missionOuvertePourInvitation(id);
         Invitation invitation = rechercher(id);
         exigerEnAttente(invitation);
         StatutInvitation statut = saisie.getStatut();
@@ -83,6 +94,9 @@ public class InvitationService {
         } else {
             throw new IllegalArgumentException("Indique ACCEPTEE avec un tarif positif ou nul, ou REFUSEE sans tarif.");
         }
+        evenements.ajouter(statut == StatutInvitation.ACCEPTEE ? MissionEventType.INVITATION_ACCEPTED
+                        : MissionEventType.INVITATION_REFUSED, mission, invitation,
+                invitation.getPrestataireId(), mission.getCreateurId());
         return invitation;
     }
 
@@ -101,7 +115,13 @@ public class InvitationService {
         invitation.repondre(StatutInvitation.RETENUE, invitation.getTarifPropose());
         if (retenus + 1 == places) {
             mission.changerStatut(StatutMission.ATTRIBUEE);
+            repository.findByMissionIdOrderById(mission.getId()).stream()
+                    .filter(i -> i.getStatut() == StatutInvitation.ACCEPTEE || i.getStatut() == StatutInvitation.EN_ATTENTE)
+                    .forEach(i -> evenements.ajouter(MissionEventType.PROFESSIONAL_NOT_SELECTED, mission, i,
+                            mission.getCreateurId(), i.getPrestataireId()));
         }
+        evenements.ajouter(MissionEventType.PROFESSIONAL_SELECTED, mission, invitation,
+                mission.getCreateurId(), invitation.getPrestataireId());
         return invitation;
     }
 

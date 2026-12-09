@@ -1,5 +1,6 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.web.dto.EtapeCircuitPublic;
 import com.guidini.ms2.service.*;
@@ -11,6 +12,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
+@Tag(name = "Etapes de circuit", description = "Etapes des circuits touristiques")
 @RequestMapping("/api")
 @Transactional
 public class EtapeCircuitController {

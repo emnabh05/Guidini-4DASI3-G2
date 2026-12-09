@@ -13,6 +13,6 @@ public interface Ms2CatalogueClient {
     @GetMapping("/api/produits/{id}")
     ProduitCatalogueResponse getProduitPublie(@PathVariable("id") Long id);
 
-    @GetMapping("/api/offres/{id}")
+    @GetMapping("/api/offresTouristiques/{id}")
     OffreCatalogueResponse getOffrePubliee(@PathVariable("id") Long id);
 }

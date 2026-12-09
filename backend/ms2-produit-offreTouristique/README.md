@@ -25,8 +25,8 @@ Dans le tableau, `{ressource}` vaut `produits` ou `offres`.
 | POST | /api/{ressource}/{id}/publier | Publication directe d'une création de l'administrateur |
 | GET | /api/produits/recherche?destination=Tunis | Recherche publique |
 | GET | /api/produits/categorie/CIRCUIT | Filtre public par catégorie |
-| POST | /api/offres/{id}/produits/{idProduit} | Ajout d'un produit à une offre |
-| DELETE | /api/offres/{id}/produits/{idProduit} | Retrait du lien, sans supprimer le produit |
+| POST | /api/offresTouristiques/{id}/produits/{idProduit} | Ajout d'un produit à une offre |
+| DELETE | /api/offresTouristiques/{id}/produits/{idProduit} | Retrait du lien, sans supprimer le produit |
 | GET | /api/produits/{idProduit}/etapes | Étapes d'un produit publié |
 | POST | /api/produits/{idProduit}/etapes | Ajout d'une étape |
 | GET | /api/etapes/{idEtape} | Détail public si le produit est publié, sinon accès contrôlé |
@@ -52,14 +52,14 @@ TOURISTE ne peut pas gerer les publications (403). Les routes de gestion sans co
 retournent 401. Les controles de proprietaire et ADMIN restent appliques.
 Les autres endpoints non publics (dont loggers et metriques) exigent ADMIN.
 
-Les listes `/api/produits`, `/api/offres` et le filtre categorie conservent leur format
+Les listes `/api/produits`, `/api/offresTouristiques` et le filtre categorie conservent leur format
 tableau pour Angular. Les details conservent les champs metier, sans `createdBy`,
 `validatedBy` ni `motifRefus`, y compris dans les produits inclus dans les offres.
 
 ### Recherche paginee
 
 - `GET /api/produits/recherche`
-- `GET /api/offres/recherche`
+- `GET /api/offresTouristiques/recherche`
 
 Parametres facultatifs combinables : `q`, `destination`, `categorie`, `sousCategorie`,
 `prixMin`, `prixMax`, `dureeMin`, `dureeMax`, `page`, `size`, `sort`.
