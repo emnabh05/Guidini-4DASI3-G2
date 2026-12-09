@@ -23,7 +23,8 @@
   </div>
   <div class="grid">
     @for (e of experiences(); track e.id) {
-      <a class="card" [routerLink]="e.lien">
+      <article class="card">
+        <a class="card-detail" [routerLink]="e.lien">
         <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null">
           <h3>{{ e.titre }}</h3>
         </div>
@@ -34,7 +35,9 @@
             @if (e.prix != null) { <span class="price">À partir de <b>{{ e.prix }} DT</b></span> }
           </div>
         </div>
-      </a>
+        </a>
+        <a class="reserver" routerLink="/register">Réserver</a>
+      </article>
     }
   </div>
 </section>

@@ -1,0 +1,124 @@
+package com.guidini.ms2.web.controller;
+
+import com.guidini.ms2.domain.*;
+import com.guidini.ms2.repository.*;
+import java.math.BigDecimal;
+import java.time.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:catalogue;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false"})
+class CataloguePublicTest {
+    @Autowired WebApplicationContext context;
+    @Autowired ProduitRepository produits;
+    @Autowired OffreProduitRepository offres;
+    MockMvc mvc;
+    @BeforeEach void preparer() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        offres.deleteAll(); produits.deleteAll();
+    }
+    /** Identite deja validee en amont (gateway) : MS2 la lit dans les en-tetes. */
+    org.springframework.test.web.servlet.request.RequestPostProcessor acteur(String role) {
+        return request -> { request.addHeader("X-User-Id", "12"); request.addHeader("X-User-Role", role); return request; };
+    }
+    @Test void identiteInvalideRefusee() throws Exception {
+        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "abc").header("X-User-Role", "PRESTATAIRE"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "-4").header("X-User-Role", "PRESTATAIRE"))
+                .andExpect(status().isUnauthorized());
+    }
+    Produit produit(String titre, StatutPublication statut, int prix) {
+        Produit p = new Produit(); p.setTitre(titre); p.setStatut(statut);
+        p.setCategorie(CategorieProduit.ACTIVITE); p.setDestination("Tunis");
+        p.setSousCategorie("Culture"); p.setDureeMinutes(90); p.setPrixAdulte(BigDecimal.valueOf(prix));
+        p.setCreatedBy(1L); p.setValidatedBy(2L); p.setMotifRefus("Interne"); p.setProprietaireId(12L);
+        return produits.save(p);
+    }
+    OffreProduit offre(Produit p, LocalDate debut, LocalDate fin) {
+        OffreProduit o = new OffreProduit(); o.setTitre("Pack Tunis"); o.setStatut(StatutPublication.PUBLIEE);
+        o.setDateDebut(debut); o.setDateFin(fin); o.setPrixGlobal(BigDecimal.TEN); o.ajouterProduit(p);
+        return offres.save(o);
+    }
+    @Test void consultationAvecEtSansIdentiteEtChampsPublics() throws Exception {
+        Produit p = produit("Musee", StatutPublication.PUBLIEE, 25);
+        Produit brouillon = produit("Secret", StatutPublication.BROUILLON, 10);
+        for (boolean connecte : new boolean[]{false, true}) {
+            var req = get("/api/produits"); if (connecte) req.with(acteur("TOURISTE"));
+            mvc.perform(req).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].validatedBy").doesNotExist())
+                    .andExpect(jsonPath("$[0].motifRefus").doesNotExist())
+                    .andExpect(jsonPath("$[0].createdBy").doesNotExist());
+        }
+        mvc.perform(get("/api/produits/" + brouillon.getIdProduit())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/produits/" + p.getIdProduit() + "/etapes")).andExpect(status().isBadRequest());
+    }
+    @Test void touristeInterditDeGestionEtIdentiteIssueDesEntetes() throws Exception {
+        Produit p = produit("Musee", StatutPublication.BROUILLON, 25);
+        mvc.perform(get("/api/produits/mes-publications")).andExpect(status().isUnauthorized());
+        for (String route : new String[]{"/api/produits/mes-publications", "/api/produits/gestion", "/api/offres/demandes-publication", "/api/produits/" + p.getIdProduit() + "/gestion"})
+            mvc.perform(get(route).with(acteur("TOURISTE"))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/produits").with(acteur("TOURISTE"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")) .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/produits/" + p.getIdProduit() + "/archiver")
+                .with(acteur("TOURISTE"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/produits/mes-publications").with(acteur("PRESTATAIRE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+    @Test void filtresCombinesPaginationTriEtValidation() throws Exception {
+        produit("Musee cher", StatutPublication.PUBLIEE, 80);
+        produit("Musee abordable", StatutPublication.PUBLIEE, 20);
+        produit("Musee cache", StatutPublication.BROUILLON, 15);
+        mvc.perform(get("/api/produits/recherche?q=musee&destination=Tunis&categorie=ACTIVITE&sousCategorie=Culture&prixMin=10&prixMax=100&dureeMin=60&dureeMax=120&size=1&sort=prix,asc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.content[0].titre").value("Musee abordable"));
+        for (String param : new String[]{"prixMin=100&prixMax=10", "dureeMin=90&dureeMax=30", "page=-1", "size=101", "sort=validatedBy,asc", "categorie=INCONNUE"})
+            mvc.perform(get("/api/produits/recherche?" + param)).andExpect(status().isBadRequest());
+    }
+    @Test void offresValidesEtProduitsToujoursPublies() throws Exception {
+        Produit p = produit("Musee", StatutPublication.PUBLIEE, 25);
+        LocalDate jour = LocalDate.now();
+        OffreProduit valide = offre(p, jour, jour);
+        OffreProduit expiree = offre(p, jour.minusDays(3), jour.minusDays(1));
+        OffreProduit future = offre(p, jour.plusDays(1), jour.plusDays(3));
+        mvc.perform(get("/api/offres")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].produits[0].motifRefus").doesNotExist());
+        mvc.perform(get("/api/offres/recherche?destination=Tunis&prixMax=20"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/offres/" + valide.getIdOffre()).with(acteur("TOURISTE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.produits[0].idProduit").value(p.getIdProduit()));
+        for (OffreProduit o : new OffreProduit[]{expiree, future})
+            mvc.perform(get("/api/offres/" + o.getIdOffre())).andExpect(status().isNotFound());
+        p.setStatut(StatutPublication.ARCHIVEE); produits.save(p);
+        mvc.perform(get("/api/offres/" + valide.getIdOffre())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/offres/recherche")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test void dureesNormaliseesEtEtapesOrdonneesPourTouriste() throws Exception {
+        produit("Activite courte", StatutPublication.PUBLIEE, 10);
+        Produit circuit = new Produit(); circuit.setTitre("Circuit deux jours");
+        circuit.setCategorie(CategorieProduit.CIRCUIT); circuit.setDureeJours(2);
+        circuit.setStatut(StatutPublication.PUBLIEE);
+        for (int jour : new int[]{2, 1}) {
+            EtapeCircuit etape = new EtapeCircuit(); etape.setNumeroJour(jour);
+            etape.setOrdre(1); etape.setLieu("Lieu " + jour); circuit.ajouterEtape(etape);
+        }
+        circuit = produits.save(circuit);
+        mvc.perform(get("/api/produits/recherche?sort=duree,desc&size=1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].titre").value("Circuit deux jours"));
+        mvc.perform(get("/api/produits/recherche?dureeMin=1440&dureeMax=2880"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/produits/" + circuit.getIdProduit() + "/etapes")
+                .with(acteur("TOURISTE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].numeroJour").value(1))
+                .andExpect(jsonPath("$[1].numeroJour").value(2));
+    }
+}

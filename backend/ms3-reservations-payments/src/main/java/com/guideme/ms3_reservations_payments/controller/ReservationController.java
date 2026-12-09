@@ -1,10 +1,12 @@
 package com.guideme.ms3_reservations_payments.controller;
 
 import com.guideme.ms3_reservations_payments.dto.AnnulationResponse;
+import com.guideme.ms3_reservations_payments.dto.DisponibiliteResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationResponse;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
+import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,14 @@ public class ReservationController {
     @GetMapping("/client/{idClient}")
     public List<ReservationResponse> parClient(@PathVariable Long idClient) {
         return reservationService.getReservationsClient(idClient);
+    }
+
+    @GetMapping("/disponibilite")
+    public DisponibiliteResponse disponibilite(
+            @RequestParam TypeReservation typeReservation,
+            @RequestParam(required = false) Long idActivite,
+            @RequestParam(required = false) Long idOffre) {
+        return reservationService.getDisponibilite(typeReservation, idActivite, idOffre);
     }
 
     @GetMapping("/{id}")
