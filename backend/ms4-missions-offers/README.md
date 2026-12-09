@@ -51,6 +51,19 @@ Le client Eureka transmet l’état de santé Actuator au registre. Le lien de l
 
 ## API REST
 
+### Événement Kafka
+
+La création manuelle ou automatique d’une invitation enregistre un événement
+dans H2 dans la même transaction que l’invitation. MS4 le publie sur le topic
+`ms4.invitation.creee` dès que Kafka est disponible, puis retire l’événement
+de la table après confirmation du broker. Configure l’adresse du broker avec
+`KAFKA_BOOTSTRAP_SERVERS` (par défaut `localhost:9092`).
+
+Le message JSON contient `invitationId`, `missionId`, `professionnelId` et
+`creeLe`. La clé Kafka est l’identifiant de l’invitation. La livraison est
+au moins une fois. Le futur consommateur MS7 utilisera cet identifiant pour
+éviter de créer des notifications en double.
+
 La Gateway relaie `/api/missions` et `/api/invitations`, ainsi que leurs
 sous-routes, vers `ms4-missions-offers` via Eureka. Avec la Gateway sur son
 port par défaut, vérifie le routage sur [les missions](http://localhost:8080/api/missions)

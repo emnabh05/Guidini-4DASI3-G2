@@ -1,7 +1,9 @@
 package com.guideme.ms4missionsoffers;
 
 import com.jayway.jsonpath.JsonPath;
+import com.guideme.ms4missionsoffers.messaging.InvitationOutboxRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -17,11 +19,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:ms4-integration",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "eureka.client.enabled=false"
+        "eureka.client.enabled=false",
+        "ms4.kafka.publication.enabled=false"
 })
 class RecrutementIntegrationTest {
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private InvitationOutboxRepository outbox;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -39,6 +45,7 @@ class RecrutementIntegrationTest {
         List<Integer> professionnels = JsonPath.read(invitations, "$[*].prestataireId");
         assertThat(professionnels).containsExactly(21);
         int invitation = JsonPath.read(invitations, "$[0].id");
+        assertThat(outbox.existsById((long) invitation)).isTrue();
         assertThat(corps(appeler("POST", recherche, null), 201)).isEqualTo("[]");
 
         String boite = corps(appeler("GET", "/invitations/notifications?professionnelId=21", null), 200);
@@ -67,6 +74,7 @@ class RecrutementIntegrationTest {
         corps(appeler("POST", "/missions/" + mission + "/publier", null), 200);
 
         int invitation = JsonPath.read(corps(appeler("POST", creation, destinataire), 201), "$.id");
+        assertThat(outbox.existsById((long) invitation)).isTrue();
         corps(appeler("POST", creation, destinataire), 409);
         String reponse = "/invitations/" + invitation + "/reponse";
         corps(appeler("POST", reponse, """

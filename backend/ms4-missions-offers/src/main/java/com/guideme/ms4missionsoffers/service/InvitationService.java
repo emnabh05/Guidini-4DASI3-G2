@@ -6,6 +6,8 @@ import com.guideme.ms4missionsoffers.domain.OffrePrestation;
 import com.guideme.ms4missionsoffers.domain.StatutInvitation;
 import com.guideme.ms4missionsoffers.domain.StatutMission;
 import com.guideme.ms4missionsoffers.exception.RessourceIntrouvableException;
+import com.guideme.ms4missionsoffers.messaging.InvitationOutboxEvent;
+import com.guideme.ms4missionsoffers.messaging.InvitationOutboxRepository;
 import com.guideme.ms4missionsoffers.repository.InvitationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,12 +21,14 @@ public class InvitationService {
     private final InvitationRepository repository;
     private final MissionService missionService;
     private final OffrePrestationService offreService;
+    private final InvitationOutboxRepository outbox;
 
     public InvitationService(InvitationRepository repository, MissionService missionService,
-                             OffrePrestationService offreService) {
+                             OffrePrestationService offreService, InvitationOutboxRepository outbox) {
         this.repository = repository;
         this.missionService = missionService;
         this.offreService = offreService;
+        this.outbox = outbox;
     }
 
     public List<Invitation> lister() {
@@ -46,7 +50,7 @@ public class InvitationService {
         if (repository.existsByMissionIdAndPrestataireId(missionId, professionnel)) {
             throw new IllegalStateException("Ce professionnel a déjà été invité.");
         }
-        return repository.save(new Invitation(mission, professionnel, saisie.getMessage()));
+        return enregistrerInvitation(mission, professionnel, saisie.getMessage());
     }
 
     public List<Invitation> parMission(Long missionId) {
@@ -65,8 +69,14 @@ public class InvitationService {
                 .map(OffrePrestation::getPrestataireId)
                 .distinct()
                 .filter(id -> !repository.existsByMissionIdAndPrestataireId(missionId, id))
-                .map(id -> repository.save(new Invitation(mission, id, "Une mission correspond à ton offre.")))
+                .map(id -> enregistrerInvitation(mission, id, "Une mission correspond à ton offre."))
                 .toList();
+    }
+
+    private Invitation enregistrerInvitation(Mission mission, Long professionnelId, String message) {
+        Invitation invitation = repository.save(new Invitation(mission, professionnelId, message));
+        outbox.save(new InvitationOutboxEvent(invitation.getId(), mission.getId(), professionnelId));
+        return invitation;
     }
 
     @Transactional
