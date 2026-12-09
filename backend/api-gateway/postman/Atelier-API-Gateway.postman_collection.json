@@ -58,7 +58,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "description": "ms2-produit-offre-touristique (Random)",
+        "description": "ms2-produit-offre-touristique (Round Robin)",
         "url": {
           "raw": "{{gatewayUrl}}/api/produits",
           "host": [
@@ -88,7 +88,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "description": "ms2-produit-offre-touristique (Random)",
+        "description": "ms2-produit-offre-touristique (Round Robin)",
         "url": {
           "raw": "{{gatewayUrl}}/api/offresTouristiques",
           "host": [
