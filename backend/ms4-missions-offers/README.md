@@ -51,6 +51,11 @@ Le client Eureka transmet l’état de santé Actuator au registre. Le lien de l
 
 ## API REST
 
+La Gateway relaie `/api/missions` et `/api/invitations`, ainsi que leurs
+sous-routes, vers `ms4-missions-offers` via Eureka. Avec la Gateway sur son
+port par défaut, vérifie le routage sur [les missions](http://localhost:8080/api/missions)
+et [les invitations](http://localhost:8080/api/invitations).
+
 Pour rechercher des guides et des chauffeurs disponibles, appelle
 `GET /api/professionnels` sur MS4, avec les filtres facultatifs `type` et
 `langue`. MS4 transmet la recherche à MS1 avec OpenFeign, en résolvant
