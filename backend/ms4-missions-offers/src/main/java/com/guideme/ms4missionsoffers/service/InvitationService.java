@@ -53,15 +53,30 @@ public class InvitationService {
     @Transactional
     public Invitation creer(Long missionId, InvitationDemande saisie) {
         Mission mission = missionOuverte(missionId);
-        Long professionnel = saisie.prestataireId();
+        return inviter(mission, saisie.prestataireId(), saisie.message());
+    }
+
+    @Transactional
+    public Invitation creerDepuisOffre(Long missionId, Long offreId) {
+        Mission mission = missionOuverte(missionId);
+        OffrePrestation offre = offreService.rechercher(offreId);
+        if (offreService.compatibles(mission).stream().noneMatch(candidate -> candidate.getId().equals(offreId))) {
+            throw new IllegalStateException("Cette offre ne correspond pas aux besoins de la mission.");
+        }
+        return inviter(mission, offre.getPrestataireId(), null);
+    }
+
+    private Invitation inviter(Mission mission, Long professionnel, String message) {
         if (professionnel == null || professionnel <= 0) {
             throw new IllegalArgumentException("Le professionnel est obligatoire.");
         }
-        if (repository.existsByMissionIdAndPrestataireId(missionId, professionnel)) {
+        if (repository.existsByMissionIdAndPrestataireId(mission.getId(), professionnel)) {
             throw new IllegalStateException("Ce professionnel a déjà été invité.");
         }
-        verifierProfessionnel(mission, professionnel);
-        return enregistrerInvitation(mission, professionnel, saisie.message());
+        if (!professionnelCompatible(mission, professionnel)) {
+            throw new IllegalArgumentException("Le compte doit exister, être actif et correspondre au type de la mission.");
+        }
+        return enregistrerInvitation(mission, professionnel, message);
     }
 
     public List<Invitation> parMission(Long missionId) {
@@ -80,6 +95,7 @@ public class InvitationService {
                 .map(OffrePrestation::getPrestataireId)
                 .distinct()
                 .filter(id -> !repository.existsByMissionIdAndPrestataireId(missionId, id))
+                .filter(id -> professionnelCompatible(mission, id))
                 .map(id -> enregistrerInvitation(mission, id, "Une mission correspond à ton offre."))
                 .toList();
     }
@@ -91,15 +107,13 @@ public class InvitationService {
         return invitation;
     }
 
-    private void verifierProfessionnel(Mission mission, Long id) {
+    private boolean professionnelCompatible(Mission mission, Long id) {
         try {
             var compte = professionnels.consulterCompte(id);
-            if (compte == null || !"ACTIF".equals(compte.statut())
-                    || !mission.getTypePrestation().name().equals(compte.role())) {
-                throw new IllegalArgumentException("Le compte doit être actif et correspondre au type de la mission.");
-            }
+            return compte != null && "ACTIF".equals(compte.statut())
+                    && mission.getTypePrestation().name().equals(compte.role());
         } catch (FeignException.NotFound erreur) {
-            throw new IllegalArgumentException("Ce professionnel n’existe pas dans MS1.");
+            return false;
         } catch (FeignException erreur) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le service MS1 est indisponible.");
         }

@@ -73,6 +73,15 @@ public class InvitationController {
         return InvitationReponse.de(service.modifier(id, saisie));
     }
 
+    @Operation(summary = "Inviter le professionnel depuis une offre publiée")
+    @ApiResponse(responseCode = "201", description = "Invitation créée", useReturnTypeSchema = true)
+    @PostMapping("/depuis-offre")
+    public ResponseEntity<InvitationReponse> creerDepuisOffre(@RequestParam Long missionId, @RequestParam Long offreId) {
+        verifierAgence(missionId);
+        Invitation invitation = service.creerDepuisOffre(missionId, offreId);
+        return ResponseEntity.created(URI.create("/api/invitations/" + invitation.getId())).body(InvitationReponse.de(invitation));
+    }
+
     @Operation(summary = "Supprimer une invitation en attente")
     @ApiResponse(responseCode = "204", description = "Invitation supprimée")
     @DeleteMapping("/{id}")

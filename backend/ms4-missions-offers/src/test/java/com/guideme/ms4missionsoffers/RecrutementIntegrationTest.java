@@ -1,5 +1,7 @@
 package com.guideme.ms4missionsoffers;
 
+import com.guideme.ms4missionsoffers.repository.OffrePrestationRepository;
+
 import com.jayway.jsonpath.JsonPath;
 import com.guideme.ms4missionsoffers.client.Ms1ProfessionnelsClient;
 import io.jsonwebtoken.Jwts;
@@ -40,6 +42,9 @@ class RecrutementIntegrationTest {
     @Autowired
     private MissionOutboxRepository outbox;
 
+    @Autowired
+    private OffrePrestationRepository offres;
+
     @MockitoBean
     private Ms1ProfessionnelsClient professionnels;
 
@@ -47,6 +52,7 @@ class RecrutementIntegrationTest {
 
     @BeforeEach
     void comptesProfessionnels() {
+        offres.deleteAll();
         when(professionnels.consulterCompte(anyLong())).thenReturn(new Ms1ProfessionnelsClient.Compte("GUIDE", "ACTIF"));
     }
 
@@ -58,6 +64,8 @@ class RecrutementIntegrationTest {
         publierOffre(21, "GUIDE", "2026-12-10");
         publierOffre(22, "CHAUFFEUR", "2026-12-10");
         publierOffre(23, "GUIDE", "2026-12-01");
+        publierOffre(24, "GUIDE", "2026-12-10");
+        when(professionnels.consulterCompte(24L)).thenReturn(new Ms1ProfessionnelsClient.Compte("GUIDE", "SUSPENDU"));
 
         String recherche = "/invitations/automatiques?missionId=" + mission;
         String invitations = corps(appeler("POST", recherche, null), 201);
@@ -83,6 +91,38 @@ class RecrutementIntegrationTest {
         assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.PROFESSIONAL_SELECTED)).isTrue();
         verifier(appeler("GET", "/missions/" + mission, null), 200, "$.statut", "ATTRIBUEE");
         verifier(appeler("POST", "/missions/" + mission + "/terminer", null), 200, "$.statut", "TERMINEE");
+    }
+
+    @Test
+    void inviteDepuisUneOffreEtBloqueLaSelectionAuDelaDesPlaces() throws Exception {
+        int mission = creerMission();
+        verifier(appeler("PUT", "/missions/" + mission, """
+                {"titre":"Visite modifiée","description":"Un groupe","lieu":"Carthage",
+                 "dateDebut":"2026-12-01","dateFin":"2026-12-02","langue":"fr",
+                 "typePrestation":"GUIDE","nombreProfessionnels":1}
+                """), 200, "$.titre", "Visite modifiée");
+        corps(appeler("POST", "/missions/" + mission + "/publier", null), 200);
+
+        int offre = publierOffre(61, "GUIDE", "2026-12-10");
+        int offreIncompatible = publierOffre(62, "GUIDE", "2026-12-01");
+        String route = "/invitations/depuis-offre?missionId=" + mission + "&offreId=";
+        corps(appeler("POST", route + offre, null, 9, "PRESTATAIRE"), 403);
+        corps(appeler("POST", route + offreIncompatible, null), 409);
+        int invitation = JsonPath.read(corps(appeler("POST", route + offre, null), 201), "$.id");
+        corps(appeler("POST", route + offre, null), 409);
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.INVITATION_SENT)).isTrue();
+
+        int autre = JsonPath.read(corps(appeler("POST", "/invitations?missionId=" + mission,
+                "{\"prestataireId\":62}"), 201), "$.id");
+        corps(appeler("POST", "/invitations/" + invitation + "/reponse",
+                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}", 61, "GUIDE"), 200);
+        corps(appeler("POST", "/invitations/" + autre + "/reponse",
+                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":180}", 62, "GUIDE"), 200);
+        List<Number> tarifs = JsonPath.read(corps(appeler("GET", "/invitations?missionId=" + mission, null), 200),
+                "$[*].tarifPropose");
+        assertThat(tarifs.stream().map(Number::intValue)).containsExactly(145, 180);
+        corps(appeler("POST", "/invitations/" + invitation + "/selection", null), 200);
+        corps(appeler("POST", "/invitations/" + autre + "/selection", null), 409);
     }
 
     @Test
@@ -185,11 +225,13 @@ class RecrutementIntegrationTest {
         return JsonPath.read(mission, "$.id");
     }
 
-    private void publierOffre(int professionnel, String type, String disponibleAu) throws Exception {
-        verifier(appeler("POST", "/offres", """
+    private int publierOffre(int professionnel, String type, String disponibleAu) throws Exception {
+        var reponse = appeler("POST", "/offres", """
                 {"prestataireId":%d,"services":"Visites","tarifPropose":120,"localisation":"carthage",
                  "langue":"FR","typePrestation":"%s","disponibleDu":"2026-11-30","disponibleAu":"%s"}
-                """.formatted(professionnel, type, disponibleAu), professionnel, type), 201, "$.statut", "PUBLIEE");
+                """.formatted(professionnel, type, disponibleAu), professionnel, type);
+        verifier(reponse, 201, "$.statut", "PUBLIEE");
+        return JsonPath.read(reponse.body(), "$.id");
     }
 
     private HttpResponse<String> appeler(String methode, String chemin, String json) throws Exception {
