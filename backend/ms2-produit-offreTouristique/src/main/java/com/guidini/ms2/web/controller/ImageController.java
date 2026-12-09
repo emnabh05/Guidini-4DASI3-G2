@@ -1,5 +1,6 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /** Envoi des photos de produits (prestataire et administrateur). */
 @RestController
+@Tag(name = "Images", description = "Envoi des photos de produits")
 @RequestMapping("/api/images")
 public class ImageController {
     private final Path dossier;

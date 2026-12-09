@@ -1,6 +1,6 @@
 import { OffreProduit, Produit, dureeLabel } from '../admin/catalogue.model';
 
-/** Ce que voit un visiteur : uniquement les produits et offres publiés (comme GET /api/produits et /api/offres). */
+/** Ce que voit un visiteur : uniquement les produits et offres publiés (comme GET /api/produits et /api/offresTouristiques). */
 
 export type TypeCarte = 'ACTIVITE' | 'CIRCUIT' | 'OFFRE';
 
