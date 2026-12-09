@@ -1,7 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { NOMS, Session } from '../../ms1-users/session';
+import { Session } from '../../ms1-users/session';
+import { nomProprietaire } from './catalogue.context';
 import { MS2_URL } from '../api';
 import { CategorieProduit, EtapeCircuit, OffreProduit, Produit } from './catalogue.model';
 
@@ -206,7 +207,7 @@ export class CatalogueStore {
 
 const sansNull = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) as Partial<T>;
 
-const nomDe = (id?: number) => (id ? NOMS[id] ?? `Prestataire n°${id}` : undefined);
+const nomDe = nomProprietaire;
 
 const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
 

@@ -7,7 +7,9 @@ import { ProduitDetail } from './produit-detail/produit-detail';
 import { OffresListe } from './offres-liste/offres-liste';
 import { OffreForm } from './offre-form/offre-form';
 import { chargerCatalogue } from './catalogue.guard';
-import { CATALOGUE_CTX, CTX_ADMIN, CTX_PRESTATAIRE } from './catalogue.context';
+import { inject } from '@angular/core';
+import { Session } from '../../ms1-users/session';
+import { CATALOGUE_CTX, CTX_ADMIN, ctxPrestataire } from './catalogue.context';
 
 /** Pages communes aux deux espaces (produits et offres). */
 const pagesCommunes = (titre: string): Routes => [
@@ -38,7 +40,7 @@ export const CATALOGUE_ROUTES: Routes = [
     path: 'prestataire',
     component: PrestataireShell,
     canActivateChild: [chargerCatalogue],
-    providers: [{ provide: CATALOGUE_CTX, useValue: CTX_PRESTATAIRE }],
+    providers: [{ provide: CATALOGUE_CTX, useFactory: () => ctxPrestataire(inject(Session)) }],
     children: [
       { path: 'produits', component: ProduitsListe, title: 'Mes produits · Guidini Prestataire' },
       ...pagesCommunes('Guidini Prestataire'),
