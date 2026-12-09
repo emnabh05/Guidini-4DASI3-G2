@@ -93,6 +93,14 @@ public class OffreProduitService {
         return repository.save(cible);
     }
 
+    /** Suppression definitive : les produits inclus sont conserves, seul le lien disparait. */
+    @Transactional
+    public void supprimerOffre(Long id) {
+        OffreProduit cible = consulterOffre(id);
+        ValidationMetier.supprimable(cible.getStatut());
+        repository.delete(cible);
+    }
+
     @Transactional
     public OffreProduit soumettreValidation(Long id) {
         OffreProduit cible = consulterOffre(id);

@@ -24,6 +24,15 @@ final class ValidationMetier {
         }
     }
 
+    /** Suppression definitive : jamais d'element en attente ou publie (l'archiver d'abord). */
+    static void supprimable(StatutPublication statut) {
+        if (statut != StatutPublication.BROUILLON && statut != StatutPublication.REFUSEE
+                && statut != StatutPublication.ARCHIVEE) {
+            throw new IllegalStateException(
+                    "Seuls les brouillons, elements refuses ou archives peuvent etre supprimes.");
+        }
+    }
+
     static void enAttente(StatutPublication statut) {
         if (statut != StatutPublication.EN_ATTENTE) {
             throw new IllegalStateException("La publication doit etre en attente.");

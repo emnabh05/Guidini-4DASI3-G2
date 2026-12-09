@@ -100,6 +100,13 @@ public class ProduitController {
         return ChargementReponse.produit(service.archiverProduit(id));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> supprimer(@PathVariable Long id, HttpServletRequest request) {
+        verifierAcces(id, request);
+        service.supprimerProduit(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/soumettre")
     public Produit soumettre(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);

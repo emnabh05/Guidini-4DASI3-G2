@@ -98,6 +98,13 @@ public class OffreController {
         return ChargementReponse.offre(service.archiverOffre(id));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> supprimer(@PathVariable Long id, HttpServletRequest request) {
+        verifierAcces(id, request);
+        service.supprimerOffre(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/soumettre")
     public OffreProduit soumettre(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);

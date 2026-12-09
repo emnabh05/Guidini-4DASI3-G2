@@ -90,6 +90,16 @@ export class OffresListe {
     if (oui) this.store.essayer(() => this.store.archiverOffre(o.idOffre), 'Offre archivée.');
   }
 
+  /** Suppression définitive : seulement brouillon, refusée ou archivée. */
+  supprimable(statut: string) { return statut === 'BROUILLON' || statut === 'REFUSEE' || statut === 'ARCHIVEE'; }
+
+  async supprimer(o: OffreProduit) {
+    const oui = await this.dialogues.confirmer({
+      titre: 'Supprimer cette offre ?', message: `« ${o.titre} » sera supprimée définitivement. Les produits inclus sont conservés.`, bouton: 'Supprimer', danger: true,
+    });
+    if (oui) this.store.essayer(() => this.store.supprimerOffre(o.idOffre), 'Offre supprimée.');
+  }
+
   async dupliquer(o: OffreProduit) {
     let id = 0;
     if (await this.store.essayer(async () => (id = await this.store.dupliquerOffre(o.idOffre)), 'Copie créée en brouillon.')) {

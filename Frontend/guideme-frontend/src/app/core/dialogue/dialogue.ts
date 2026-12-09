@@ -23,6 +23,14 @@ export class Dialogue {
     });
   }
 
+  /**
+   * Clic sur le fond (hors de la boîte) : on ferme. Ne rien renvoyer : une expression `false`
+   * dans (click) ferait appeler preventDefault() par Angular et bloquerait le bouton de validation.
+   */
+  clicFond(e: MouseEvent, boite: HTMLDialogElement): void {
+    if (e.target === boite) this.annuler();
+  }
+
   annuler(e?: Event) {
     e?.preventDefault();
     this.dialogues.fermer(null);
