@@ -1,5 +1,6 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.web.dto.*;
 import com.guidini.ms2.service.CataloguePublicService;
@@ -13,6 +14,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
+@Tag(name = "Produits", description = "Catalogue des produits et activites touristiques")
 @RequestMapping("/api/produits")
 @Transactional
 public class ProduitController {

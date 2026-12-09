@@ -63,7 +63,7 @@ class CataloguePublicTest {
     @Test void touristeInterditDeGestionEtIdentiteIssueDesEntetes() throws Exception {
         Produit p = produit("Musee", StatutPublication.BROUILLON, 25);
         mvc.perform(get("/api/produits/mes-publications")).andExpect(status().isUnauthorized());
-        for (String route : new String[]{"/api/produits/mes-publications", "/api/produits/gestion", "/api/offres/demandes-publication", "/api/produits/" + p.getIdProduit() + "/gestion"})
+        for (String route : new String[]{"/api/produits/mes-publications", "/api/produits/gestion", "/api/offresTouristiques/demandes-publication", "/api/produits/" + p.getIdProduit() + "/gestion"})
             mvc.perform(get(route).with(acteur("TOURISTE"))).andExpect(status().isForbidden());
         mvc.perform(post("/api/produits").with(acteur("TOURISTE"))
                 .contentType(MediaType.APPLICATION_JSON).content("{}")) .andExpect(status().isForbidden());
@@ -88,17 +88,17 @@ class CataloguePublicTest {
         OffreProduit valide = offre(p, jour, jour);
         OffreProduit expiree = offre(p, jour.minusDays(3), jour.minusDays(1));
         OffreProduit future = offre(p, jour.plusDays(1), jour.plusDays(3));
-        mvc.perform(get("/api/offres")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+        mvc.perform(get("/api/offresTouristiques")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].produits[0].motifRefus").doesNotExist());
-        mvc.perform(get("/api/offres/recherche?destination=Tunis&prixMax=20"))
+        mvc.perform(get("/api/offresTouristiques/recherche?destination=Tunis&prixMax=20"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
-        mvc.perform(get("/api/offres/" + valide.getIdOffre()).with(acteur("TOURISTE")))
+        mvc.perform(get("/api/offresTouristiques/" + valide.getIdOffre()).with(acteur("TOURISTE")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.produits[0].idProduit").value(p.getIdProduit()));
         for (OffreProduit o : new OffreProduit[]{expiree, future})
-            mvc.perform(get("/api/offres/" + o.getIdOffre())).andExpect(status().isNotFound());
+            mvc.perform(get("/api/offresTouristiques/" + o.getIdOffre())).andExpect(status().isNotFound());
         p.setStatut(StatutPublication.ARCHIVEE); produits.save(p);
-        mvc.perform(get("/api/offres/" + valide.getIdOffre())).andExpect(status().isNotFound());
-        mvc.perform(get("/api/offres/recherche")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/offresTouristiques/" + valide.getIdOffre())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/offresTouristiques/recherche")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test void dureesNormaliseesEtEtapesOrdonneesPourTouriste() throws Exception {
