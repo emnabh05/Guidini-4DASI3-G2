@@ -19,6 +19,6 @@ class KafkaCablageTest {
     @Test
     void ecouteur_et_emetteur_sont_presents() {
         assertEquals(1, contexte.getBeansOfType(ProduitPublieListener.class).size());
-        assertEquals(1, contexte.getBeansOfType(EmetteurNotifications.class).size());
+        assertEquals(2, contexte.getBeansOfType(EmetteurNotifications.class).size()); // Kafka + flux SSE
     }
 }

@@ -145,3 +145,21 @@ Configuration : `KAFKA_BOOTSTRAP_SERVERS` (défaut `localhost:9092`). `ms5.kafka
 Sans broker, MS5 démarre quand même (les API REST fonctionnent). Un broker local : voir `docker-compose.yml` de MS3.
 
 Limite : MS2 doit publier `ms2.produit.publie` à la publication d'un produit (pas encore fait côté MS2).
+
+## Notifications en temps réel (SSE)
+
+Un touriste connecté reçoit une notification dès qu'une offre correspond à ses intérêts, sans rafraîchir la page.
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| GET | `/api/touristes/{idTouriste}/notifications/stream` | Ouvre le flux SSE (`text/event-stream`) |
+| POST | `/api/touristes/offres-publiees` | Déclenche les notifications d'un produit publié (corps = événement de MS2) ; même traitement que Kafka, utile pour tester |
+
+Le flux envoie un événement `connecte` à l'ouverture, un événement `notification` (JSON) par offre, et un commentaire
+`battement` toutes les 15 s. Il se ferme après 30 min : le navigateur se reconnecte seul (`EventSource`).
+
+Côté Angular : `new EventSource(url)` ne permet pas d'envoyer l'en-tête `Authorization` ; utiliser une
+bibliothèque de type `fetch-event-source` ou convenir avec l'équipe d'un jeton transmis autrement.
+
+Test rapide : ouvrir le flux (`curl.exe -N` avec l'en-tête `Authorization`), puis déclencher `POST /api/touristes/offres-publiees`
+avec `{"idProduit":9,"titre":"Aventure dans le désert","description":"4x4 au Sahara","categorie":"ACTIVITE","destination":"Douz"}`.

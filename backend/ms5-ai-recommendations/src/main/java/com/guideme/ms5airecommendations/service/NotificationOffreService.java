@@ -28,14 +28,14 @@ public class NotificationOffreService {
     private final MoteurFil moteur;
     private final CentreInteretRepository centres;
     private final InteretsTouristeRepository interets;
-    private final ObjectProvider<EmetteurNotifications> emetteur;
+    private final ObjectProvider<EmetteurNotifications> emetteurs;
 
     public NotificationOffreService(MoteurFil moteur, CentreInteretRepository centres,
-                                    InteretsTouristeRepository interets, ObjectProvider<EmetteurNotifications> emetteur) {
+                                    InteretsTouristeRepository interets, ObjectProvider<EmetteurNotifications> emetteurs) {
         this.moteur = moteur;
         this.centres = centres;
         this.interets = interets;
-        this.emetteur = emetteur;
+        this.emetteurs = emetteurs;
     }
 
     @Transactional(readOnly = true)
@@ -58,10 +58,7 @@ public class NotificationOffreService {
             }
         }
         List<NotificationOffreEvent> notifications = List.copyOf(parTouriste.values());
-        EmetteurNotifications sortie = emetteur.getIfAvailable();
-        if (sortie != null) {
-            notifications.forEach(sortie::emettre);
-        }
+        emetteurs.orderedStream().forEach(sortie -> notifications.forEach(sortie::emettre));
         log.info("Produit {} : {} theme(s), {} notification(s)", produit.idProduit(), themes.size(), notifications.size());
         return notifications;
     }
