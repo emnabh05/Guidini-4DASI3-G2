@@ -172,7 +172,7 @@ class ControleursTest {
     @Test
     void offreChargeProduitsEtEtapesSansSessionOuvertePendantJson() throws Exception {
         Produit p = produit(StatutPublication.PUBLIEE);
-        mvc.perform(post("/api/offres").with(acteur(1, "PRESTATAIRE"))
+        mvc.perform(post("/api/offresTouristiques").with(acteur(1, "PRESTATAIRE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Pack\",\"produits\":[{\"idProduit\":" + p.getIdProduit() + "}]}"))
                 .andExpect(status().isCreated())
