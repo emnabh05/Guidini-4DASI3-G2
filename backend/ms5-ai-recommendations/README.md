@@ -127,3 +127,39 @@ Chaque résultat indique ses raisons. Sans aucun critère, les scores valent 0 e
 
 - Pas d'authentification : `idTouriste` est pris tel quel dans la requête.
 - Les centres d'intérêt sont comparés mot à mot (casse et accents ignorés), sans synonymes.
+
+## Notifications d'offres par Kafka (communication asynchrone)
+
+Quand MS2 publie un produit, MS5 prévient les touristes dont les intérêts correspondent.
+
+| Sens | Topic | Contenu |
+|---|---|---|
+| Reçu de MS2 | `ms2.produit.publie` | `idProduit`, `titre`, `description`, `categorie`, `sousCategorie`, `destination` (JSON, clé = idProduit) |
+| Émis par MS5 | `ms5.notification.offre` | `idTouriste`, `idProduit`, `titre`, `destination`, `theme`, `message` (JSON, clé = idTouriste) |
+
+Fonctionnement : les thèmes du produit sont déduits des mots-clés des centres d'intérêt (même moteur que le fil),
+puis chaque touriste ayant choisi l'un de ces thèmes reçoit **une seule** notification, même s'il est concerné par
+plusieurs thèmes. MS7 (notifications) consommera `ms5.notification.offre`.
+
+Configuration : `KAFKA_BOOTSTRAP_SERVERS` (défaut `localhost:9092`). `ms5.kafka.enabled=false` désactive tout Kafka.
+Sans broker, MS5 démarre quand même (les API REST fonctionnent). Un broker local : voir `docker-compose.yml` de MS3.
+
+Limite : MS2 doit publier `ms2.produit.publie` à la publication d'un produit (pas encore fait côté MS2).
+
+## Notifications en temps réel (SSE)
+
+Un touriste connecté reçoit une notification dès qu'une offre correspond à ses intérêts, sans rafraîchir la page.
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| GET | `/api/touristes/{idTouriste}/notifications/stream` | Ouvre le flux SSE (`text/event-stream`) |
+| POST | `/api/touristes/offres-publiees` | Déclenche les notifications d'un produit publié (corps = événement de MS2) ; même traitement que Kafka, utile pour tester |
+
+Le flux envoie un événement `connecte` à l'ouverture, un événement `notification` (JSON) par offre, et un commentaire
+`battement` toutes les 15 s. Il se ferme après 30 min : le navigateur se reconnecte seul (`EventSource`).
+
+Côté Angular : `new EventSource(url)` ne permet pas d'envoyer l'en-tête `Authorization` ; utiliser une
+bibliothèque de type `fetch-event-source` ou convenir avec l'équipe d'un jeton transmis autrement.
+
+Test rapide : ouvrir le flux (`curl.exe -N` avec l'en-tête `Authorization`), puis déclencher `POST /api/touristes/offres-publiees`
+avec `{"idProduit":9,"titre":"Aventure dans le désert","description":"4x4 au Sahara","categorie":"ACTIVITE","destination":"Douz"}`.
