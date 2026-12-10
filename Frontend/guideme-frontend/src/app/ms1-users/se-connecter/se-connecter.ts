@@ -33,7 +33,7 @@ export class SeConnecter {
         this.session.connecter(token, remember);
         this.connexionEnCours = false;
         void this.router.navigateByUrl(role === 'GUIDE' || role === 'CHAUFFEUR' ? '/professionnel'
-          : role === 'PRESTATAIRE' ? '/prestataire' : '/');
+          : role === 'PRESTATAIRE' ? '/prestataire' : role === 'ADMIN' ? '/admin' : '/');
       },
       error: (erreur) => {
         this.connexionEnCours = false;

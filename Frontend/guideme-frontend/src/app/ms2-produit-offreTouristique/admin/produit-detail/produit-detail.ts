@@ -73,6 +73,16 @@ export class ProduitDetail {
     if (oui) this.store.essayer(() => this.store.archiverProduit(id), 'Produit archivé.');
   }
 
+  async supprimer() {
+    const id = this.id();
+    const oui = await this.dialogues.confirmer({
+      titre: 'Supprimer ce produit ?', message: `« ${this.p()?.titre} » sera supprimé définitivement. Cette action est irréversible.`, bouton: 'Supprimer', danger: true,
+    });
+    if (oui && await this.store.essayer(() => this.store.supprimerProduit(id), 'Produit supprimé.')) {
+      this.router.navigateByUrl(this.listeRetour());
+    }
+  }
+
   async refuser() {
     if (await this.store.essayer(() => this.store.refuserProduit(this.id(), this.motif()), 'Produit refusé, le prestataire sera notifié.')) {
       this.motif.set('');

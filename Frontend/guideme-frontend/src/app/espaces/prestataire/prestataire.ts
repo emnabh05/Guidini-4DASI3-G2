@@ -2,7 +2,8 @@ import { Component, computed, inject, HostListener, signal } from '@angular/core
 import { Router } from '@angular/router';
 import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/navbar-prestataire';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
-import { CTX_PRESTATAIRE } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
+import { ctxPrestataire } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
+import { Session } from '../../ms1-users/session';
 
 @Component({
   selector: 'app-prestataire',
@@ -18,7 +19,8 @@ export class Prestataire {
   zoom = signal(typeof window !== 'undefined' ? window.innerWidth / 1672 : 1);
   @HostListener('window:resize') onResize() { this.zoom.set(window.innerWidth / 1672); }
 
-  agency = CTX_PRESTATAIRE.proprietaire;
+  private readonly ctx = ctxPrestataire(inject(Session));
+  get agency() { return this.ctx.proprietaire; }
 
   /** Catalogue MS2 de l'agence connectée (produits et offres dont elle est propriétaire). */
   readonly mesProduits = computed(() => this.store.produits().filter((p) => p.prestataire === this.agency && p.statut !== 'ARCHIVEE'));

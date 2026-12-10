@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Un faux serveur tient le role de MS1 et MS2 pour observer les en-tetes reellement envoyes. */
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ms5-jeton-test", "eureka.client.enabled=false"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ms5-jeton-test", "eureka.client.enabled=false", "ms5.kafka.enabled=false"})
 @AutoConfigureMockMvc
 class TransmissionJetonTest {
 

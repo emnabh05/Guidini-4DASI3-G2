@@ -27,6 +27,10 @@ public class InteretsTouriste {
         this.themes = new HashSet<>(themes);
     }
 
+    public Long getIdTouriste() {
+        return idTouriste;
+    }
+
     public Set<String> getThemes() {
         return themes;
     }

@@ -53,3 +53,79 @@ MS7 consomme aussi `ms2.product.events` (`KAFKA_MS2_TOPIC`) : soumission, public
 (`PRODUCT_*`, `OFFER_*`). Le prestataire concerné reçoit les publications et refus ; les soumissions vont à chaque
 administrateur listé dans `MS7_ADMIN_IDS` (ids MS1, séparés par des virgules). Contrat complet :
 `backend/ms2-produit-offreTouristique/KAFKA-MS7.md`.
+
+## Événements de MS3 (réservations et paiements)
+
+MS7 consomme également `reservation.confirmee` (`KAFKA_MS3_TOPIC`). MS3 publie cet événement après la validation du
+paiement, via son outbox MySQL (délai normal : environ 5 secondes). À la réception, MS7 enregistre deux notifications
+pour `idClient` : réservation confirmée et paiement confirmé. Les identifiants sont déterministes par réservation,
+donc une nouvelle livraison Kafka ne crée pas de doublons.
+
+```json
+{"idReservation":3,"idClient":1,"nombrePlaces":1,"montantTotal":70.00,"dateConfirmation":"2026-12-10T10:20:06"}
+```
+
+### Vérification locale sans frontend ni Docker
+
+Prérequis : Kafka accessible sur `localhost:9092`, PostgreSQL MS7 sur `localhost:5432`, MySQL MS3 sur `localhost:3306`,
+Eureka sur `localhost:8761`, ainsi que les dépendances des services installées. Dans `.env` de MS7, garder
+`KAFKA_BROKERS=localhost:9092` et `KAFKA_MS3_TOPIC=reservation.confirmee`, puis renseigner PostgreSQL et le même
+`JWT_SECRET` que MS1 (au moins 32 octets).
+
+1. Démarrer Kafka, PostgreSQL, MySQL et Eureka localement.
+2. Dans IntelliJ, lancer `ApiGatewayApplication` seulement si nécessaire; pour ce test direct, il n'est pas requis.
+   Lancer ensuite `Ms2Application` et `Ms3ReservationsPaymentsApplication`. Dans la configuration Run de MS3, ajouter
+   `KAFKA_BOOTSTRAP_SERVERS=localhost:9092` si cette valeur n'est pas déjà celle par défaut.
+3. Dans le terminal IntelliJ, ouvrir `backend/ms7-complaints-notifications` et lancer `npm.cmd start` (après avoir
+   installé les dépendances avec `npm.cmd ci` si nécessaire). MS7 doit démarrer sans erreur PostgreSQL ou Kafka et
+   afficher `MS7 écoute sur le port 8087`.
+4. Ouvrir `http://localhost:8083/swagger-ui.html`. Avec un vrai `idClient` MS1 et un vrai identifiant d'activité publié
+   par MS2, appeler `POST /api/reservations` avec :
+
+   ```json
+   {"idClient":1,"typeReservation":"ACTIVITE","idActivite":1,"idOffre":null,"nombrePlaces":1,"participants":["Test Kafka"]}
+   ```
+
+5. Reprendre `idReservation` dans la réponse, puis appeler `POST /api/paiements` :
+
+   ```json
+   {"idReservation":3,"mode":"CARTE_BANCAIRE"}
+   ```
+
+6. Dans la console MS3, vérifier `Événement Kafka 3 publié sur reservation.confirmee`. Dans la console MS7, vérifier
+   `Événement MS3 traité : réservation 3, notifications envoyées au client 1.` Une livraison peut prendre quelques
+   secondes. Pour confirmer les lignes persistées, consulter PostgreSQL :
+
+   ```sql
+   SELECT event_id, type, professionnel_id, resource_type, resource_id
+   FROM notifications_invitation
+   WHERE event_id IN ('ms3:3:reservation', 'ms3:3:paiement');
+   ```
+
+Remplacer les identifiants d'exemple par ceux réellement retournés par MS1/MS2/MS3. Le test n'est possible que si un
+broker Kafka local écoute déjà sur `localhost:9092`; IntelliJ lance MS3/MS7 mais ne fournit pas lui-même le broker.
+
+## Réclamations
+
+Routes sous `/api/reclamations` (Gateway : `http://localhost:8080/api/reclamations`). Toutes exigent le JWT de MS1 :
+l'identité (`id`) et le rôle (`role`) sont lus dans le jeton, jamais dans le corps de la requête.
+
+| Méthode | Route | Rôle | Rôle métier |
+|---|---|---|---|
+| `POST` | `/api/reclamations` | TOURISTE, PRESTATAIRE | Créer une réclamation : `{ "sujet", "description", "categorie" }` |
+| `GET` | `/api/reclamations/mes-reclamations?page=0` | connecté | Consulter ses propres réclamations |
+| `GET` | `/api/reclamations/{id}` | auteur ou ADMIN | Suivre le statut, avec l'historique des changements |
+| `GET` | `/api/reclamations?statut=OUVERTE&page=0` | ADMIN | Consulter toutes les réclamations (filtre facultatif) |
+| `PATCH` | `/api/reclamations/{id}/traiter` | ADMIN | Prendre en charge : `OUVERTE → EN_COURS` |
+| `PATCH` | `/api/reclamations/{id}/repondre` | ADMIN | Répondre (`{ "reponse" }` obligatoire), statut `EN_COURS` |
+| `PATCH` | `/api/reclamations/{id}/resoudre` | ADMIN | Résoudre (`{ "reponse" }` facultatif) : `→ RESOLUE` |
+| `PATCH` | `/api/reclamations/{id}/rejeter` | ADMIN | Rejeter (`{ "reponse" }` = motif, obligatoire) : `→ REJETEE` |
+
+- Catégories : `RESERVATION`, `PAIEMENT`, `PRODUIT`, `OFFRE`, `MISSION`, `COMPTE`, `AUTRE` (défaut).
+- Statuts : `OUVERTE → EN_COURS → RESOLUE | REJETEE`. Une réclamation résolue ou rejetée est close : toute action
+  renvoie `409`. Une réclamation d'un autre utilisateur renvoie `404` (on ne révèle pas son existence).
+- Codes : `201` création, `400` données invalides, `401` sans jeton valide, `403` rôle insuffisant.
+- Notifications : la création notifie chaque administrateur de `MS7_ADMIN_IDS` (`COMPLAINT_CREATED`) ; chaque
+  changement de statut notifie l'auteur (`COMPLAINT_EN_COURS`, `COMPLAINT_RESOLUE`, `COMPLAINT_REJETEE`), en base et en
+  temps réel (SSE). Elles apparaissent dans la cloche du front.
+- Tables PostgreSQL créées au démarrage : `reclamations` et `reclamations_historique`.
