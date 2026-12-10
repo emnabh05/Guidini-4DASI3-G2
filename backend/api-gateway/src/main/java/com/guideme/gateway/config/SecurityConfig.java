@@ -87,6 +87,9 @@ public class SecurityConfig {
                         .pathMatchers("/api/reservations/**", "/api/paiements/**", "/api/missions/**",
                                 "/api/invitations/**", "/api/offres/**", "/api/centres-interet/**",
                                 "/api/touristes/**", "/api/recommandations/**").authenticated()
+                        // --- MS6 : publications communautaires (lecture publique, ecriture authentifiee) ---
+                        .pathMatchers(HttpMethod.GET, "/api/posts", "/api/posts/**", "/api/commentaires/**").permitAll()
+                        .pathMatchers("/api/posts/**", "/api/commentaires/**").authenticated()
                         .anyExchange().authenticated());
         return http.build();
     }
