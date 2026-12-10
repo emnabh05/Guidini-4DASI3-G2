@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,6 +21,8 @@ public class OpenApiConfig {
                         .title("MS6 - Publications & Commentaires")
                         .description("API de l'espace communautaire Guidini (publications, commentaires et réponses).")
                         .version("v1"))
+                // Serveur relatif "/" : Swagger appelle la Gateway (8080) ou MS6 (8086) selon la page ouverte.
+                .addServersItem(new Server().url("/"))
                 .addSecurityItem(new SecurityRequirement().addList(bearer))
                 .components(new Components()
                         .addSecuritySchemes(bearer, new SecurityScheme()
