@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import pg from 'pg';
 import { creerAnnuaireAdministrateurs, idsAdministrateursConfigures } from './administrateurs.js';
 import { creerConsommateur } from './consumer.js';
+import { creerClientUtilisateursMs1, creerDepotConflits } from './conflits.js';
 import { enregistrerDansEureka } from './eureka.js';
 import { creerApplication } from './http.js';
 import { creerDepotNotifications } from './notifications.js';
@@ -31,6 +32,8 @@ pool.on('error', (erreur) => console.error('Connexion PostgreSQL interrompue :',
 
 const notifications = creerDepotNotifications(pool);
 const reclamations = creerDepotReclamations(pool);
+const conflits = creerDepotConflits(pool);
+const existeUtilisateur = creerClientUtilisateursMs1(env.MS1_URL || undefined);
 const flux = creerFluxNotifications();
 const administrateurs = creerAnnuaireAdministrateurs(idsAdministrateursConfigures(env.MS7_ADMIN_IDS));
 const consumer = creerConsommateur(env, notifications, flux, administrateurs);
@@ -59,7 +62,8 @@ consumer.surArretInattendu((erreur) => {
 try {
   await pool.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await consumer.demarrer();
-  serveur = creerApplication(notifications, secret, flux, { reclamations, administrateurs }).listen(Number(env.PORT || 8087));
+  serveur = creerApplication(notifications, secret, flux, { reclamations, conflits, existeUtilisateur, administrateurs })
+    .listen(Number(env.PORT || 8087));
   await once(serveur, 'listening');
   quitterEureka = enregistrerDansEureka(env, serveur.address().port);
   console.log(`MS7 écoute sur le port ${serveur.address().port}.`);

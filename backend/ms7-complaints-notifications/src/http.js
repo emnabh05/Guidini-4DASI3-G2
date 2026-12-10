@@ -1,31 +1,34 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import { creerRoutesReclamations } from './routes-reclamations.js';
+import { creerRoutesConflits } from './routes-conflits.js';
 import { creerFluxNotifications } from './sse.js';
 
 const ROLES = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
 
 /** Vérifie le JWT émis par MS1 et expose l'identité (id, rôle, expiration) dans res.locals. */
-export function authentifier(secret) {
+export function authentifier(secret, { roles = ROLES, erreurJson = false } = {}) {
   return (req, res, next) => {
+    const nonAutorise = () => erreurJson
+      ? res.status(401).json({ erreur: 'Jeton MS1 absent ou invalide.' }) : res.sendStatus(401);
     const token = /^Bearer (\S+)$/i.exec(req.get('Authorization') || '')?.[1];
     try {
       const claims = jwt.verify(token, secret, { algorithms: ['HS256', 'HS384', 'HS512'] });
       if (!Number.isSafeInteger(claims.id) || claims.id <= 0 || !Number.isFinite(claims.exp)) {
-        return res.sendStatus(401);
+        return nonAutorise();
       }
       res.locals.utilisateurId = claims.id;
-      res.locals.role = ROLES.includes(claims.role) ? claims.role : null;
+      res.locals.role = roles.includes(claims.role) ? claims.role : null;
       res.locals.expiration = claims.exp * 1000;
     } catch {
-      return res.sendStatus(401);
+      return nonAutorise();
     }
     next();
   };
 }
 
 export function creerApplication(notifications, secret, flux = creerFluxNotifications(),
-  { reclamations, administrateurs = { async lister() { return []; } } } = {}) {
+  { reclamations, conflits, existeUtilisateur, administrateurs = { async lister() { return []; } } } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.get('/health', (_req, res) => res.json({ status: 'UP' }));
@@ -34,6 +37,10 @@ export function creerApplication(notifications, secret, flux = creerFluxNotifica
   app.use('/api/notifications', auth);
   if (reclamations) {
     app.use('/api/reclamations', auth, creerRoutesReclamations(reclamations, { notifications, flux, administrateurs }));
+  }
+  if (conflits) {
+    app.use('/api/conflits', authentifier(secret, { roles: [...ROLES, 'GUIDE', 'CHAUFFEUR'], erreurJson: true }),
+      creerRoutesConflits(conflits, { existeUtilisateur, notifications, flux, administrateurs }));
   }
 
   app.get('/api/notifications', async (req, res) => {

@@ -129,3 +129,34 @@ l'identité (`id`) et le rôle (`role`) sont lus dans le jeton, jamais dans le c
   changement de statut notifie l'auteur (`COMPLAINT_EN_COURS`, `COMPLAINT_RESOLUE`, `COMPLAINT_REJETEE`), en base et en
   temps réel (SSE). Elles apparaissent dans la cloche du front.
 - Tables PostgreSQL créées au démarrage : `reclamations` et `reclamations_historique`.
+
+## Conflits
+
+Un conflit concerne deux comptes MS1 et peut référencer une réservation, un produit, une offre ou une mission.
+Les appels passent par `http://localhost:8080/api/conflits` avec `Authorization: Bearer <token_obtenu_depuis_MS1>`.
+Le JWT fournit l'identifiant et le rôle de l'appelant. MS7 vérifie le défendeur auprès de MS1 via
+`GET /api/utilisateurs/{id}`, avec `MS1_URL` (par défaut `http://localhost:8081`) et un délai de trois secondes.
+
+| Méthode | Route | Acteur et données |
+|---|---|---|
+| POST | `/api/conflits` | Compte non administrateur. Corps avec `defendeurId`, `type`, `objet`, `description` et éventuellement le couple `referenceType`, `referenceId`. |
+| GET | `/api/conflits/mes-conflits?role=plaignant&page=0` | Compte connecté. Le filtre facultatif accepte `plaignant` ou `defendeur`. |
+| GET | `/api/conflits/{id}` | Partie ou administrateur. Inclut les messages et l'historique. |
+| POST | `/api/conflits/{id}/messages` | Partie ou administrateur. Corps `{"contenu":"…"}`. |
+| PATCH | `/api/conflits/{id}/retirer` | Plaignant. Aucun corps. |
+| GET | `/api/conflits?statut=OUVERT&type=PRESTATION&page=0` | Administrateur. Filtres facultatifs. |
+| PATCH | `/api/conflits/{id}` | Administrateur. Corps avec `statut`, `decisionAdmin` ou les deux selon l'action. |
+
+- Types acceptés : `RESERVATION`, `PAIEMENT`, `PRESTATION`, `ANNULATION`, `COMPORTEMENT`, `AUTRE`.
+  Les références acceptent `RESERVATION`, `PRODUIT`, `OFFRE` ou `MISSION`. Les listes renvoient 20 lignes par page, les plus récentes en premier.
+- Le conflit démarre en `OUVERT`. L’administrateur le passe en `EN_MEDIATION`, peut modifier sa décision
+  pendant la médiation, puis soumet une décision avec `RESOLU` ou `REJETE`. Le plaignant peut passer un conflit actif à `RETIRE`.
+- Les trois statuts finaux bloquent les actions. PostgreSQL empêche les doublons actifs pour le même couple de parties
+  et la même référence, y compris quand la référence est absente. Les transitions et les messages sont protégés par
+  un verrou sur le conflit. Chaque changement de statut est enregistré dans la même transaction que la mise à jour.
+- Codes : `201` création, `200` lecture ou mise à jour, `400` données invalides ou défendeur inconnu,
+  `401` jeton invalide, `403` action interdite, `404` conflit absent ou inaccessible, `409` doublon ou transition interdite,
+  `503` MS1 indisponible.
+- Les notifications `CONFLICT_*` utilisent `resourceType: "CONFLIT"`. La création alerte le défendeur et les
+  administrateurs configurés dans `MS7_ADMIN_IDS`. Les messages et les transitions alertent les parties concernées.
+  Les notifications sont enregistrées et diffusées après la transaction de conflit.
