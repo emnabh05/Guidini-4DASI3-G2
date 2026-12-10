@@ -46,3 +46,10 @@ Le consommateur lit aussi `ms4.invitation.creee` pour les invitations déjà en
 attente. Vider `KAFKA_LEGACY_TOPIC` permet de retirer cette compatibilité une fois
 la migration terminée. Le registre de connexions SSE est en mémoire et prévu pour
 une instance MS7. Plusieurs onglets du même utilisateur peuvent se connecter à cette instance.
+
+## Événements de MS2 (produits et offres touristiques)
+
+MS7 consomme aussi `ms2.product.events` (`KAFKA_MS2_TOPIC`) : soumission, publication et refus des produits et des offres
+(`PRODUCT_*`, `OFFER_*`). Le prestataire concerné reçoit les publications et refus ; les soumissions vont à chaque
+administrateur listé dans `MS7_ADMIN_IDS` (ids MS1, séparés par des virgules). Contrat complet :
+`backend/ms2-produit-offreTouristique/KAFKA-MS7.md`.

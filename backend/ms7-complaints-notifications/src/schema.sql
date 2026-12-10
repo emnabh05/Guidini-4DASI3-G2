@@ -14,6 +14,10 @@ ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS event_id TEXT;
 ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'INVITATION_SENT';
 ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS titre TEXT NOT NULL DEFAULT 'Nouvelle invitation';
 ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS message TEXT NOT NULL DEFAULT 'Vous avez reçu une invitation pour une mission.';
+-- Notifications de MS2 (produits et offres) : pas de mission, mais une ressource.
+ALTER TABLE notifications_invitation ALTER COLUMN mission_id DROP NOT NULL;
+ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS resource_type TEXT;
+ALTER TABLE notifications_invitation ADD COLUMN IF NOT EXISTS resource_id BIGINT;
 UPDATE notifications_invitation SET event_id = 'invitation:' || invitation_id WHERE event_id IS NULL;
 DO $$
 BEGIN

@@ -3,10 +3,11 @@ import { afterNextRender, Component, computed, ElementRef, inject, signal, viewC
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NavbarPrestataire } from './navbar-prestataire';
+import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
 
 type Statut = 'Publiée' | 'En cours' | 'En attente' | 'Terminée' | 'Annulée';
 type Type = 'Guide' | 'Chauffeur';
-type ModeDialogue = 'creation' | 'details' | 'recherche';
+type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche' | 'offre';
 
 interface MissionAgence {
   id: number;
@@ -24,28 +25,6 @@ interface MissionAgence {
 }
 
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const missionsInitiales: MissionAgence[] = [
-  { id: 1, titre: 'Visite de Carthage', description: 'Accompagnement touristique', lieu: 'Tunis, Carthage', debut: '2026-12-20', fin: '2026-12-22', langue: 'Français', type: 'Guide', postes: 1, candidatures: 5, statut: 'En cours', image: '/images/carthage.jpg' },
-  { id: 2, titre: 'Circuit Sidi Bou Saïd', description: 'Visite et découverte', lieu: 'Sidi Bou Saïd', debut: '2026-12-15', fin: '2026-12-18', langue: 'Français', type: 'Guide', postes: 1, candidatures: 3, statut: 'Publiée', image: '/admin/val3.jpg' },
-  { id: 3, titre: 'Excursion Sahara – 3 jours', description: 'Transport et accompagnement', lieu: 'Tozeur, Douz', debut: '2027-01-02', fin: '2027-01-05', langue: 'Français', type: 'Chauffeur', postes: 2, candidatures: 4, statut: 'En attente', image: '/images/sahara.jpg' },
-  ...([
-    ['Patrimoine de Tunis', 'Tunis', 'Publiée'],
-    ['Balade à La Marsa', 'La Marsa', 'En cours'],
-    ['Découverte de Carthage', 'Carthage', 'Terminée'],
-    ['Circuit culturel à Tunis', 'Tunis', 'Terminée'],
-    ['Visite de Sidi Bou Saïd', 'Sidi Bou Saïd', 'Annulée'],
-  ] as const).map(([titre, lieu, statut], index): MissionAgence => ({
-    id: index + 4, titre, lieu, statut, description: 'Accompagnement touristique', debut: '2026-12-20',
-    fin: '2026-12-20', type: 'Guide', langue: 'Français', postes: 1, candidatures: 0, image: '/images/carthage.jpg',
-  })),
-];
-
-const profils = [
-  { id: 1, nom: 'Amine Ben Ali', type: 'Guide', zone: 'Tunis, Carthage', langue: 'Français', tarif: 120 },
-  { id: 2, nom: 'Leïla Mansouri', type: 'Guide', zone: 'Sidi Bou Saïd', langue: 'Français', tarif: 140 },
-  { id: 3, nom: 'Youssef Trabelsi', type: 'Chauffeur', zone: 'Tozeur, Douz', langue: 'Français', tarif: 350 },
-] as const;
-
 @Component({
   selector: 'app-gestion-missions',
   imports: [NavbarPrestataire, FormsModule, NgTemplateOutlet],
@@ -53,13 +32,38 @@ const profils = [
   styleUrl: './gestion-missions.scss',
 })
 export class GestionMissions {
+  private readonly api = inject(ApiMs4);
   private readonly dialogue = viewChild.required<ElementRef<HTMLDialogElement>>('dialogue');
-  readonly missions = signal(missionsInitiales);
+  readonly missions = signal<MissionAgence[]>([]);
   readonly filtre = signal<Statut | ''>('');
   readonly page = signal(0);
-  readonly invitations = signal<{ missionId: number; profilId: number }[]>([]);
+  readonly invitations = signal<InvitationMs4[]>([]);
+  readonly offres = signal<OffreMs4[]>([]);
+  readonly offreSelectionnee = signal<OffreMs4 | null>(null);
+  readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
+  readonly messageProfil = signal('');
+  readonly rechercheOffre = signal('');
+  readonly offresFiltrees = computed(() => {
+    const terme = this.rechercheOffre().trim().toLowerCase();
+    return this.offres().filter(offre =>
+      [offre.services, offre.typePrestation, offre.localisation, offre.langue]
+        .some(champ => champ.toLowerCase().includes(terme)));
+  });
+  readonly missionsPourOffre = computed(() => {
+    const offre = this.offreSelectionnee();
+    if (!offre) return [];
+    return this.missions().filter(mission =>
+      mission.statut === 'Publiée' &&
+      mission.type.toUpperCase() === offre.typePrestation &&
+      mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
+      mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
+      mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
+      !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
+  });
+  missionOffreId: number | null = null;
   readonly selectee = signal<MissionAgence | null>(null);
   readonly message = signal('');
+  readonly operationEnCours = signal(false);
   readonly taillePage = 3;
   readonly pagePrecedente = (page: number) => page - 1;
   readonly pageSuivante = (page: number) => page + 1;
@@ -91,7 +95,7 @@ export class GestionMissions {
   });
   modeRecherche: 'manuelle' | 'automatique' = 'manuelle';
   missionRecherche: number | null = null;
-  resultatsProfils: (typeof profils)[number][] = [];
+  resultatsProfils: { id: number; nom: string; langue: string }[] = [];
   readonly modeDialogue = signal<ModeDialogue>('details');
   formulaire = this.nouvelleMission();
   erreur = '';
@@ -112,6 +116,7 @@ export class GestionMissions {
   };
 
   constructor() {
+    void this.charger();
     const route = inject(ActivatedRoute);
     if (route.snapshot.queryParamMap.get('action') === 'creer') {
       afterNextRender(() => this.ouvrir(this.dialogue().nativeElement, 'creation'));
@@ -136,6 +141,7 @@ export class GestionMissions {
     this.modeDialogue.set(mode);
     this.selectee.set(mission ?? null);
     if (mode === 'creation') this.formulaire = this.nouvelleMission();
+    if (mode === 'modification' && mission) this.formulaire = { ...mission };
     if (mode === 'recherche') {
       this.missionRecherche = this.missions().find(({ statut }) => statut === 'Publiée')?.id ?? null;
       this.trouverProfils();
@@ -143,51 +149,155 @@ export class GestionMissions {
     dialogue.showModal();
   }
 
-  creer(dialogue: HTMLDialogElement): void {
-    const { titre, description, lieu, debut, fin, langue, postes, type } = this.formulaire;
-    if (![titre, description, lieu, langue].every((valeur) => valeur.trim()) || !debut || !fin || fin < debut
-        || !Number.isInteger(postes) || postes < 1) {
+  async creer(dialogue: HTMLDialogElement) {
+    const { titre, description, lieu, debut, fin, langue, type, postes } = this.formulaire;
+    if (![titre, description, lieu, langue].every(valeur => valeur.trim())
+      || !debut || !fin || fin < debut || !Number.isInteger(postes) || postes < 1) {
       this.erreur = 'Renseignez les champs et vérifiez les dates et le nombre de postes.';
       return;
     }
-    this.missions.update((missions) => [{
-      ...this.formulaire, titre: titre.trim(), description: description.trim(), lieu: lieu.trim(), langue: langue.trim(),
-      id: Math.max(0, ...missions.map(({ id }) => id)) + 1,
-      image: type === 'Chauffeur' ? '/images/sahara.jpg' : '/images/carthage.jpg',
-    }, ...missions]);
-    this.filtrer('');
-    this.message.set('Mission créée dans la démonstration.');
-    dialogue.close();
+    await this.effectuer(async () => {
+      await this.api.enregistrerMission({
+        titre, description, lieu, langue, dateDebut: debut, dateFin: fin,
+        typePrestation: type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', nombreProfessionnels: postes,
+      }, this.modeDialogue() === 'modification' ? this.selectee()?.id : undefined);
+      dialogue.close();
+    }, 'Mission enregistrée.');
   }
 
-  changerStatut(mission: MissionAgence, statut: 'Publiée' | 'Annulée' | 'Terminée'): void {
-    const modifiee = { ...mission, statut };
-    this.missions.update((missions) => missions.map((item) => item.id === mission.id ? modifiee : item));
-    this.selectee.set(modifiee);
-    this.page.update((page) => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
-    this.message.set('Statut de la mission mis à jour.');
+  async changerStatut(mission: MissionAgence, statut: 'Publiée' | 'Annulée' | 'Terminée') {
+    const actions = { Publiée: 'publier', Annulée: 'annuler', Terminée: 'terminer' } as const;
+    await this.effectuer(async () => {
+      await this.api.changerMission(mission.id, actions[statut]);
+    }, 'Statut de la mission mis à jour.');
   }
 
-  trouverProfils(): void {
+  async trouverProfils() {
     const mission = this.missions().find(({ id }) => id === this.missionRecherche);
-    const normaliser = (texte: string) => texte.toLocaleLowerCase('fr').trim();
-    this.resultatsProfils = mission ? profils.filter((profil) =>
-      this.modeRecherche === 'manuelle' || (
-        profil.type === mission.type && normaliser(profil.langue) === normaliser(mission.langue)
-        && profil.zone.split(',').some((zone) => normaliser(mission.lieu).includes(normaliser(zone)))
-      ),
-    ) : [];
+    this.resultatsProfils = [];
+    if (!mission || this.modeRecherche !== 'manuelle') return;
+    try {
+      const profils = await this.api.professionnels(mission.type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', mission.langue);
+      if (this.missionRecherche === mission.id) {
+        this.resultatsProfils = profils.map(p => ({ id: p.idUtilisateur, nom: p.prenom + ' ' + p.nom, langue: p.langues }));
+      }
+    } catch {
+      this.erreur = 'Impossible de rechercher les profils MS1.';
+    }
   }
 
-  invite(profilId: number): boolean {
-    return this.invitations().some((invitation) => invitation.missionId === this.missionRecherche && invitation.profilId === profilId);
+  invite(profilId: number) {
+    return this.invitations().some(i => i.mission.id === this.missionRecherche && i.prestataireId === profilId);
   }
 
-  inviter(profilId: number): void {
+  async inviter(profilId: number) {
     const missionId = this.missionRecherche;
     if (missionId === null || this.invite(profilId)) return;
-    this.invitations.update((liste) => [...liste, { missionId, profilId }]);
-    this.message.set('Invitation ajoutée dans la démonstration.');
+    await this.effectuer(() => this.api.inviter(missionId, profilId), 'Invitation envoyée.');
+  }
+
+  async inviterAutomatiquement() {
+    const missionId = this.missionRecherche;
+    if (missionId === null) return;
+    await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
+  }
+
+  ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
+    this.offreSelectionnee.set(offre);
+    this.profilOffre.set(null);
+    this.messageProfil.set('');
+    this.missionOffreId = null;
+    this.ouvrir(dialogue, 'offre');
+  }
+
+  async consulterProfilOffre(offre: OffreMs4) {
+    this.messageProfil.set('Chargement du profil…');
+    try {
+      const profil = await this.api.profilProfessionnel(offre.prestataireId);
+      if (this.offreSelectionnee() !== offre) return;
+      this.profilOffre.set(profil);
+      this.messageProfil.set('');
+    } catch (erreur) {
+      if (this.offreSelectionnee() !== offre) return;
+      this.messageProfil.set((erreur as { status?: number }).status === 404
+        ? 'Ce professionnel n’a pas encore renseigné son profil.'
+        : 'Impossible de charger le profil professionnel.');
+    }
+  }
+
+  nombreRetenus(id: number) {
+    return this.invitationsMission(id).filter(invitation => invitation.statut === 'RETENUE').length;
+  }
+
+  statutAffiche(invitation: InvitationMs4) {
+    const statut = invitation.statut;
+    if (statut === 'REFUSEE' || statut === 'ANNULEE') return statut;
+    if (invitation.mission.statut === 'ANNULEE') return 'Mission annulée';
+    if (statut !== 'RETENUE' &&
+        (invitation.mission.statut === 'ATTRIBUEE' || invitation.mission.statut === 'TERMINEE')) return 'Non retenu';
+    return statut;
+  }
+
+  async inviterDepuisOffre(dialogue: HTMLDialogElement) {
+    const offre = this.offreSelectionnee();
+    const missionId = this.missionOffreId;
+    if (!offre || missionId === null) return;
+    await this.effectuer(async () => {
+      await this.api.inviterDepuisOffre(missionId, offre.id);
+      dialogue.close();
+    }, 'Invitation envoyée.');
+  }
+
+  invitationsMission(id: number) {
+    return this.invitations().filter(i => i.mission.id === id);
+  }
+
+  async selectionner(id: number) {
+    await this.effectuer(() => this.api.selectionner(id), 'Professionnel retenu.');
+  }
+
+  private async charger() {
+    try {
+      const [missions, invitations, offres] = await Promise.all([
+        this.api.missions(), this.api.invitations(), this.api.offres(),
+      ]);
+      this.invitations.set(invitations);
+      this.offres.set(offres);
+      this.missions.set(missions.map(m => this.convertir(m)));
+      const selection = this.selectee()?.id;
+      if (selection) this.selectee.set(this.missions().find(m => m.id === selection) ?? null);
+      this.page.update(page => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
+    } catch {
+      this.message.set('Impossible de charger MS4. Vérifiez votre connexion prestataire.');
+    }
+  }
+
+  private convertir(m: MissionMs4): MissionAgence {
+    const statuts = { BROUILLON: 'En attente', OUVERTE: 'Publiée', ATTRIBUEE: 'En cours',
+      TERMINEE: 'Terminée', ANNULEE: 'Annulée' } as const;
+    return {
+      id: m.id, titre: m.titre, description: m.description,
+      lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
+      type: m.typePrestation === 'GUIDE' ? 'Guide' : 'Chauffeur', statut: statuts[m.statut],
+      candidatures: this.invitationsMission(m.id).filter(i =>
+        i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
+      image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
+    };
+  }
+
+  private async effectuer(operation: () => Promise<unknown>, succes: string) {
+    if (this.operationEnCours()) return;
+    this.operationEnCours.set(true);
+    this.erreur = '';
+    try {
+      await operation();
+      this.message.set(succes);
+      await this.charger();
+    } catch (erreur) {
+      this.erreur = (erreur as { error?: { detail?: string } }).error?.detail || 'L’opération a échoué.';
+    } finally {
+      this.operationEnCours.set(false);
+    }
   }
 
   private nouvelleMission(): Omit<MissionAgence, 'id' | 'image'> {

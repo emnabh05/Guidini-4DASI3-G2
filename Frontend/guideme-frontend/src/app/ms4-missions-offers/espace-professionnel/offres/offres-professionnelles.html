@@ -39,7 +39,6 @@
       <select aria-label="Disponibilité" [ngModel]="disponibilite()" (ngModelChange)="disponibilite.set($event)">
         <option value="">Disponibilité</option>
         <option value="mois">Ce mois du calendrier</option>
-        <option value="annee">Toute l’année</option>
       </select>
       <span class="fleche"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'down' }" /></span>
     </label>
@@ -49,6 +48,7 @@
   </section>
 
   <div role="status" [class.confirmation]="message()">{{ message() }}</div>
+  @if (etat.erreur()) { <p role="alert">{{ etat.erreur() }}</p> }
 
   <div class="offres-grille">
     <section class="liste" aria-label="Mes offres">
@@ -108,30 +108,12 @@
         @for (jour of joursSemaine; track jour) { <span class="jour-semaine">{{ jour }}</span> }
         @for (caseJour of cases(); track $index) {
           @if (caseJour) {
-            @if (editionCalendrier()) {
-              <button type="button" class="jour" [class.disponible]="joursDisponibles().has(caseJour.date)"
-                      [attr.aria-label]="caseJour.jour + ' ' + moisLibelle()" [attr.aria-pressed]="joursDisponibles().has(caseJour.date)"
-                      (click)="basculerJour(caseJour.date)">{{ caseJour.jour }}</button>
-            } @else {
               <span class="jour" [class.disponible]="joursDisponibles().has(caseJour.date)"
                     [attr.aria-label]="joursDisponibles().has(caseJour.date) ? caseJour.jour + ' disponible' : null">{{ caseJour.jour }}</span>
-            }
           } @else { <span aria-hidden="true"></span> }
         }
       </div>
-      @if (editionCalendrier()) {
-        <p class="aide">Sélectionnez les jours où vous êtes disponible.</p>
-        <div class="calendrier-actions edition">
-          <button type="button" class="secondaire" (click)="editionCalendrier.set(false)">Annuler</button>
-          <button type="button" class="secondaire" (click)="validerCalendrier()">Enregistrer</button>
-        </div>
-      } @else {
-        <div class="calendrier-actions">
-          <button type="button" class="secondaire" (click)="gererDisponibilites()">
-            <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />Gérer mes disponibilités
-          </button>
-        </div>
-      }
+      <p class="aide">Le calendrier reprend les périodes de disponibilité de vos offres.</p>
     </aside>
   </div>
 </div>
@@ -148,12 +130,12 @@
         <label>Tarif par jour (DT) <input name="tarif" type="number" min="0" step="0.001" required [(ngModel)]="formulaire.tarif" /></label>
       </div>
       <label>Zone <input name="zoneOffre" required maxlength="120" [(ngModel)]="formulaire.zone" /></label>
-      <label>Services proposés <textarea name="description" maxlength="500" rows="3" [(ngModel)]="formulaire.description"></textarea></label>
+      <label>Langue <input name="langue" required [(ngModel)]="formulaire.langue" /></label>
+      <label>Services proposés <textarea name="description" required maxlength="500" rows="3" [(ngModel)]="formulaire.description"></textarea></label>
       <div class="champs-doubles">
         <label>Disponible du <input name="debut" type="date" [(ngModel)]="formulaire.debut" /></label>
         <label>Disponible au <input name="fin" type="date" [(ngModel)]="formulaire.fin" /></label>
       </div>
-      <p class="aide">Laissez les deux dates vides pour indiquer une disponibilité toute l’année.</p>
       @if (erreur) { <p role="alert" class="alerte">{{ erreur }}</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Annuler</button>

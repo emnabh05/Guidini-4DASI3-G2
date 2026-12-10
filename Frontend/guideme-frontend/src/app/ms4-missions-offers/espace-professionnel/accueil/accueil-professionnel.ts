@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { OffresEtat } from '../offres/offres-etat';
 import { IconesProfessionnelles, MissionsEtat } from '../partage/missions-etat';
@@ -14,9 +14,8 @@ export class AccueilProfessionnel {
   readonly etat = inject(MissionsEtat);
   readonly offresEtat = inject(OffresEtat);
   readonly icones = IconesProfessionnelles;
-  readonly missionsDuMoment = [
-    { mission: this.etat.missions[0], statut: 'En cours' },
-    { mission: this.etat.missions[1], statut: 'En attente' },
-  ];
+  readonly missionsDuMoment = computed(() => this.etat.invitations().filter(i =>
+    i.statutInvitation === 'RETENUE' || i.statutInvitation === 'EN_ATTENTE',
+  ).map(mission => ({ mission, statut: mission.statutInvitation === 'RETENUE' ? 'En cours' : 'En attente' })));
   readonly rubriquesProfil = ['Informations personnelles', 'Compétences & langues', 'Disponibilités', 'Documents'];
 }

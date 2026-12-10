@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import pg from 'pg';
+import { creerAnnuaireAdministrateurs, idsAdministrateursConfigures } from './administrateurs.js';
 import { creerConsommateur } from './consumer.js';
 import { enregistrerDansEureka } from './eureka.js';
 import { creerApplication } from './http.js';
@@ -13,10 +14,15 @@ if (Buffer.byteLength(secret, 'utf8') < 32) {
   throw new Error('Définissez JWT_SECRET avec la même clé que MS1 (32 octets minimum).');
 }
 
+// Champs passés séparément : avec connectionString, pg ignorait MS7_DB_PASSWORD quand l'URL n'en contenait pas.
+const urlBase = new URL(env.MS7_DB_URL || 'postgresql://localhost:5432/guidini_ms7');
 const pool = new pg.Pool({
-  connectionString: env.MS7_DB_URL || 'postgresql://localhost:5432/guidini_ms7',
-  user: env.MS7_DB_USER || 'postgres',
-  password: env.MS7_DB_PASSWORD || '',
+  host: urlBase.hostname,
+  port: Number(urlBase.port || 5432),
+  database: decodeURIComponent(urlBase.pathname.slice(1)),
+  user: env.MS7_DB_USER || decodeURIComponent(urlBase.username) || 'postgres',
+  password: env.MS7_DB_PASSWORD || decodeURIComponent(urlBase.password),
+  ssl: urlBase.searchParams.get('sslmode') === 'require' ? true : undefined,
   connectionTimeoutMillis: 5000,
   query_timeout: 5000,
 });
@@ -24,7 +30,8 @@ pool.on('error', (erreur) => console.error('Connexion PostgreSQL interrompue :',
 
 const notifications = creerDepotNotifications(pool);
 const flux = creerFluxNotifications();
-const consumer = creerConsommateur(env, notifications, flux);
+const administrateurs = creerAnnuaireAdministrateurs(idsAdministrateursConfigures(env.MS7_ADMIN_IDS));
+const consumer = creerConsommateur(env, notifications, flux, administrateurs);
 let serveur;
 let quitterEureka;
 let arret;
