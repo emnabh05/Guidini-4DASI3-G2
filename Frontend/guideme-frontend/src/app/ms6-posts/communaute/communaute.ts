@@ -3,12 +3,10 @@ import { DatePipe } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session, Utilisateur } from '../../ms1-users/session';
-import { Commentaire, PorteePosts, Post, StatutPost, UtilisateurPublic } from '../post.model';
+import { Commentaire, PorteePosts, Post, StatutPost } from '../post.model';
 import { PostService, messageErreur } from '../post.service';
 
 interface FilDiscussion { c: Commentaire; niveau: number; }
-
-const CLE_AUTEUR = 'ms6.idAuteur';
 
 const LIBELLES_ROLE: Record<string, string> = {
   TOURISTE: 'Touriste',
@@ -57,42 +55,40 @@ export class Communaute implements OnInit {
   erreur = signal('');
   info = signal('');
 
-  /** Profil MS1 de l'utilisateur courant (connecté via JWT ou récupéré pour le mode démo). */
+  /** Profil MS1 de l'utilisateur connecté (lu depuis le JWT / session). */
   utilisateurConnecte = computed(() => this.session.connecte());
   estConnecte = computed(() => this.utilisateurConnecte() !== null);
-  profilDemo = signal<UtilisateurPublic | null>(null);
-  idDemo = signal(this.lireAuteurDemo());
 
-  idAuteur = computed(() => this.utilisateurConnecte()?.id ?? this.idDemo());
-  roleCourant = computed(() => this.utilisateurConnecte()?.role ?? this.profilDemo()?.role ?? null);
+  idAuteur = computed(() => this.utilisateurConnecte()?.id ?? null);
+  roleCourant = computed(() => this.utilisateurConnecte()?.role ?? null);
   estAdmin = computed(() => this.roleCourant()?.toUpperCase() === 'ADMIN');
 
   nomCourant = computed(() => {
     const u = this.utilisateurConnecte();
-    if (u) {
-      const complet = `${u.prenom ?? ''} ${u.nom ?? ''}`.trim();
-      return complet || `Utilisateur n°${u.id}`;
-    }
-    const demo = this.profilDemo();
-    if (demo && demo.idUtilisateur === this.idDemo()) {
-      const complet = `${demo.prenom ?? ''} ${demo.nom ?? ''}`.trim();
-      if (complet) return complet;
-    }
-    return `Utilisateur n°${this.idAuteur()}`;
+    if (!u) return '';
+    const complet = `${u.prenom ?? ''} ${u.nom ?? ''}`.trim();
+    return complet || `Utilisateur n°${u.id}`;
   });
 
   initialesCourantes = computed(() => {
     const u = this.utilisateurConnecte();
-    const nom = u?.nom ?? (this.profilDemo()?.idUtilisateur === this.idDemo() ? this.profilDemo()?.nom : undefined);
-    const prenom = u?.prenom ?? (this.profilDemo()?.idUtilisateur === this.idDemo() ? this.profilDemo()?.prenom : undefined);
-    return this.calculerInitiales(this.idAuteur(), prenom, nom);
+    if (!u) return '?';
+    const p = (u.prenom ?? '').trim();
+    const n = (u.nom ?? '').trim();
+    const init = `${p ? p[0].toUpperCase() : ''}${n ? n[0].toUpperCase() : ''}`;
+    return init || `#${u.id}`;
   });
 
-  filtresVisibles = computed(() =>
-    this.portee() === 'AUTRES'
-      ? this.filtres.filter((f) => f.statut === null || f.statut === 'PUBLIE')
-      : this.filtres,
+  porteesVisibles = computed(() =>
+    this.estConnecte() ? this.portees : this.portees.filter((p) => p.portee === 'TOUS'),
   );
+
+  filtresVisibles = computed(() => {
+    if (!this.estConnecte() || this.portee() === 'AUTRES') {
+      return this.filtres.filter((f) => f.statut === null || f.statut === 'PUBLIE');
+    }
+    return this.filtres;
+  });
 
   postsVisibles = computed(() => {
     const q = this.recherche().trim().toLowerCase();
@@ -133,39 +129,22 @@ export class Communaute implements OnInit {
   // ---------- identité ----------
   private synchroniserProfilCourant() {
     const u = this.utilisateurConnecte();
-    if (u) {
-      if (!u.nom || !u.prenom) {
-        this.api.getUtilisateur(u.id).subscribe((profil) => {
-          if (profil) {
-            const complet: Utilisateur = {
-              ...u,
-              nom: profil.nom,
-              prenom: profil.prenom,
-            };
-            this.session.definirProfil(complet);
-          }
-        });
-      }
-      return;
+    if (u && (!u.nom || !u.prenom)) {
+      this.api.getUtilisateur(u.id).subscribe((profil) => {
+        if (profil) {
+          const complet: Utilisateur = {
+            ...u,
+            nom: profil.nom,
+            prenom: profil.prenom,
+          };
+          this.session.definirProfil(complet);
+        }
+      });
     }
-    this.chargerProfilDemo(this.idDemo());
   }
 
-  private chargerProfilDemo(id: number) {
-    this.api.getUtilisateur(id).subscribe((profil) => {
-      if (this.idDemo() === id) {
-        this.profilDemo.set(profil);
-      }
-    });
-  }
-
-  changerAuteur(valeur: number) {
-    const id = Math.max(1, Math.floor(Number(valeur) || 1));
-    this.idDemo.set(id);
-    this.profilDemo.set(null);
-    try { localStorage.setItem(CLE_AUTEUR, String(id)); } catch { /* stockage indisponible */ }
-    this.chargerProfilDemo(id);
-    this.charger();
+  deconnecter() {
+    this.session.logout();
   }
 
   // ---------- posts ----------
@@ -176,10 +155,10 @@ export class Communaute implements OnInit {
     const requete = auteur
       ? this.api.getPostsAuteur(auteur.id, this.idAuteur())
       : this.api.getPosts({
-          statut: this.filtre(),
-          viewerId: this.idAuteur(),
-          portee: this.portee(),
-        });
+        statut: this.filtre(),
+        viewerId: this.idAuteur(),
+        portee: this.portee(),
+      });
 
     requete.subscribe({
       next: (p) => { this.posts.set(p); this.chargement.set(false); },
@@ -217,11 +196,16 @@ export class Communaute implements OnInit {
   }
 
   publier(form: NgForm) {
+    const id = this.idAuteur();
+    if (id == null) {
+      this.erreur.set('Connectez-vous pour publier.');
+      return;
+    }
     if (form.invalid) { form.control.markAllAsTouched(); return; }
     this.envoiPost.set(true);
     const meta = this.metadataAuteurCourant();
     this.api.creerPost({
-      idAuteur: this.idAuteur(),
+      idAuteur: id,
       titre: this.nouveau.titre.trim(),
       contenu: this.nouveau.contenu.trim(),
       imageUrl: this.nouveau.imageUrl.trim() || null,
@@ -253,14 +237,14 @@ export class Communaute implements OnInit {
       titre: this.edition.titre.trim(),
       contenu: this.edition.contenu.trim(),
       imageUrl: this.edition.imageUrl.trim() || null,
-    }, this.idAuteur()).subscribe({
+    }).subscribe({
       next: (maj) => { this.remplacer(maj); this.enEdition.set(null); this.notifier('Publication modifiée ✓'); },
       error: (e) => this.erreur.set(messageErreur(e)),
     });
   }
 
   changerStatut(p: Post, statut: StatutPost) {
-    this.api.changerStatut(p.idPost, statut, this.idAuteur()).subscribe({
+    this.api.changerStatut(p.idPost, statut).subscribe({
       next: (maj) => {
         if (this.filtre() && maj.statut !== this.filtre()) {
           this.posts.update((l) => l.filter((x) => x.idPost !== maj.idPost));
@@ -275,7 +259,7 @@ export class Communaute implements OnInit {
 
   supprimer(p: Post) {
     if (!confirm(`Supprimer « ${p.titre} » et tous ses commentaires ?`)) return;
-    this.api.supprimerPost(p.idPost, this.idAuteur(), this.roleCourant()).subscribe({
+    this.api.supprimerPost(p.idPost).subscribe({
       next: () => { this.posts.update((l) => l.filter((x) => x.idPost !== p.idPost)); this.notifier('Publication supprimée'); },
       error: (e) => this.erreur.set(messageErreur(e)),
     });
@@ -326,12 +310,17 @@ export class Communaute implements OnInit {
   }
 
   commenter(p: Post) {
+    const id = this.idAuteur();
+    if (id == null) {
+      this.erreur.set('Connectez-vous pour commenter.');
+      return;
+    }
     const texte = (this.saisie[p.idPost] ?? '').trim();
     if (!texte) return;
     const parent = this.reponseA()[p.idPost];
     const meta = this.metadataAuteurCourant();
     this.api.commenter(p.idPost, {
-      idAuteur: this.idAuteur(),
+      idAuteur: id,
       contenu: texte,
       idCommentaireParent: parent?.idCommentaire ?? null,
       ...meta,
@@ -353,7 +342,7 @@ export class Communaute implements OnInit {
   enregistrerCommentaire(c: Commentaire) {
     const texte = this.texteEdite.trim();
     if (!texte) return;
-    this.api.modifierCommentaire(c.idCommentaire, texte, this.idAuteur()).subscribe({
+    this.api.modifierCommentaire(c.idCommentaire, texte).subscribe({
       next: () => { this.commentaireEdite.set(null); this.chargerCommentaires(c.idPost); },
       error: (e) => this.erreur.set(messageErreur(e)),
     });
@@ -361,7 +350,7 @@ export class Communaute implements OnInit {
 
   supprimerCommentaire(c: Commentaire) {
     if (!confirm('Supprimer ce commentaire et ses réponses ?')) return;
-    this.api.supprimerCommentaire(c.idCommentaire, this.idAuteur(), this.roleCourant()).subscribe({
+    this.api.supprimerCommentaire(c.idCommentaire).subscribe({
       next: () => this.chargerCommentaires(c.idPost),
       error: (e) => this.erreur.set(messageErreur(e)),
     });
@@ -369,23 +358,24 @@ export class Communaute implements OnInit {
 
   // ---------- permissions & utilitaires ----------
   estMoi(idAuteur: number): boolean {
-    return idAuteur === this.idAuteur();
+    const id = this.idAuteur();
+    return id !== null && idAuteur === id;
   }
 
   peutModifierPost(p: Post): boolean {
-    return p.idAuteur === this.idAuteur();
+    return this.estMoi(p.idAuteur);
   }
 
   peutSupprimerPost(p: Post): boolean {
-    return p.idAuteur === this.idAuteur() || this.estAdmin();
+    return this.estMoi(p.idAuteur) || this.estAdmin();
   }
 
   peutModifierCommentaire(c: Commentaire): boolean {
-    return c.idAuteur === this.idAuteur();
+    return this.estMoi(c.idAuteur);
   }
 
   peutSupprimerCommentaire(c: Commentaire): boolean {
-    return c.idAuteur === this.idAuteur() || this.estAdmin();
+    return this.estMoi(c.idAuteur) || this.estAdmin();
   }
 
   nbCommentaires(p: Post): number {
@@ -414,29 +404,12 @@ export class Communaute implements OnInit {
 
   private metadataAuteurCourant() {
     const u = this.utilisateurConnecte();
-    if (u) {
-      return {
-        auteurNom: u.nom ?? null,
-        auteurPrenom: u.prenom ?? null,
-        auteurRole: u.role ?? null,
-      };
-    }
-    const demo = this.profilDemo();
-    if (demo && demo.idUtilisateur === this.idDemo()) {
-      return {
-        auteurNom: demo.nom ?? null,
-        auteurPrenom: demo.prenom ?? null,
-        auteurRole: demo.role ?? null,
-      };
-    }
-    return {};
-  }
-
-  private calculerInitiales(id: number, prenom?: string | null, nom?: string | null): string {
-    const p = (prenom ?? '').trim();
-    const n = (nom ?? '').trim();
-    const init = `${p ? p[0].toUpperCase() : ''}${n ? n[0].toUpperCase() : ''}`;
-    return init || `#${id}`;
+    if (!u) return {};
+    return {
+      auteurNom: u.nom ?? null,
+      auteurPrenom: u.prenom ?? null,
+      auteurRole: u.role ?? null,
+    };
   }
 
   private remplacer(maj: Post) {
@@ -447,13 +420,5 @@ export class Communaute implements OnInit {
     this.erreur.set('');
     this.info.set(msg);
     setTimeout(() => this.info.set(''), 2500);
-  }
-
-  private lireAuteurDemo(): number {
-    try {
-      const user = JSON.parse(localStorage.getItem('user') ?? 'null');
-      if (user?.id) return Number(user.id);
-      return Number(localStorage.getItem(CLE_AUTEUR)) || 1;
-    } catch { return 1; }
   }
 }

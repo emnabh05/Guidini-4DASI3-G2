@@ -13,4 +13,8 @@ module.exports = {
   '/api/professionnels': { target },
   '/api/utilisateurs/*': { target },
   '/api/utilisateurs/*/profil-professionnel': { target },
+  '/api/posts': { target },
+  '/api/posts/**': { target },
+  '/api/commentaires': { target },
+  '/api/commentaires/**': { target },
 };

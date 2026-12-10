@@ -1,15 +1,13 @@
 # ms6-posts (frontend)
 
-Interface du microservice **Publications** (espace communautaire), branchée sur l'API ms6 (`http://localhost:8086/api`).
+Interface du microservice **Publications** (espace communautaire), branchée sur l'API Gateway (`http://localhost:8080/api`, routée vers `ms6-posts` via Eureka).
 
 - `communaute/` : page « Communauté » (`/communaute`) :
   - Portées : **Fil complet** (ses publications + publications publiées des autres membres), **Mes publications** (publiées, brouillons, archivées), **Autres membres** (publications publiées des autres utilisateurs)
   - Filtres par statut (`Tous`, `Publiés`, `Brouillons`, `Archivés`), recherche par texte/auteur et filtre par auteur
   - Affichage du nom complet de l'auteur, de son rôle (`Touriste`, `Prestataire`, `Guide`, `Chauffeur`, `Administrateur`), du badge `Vous`, de l'horodatage relatif et du nombre de commentaires
-  - Actions restreintes à l'auteur (et suppression modérée par `ADMIN`), commentaires et réponses imbriquées
-- `post.service.ts` : appels HTTP vers ms6 (posts et commentaires) + résolution utilisateur ms1 + `messageErreur()`
+  - Actions d'écriture (publier, modifier, changer statut, supprimer, commenter) sécurisées par JWT via l'API Gateway (`authInterceptor`) et restreintes à l'auteur (plus suppression modérée par `ADMIN`)
+- `post.service.ts` : appels HTTP vers la Gateway (`http://localhost:8080/api/posts`, `/api/commentaires`, `/api/utilisateurs`) + `messageErreur()`
 - `post.model.ts` : types `Post`, `Commentaire`, `PorteePosts` et requêtes
 
-L'identité est lue depuis la session MS1 (`Session` / JWT) lorsqu'un utilisateur est connecté ; sans connexion, un sélecteur de démonstration (« n° ») permet de tester plusieurs comptes (avec résolution du nom depuis ms1 si disponible).
-
-Pour tester : lancer `ms6-posts` (`backend/ms6-posts` → `.\mvnw spring-boot:run`), `ms1-users` (pour les noms et rôles des auteurs), puis `ng serve` et ouvrir http://localhost:4200/communaute.
+Pour tester : lancer `eureka-server`, `ms1-users`, `api-gateway`, `ms6-posts` et `ng serve`, puis ouvrir http://localhost:4200/communaute.

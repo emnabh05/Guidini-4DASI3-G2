@@ -30,8 +30,14 @@ public class PostController {
     }
 
     @PostMapping
-    public ResponseEntity<PostResponse> creer(@Valid @RequestBody PostRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(postService.creerPost(req));
+    public ResponseEntity<PostResponse> creer(
+            @Valid @RequestBody PostRequest req,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        PostRequest effectif = headerUserId != null
+                ? new PostRequest(headerUserId, req.titre(), req.contenu(), req.imageUrl(), req.statut(),
+                        req.auteurNom(), req.auteurPrenom(), req.auteurRole())
+                : req;
+        return ResponseEntity.status(HttpStatus.CREATED).body(postService.creerPost(effectif));
     }
 
     @GetMapping
@@ -90,10 +96,16 @@ public class PostController {
     // ---------- commentaires d'un post ----------
 
     @PostMapping("/{idPost}/commentaires")
-    public ResponseEntity<CommentaireResponse> commenter(@PathVariable Long idPost,
-                                                         @Valid @RequestBody CommentaireRequest req) {
+    public ResponseEntity<CommentaireResponse> commenter(
+            @PathVariable Long idPost,
+            @Valid @RequestBody CommentaireRequest req,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        CommentaireRequest effectif = headerUserId != null
+                ? new CommentaireRequest(headerUserId, req.contenu(), req.idCommentaireParent(),
+                        req.auteurNom(), req.auteurPrenom(), req.auteurRole())
+                : req;
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(commentaireService.ajouterCommentaire(idPost, req));
+                .body(commentaireService.ajouterCommentaire(idPost, effectif));
     }
 
     @GetMapping("/{idPost}/commentaires")
