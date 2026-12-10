@@ -1,6 +1,7 @@
 package com.guideme.ms4missionsoffers.service;
 
 import com.guideme.ms4missionsoffers.domain.Mission;
+import com.guideme.ms4missionsoffers.domain.TypePrestation;
 import com.guideme.ms4missionsoffers.domain.StatutMission;
 import com.guideme.ms4missionsoffers.domain.StatutInvitation;
 import com.guideme.ms4missionsoffers.messaging.MissionEvenements;
@@ -42,7 +43,7 @@ public class MissionService {
         valider(saisie);
         Mission mission = new Mission(createurId, saisie.titre(), saisie.description(),
                 saisie.lieu(), saisie.dateDebut(), saisie.dateFin());
-        mission.definirBesoins(saisie.langue(), saisie.typePrestation(), saisie.nombreProfessionnels());
+        mission.definirBesoins(saisie.langue(), saisie.placesPour(TypePrestation.GUIDE), saisie.placesPour(TypePrestation.CHAUFFEUR));
         return repository.save(mission);
     }
 
@@ -56,7 +57,7 @@ public class MissionService {
             throw new IllegalStateException("La mission ne peut plus être modifiée après l’envoi des invitations.");
         }
         entite.modifier(saisie.titre(), saisie.description(), saisie.lieu(), saisie.dateDebut(), saisie.dateFin());
-        entite.definirBesoins(saisie.langue(), saisie.typePrestation(), saisie.nombreProfessionnels());
+        entite.definirBesoins(saisie.langue(), saisie.placesPour(TypePrestation.GUIDE), saisie.placesPour(TypePrestation.CHAUFFEUR));
         return entite;
     }
 
@@ -73,7 +74,7 @@ public class MissionService {
         exigerStatut(mission, StatutMission.BROUILLON, "Seul un brouillon peut être publié.");
         valider(new MissionDemande(mission.getTitre(), mission.getDescription(), mission.getLieu(),
                 mission.getDateDebut(), mission.getDateFin(), mission.getLangue(),
-                mission.getTypePrestation(), mission.getNombreProfessionnels()));
+                null, null, mission.placesPour(TypePrestation.GUIDE), mission.placesPour(TypePrestation.CHAUFFEUR)));
         mission.changerStatut(StatutMission.OUVERTE);
         return mission;
     }
@@ -118,8 +119,10 @@ public class MissionService {
     }
 
     private void valider(MissionDemande saisie) {
-        if (saisie.typePrestation() == null
-                || saisie.nombreProfessionnels() == null || saisie.nombreProfessionnels() <= 0
+        int guides = saisie.placesPour(TypePrestation.GUIDE);
+        int chauffeurs = saisie.placesPour(TypePrestation.CHAUFFEUR);
+        if (guides < 0 || chauffeurs < 0 || (long) guides + chauffeurs > Integer.MAX_VALUE
+                || (guides == 0 && chauffeurs == 0)
                 || saisie.langue() == null || saisie.langue().isBlank()
                 || saisie.titre() == null || saisie.titre().isBlank()
                 || saisie.description() == null || saisie.description().isBlank()

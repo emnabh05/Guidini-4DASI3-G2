@@ -153,8 +153,8 @@
         <label>Langue <input name="langue" required [(ngModel)]="formulaire.langue" /></label>
         <label>Date de début <input type="date" name="debut" required [(ngModel)]="formulaire.debut" /></label>
         <label>Date de fin <input type="date" name="fin" required [(ngModel)]="formulaire.fin" /></label>
-        <label>Type <select name="type" [(ngModel)]="formulaire.type"><option>Guide</option><option>Chauffeur</option></select></label>
-        <label>Postes <input type="number" name="postes" min="1" step="1" required [(ngModel)]="formulaire.postes" /></label>
+        <label>Nombre de guides <input type="number" name="nombreGuides" min="0" step="1" required [(ngModel)]="formulaire.nombreGuides" /></label>
+        <label>Nombre de chauffeurs <input type="number" name="nombreChauffeurs" min="0" step="1" required [(ngModel)]="formulaire.nombreChauffeurs" /></label>
       </div>
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Annuler</button><button type="submit" class="principal" [disabled]="operationEnCours()">Enregistrer</button></div>
@@ -194,17 +194,19 @@
       <p>{{ mission.description }}</p>
       <p>{{ mission.lieu }} · {{ periode(mission) }}</p>
       <p>{{ mission.type }} · {{ mission.langue }} · {{ mission.postes }} poste(s) · {{ mission.candidatures }} candidature(s)</p>
+      <p>{{ mission.nombreGuides }} guide(s) · {{ mission.nombreChauffeurs }} chauffeur(s)</p>
       <p><b>{{ mission.statut }}</b></p>
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <h3>Invitations et tarifs reçus</h3>
-      <p>{{ nombreRetenus(mission.id) }} professionnel(s) retenu(s) sur {{ mission.postes }}</p>
+      <p>Guides retenus {{ nombreRetenus(mission.id, 'GUIDE') }}/{{ mission.nombreGuides }} ·
+         Chauffeurs retenus {{ nombreRetenus(mission.id, 'CHAUFFEUR') }}/{{ mission.nombreChauffeurs }}</p>
       <ul class="profils">
         @for (invitation of invitationsMission(mission.id); track invitation.id) {
           <li>
             <span>Professionnel n°{{ invitation.prestataireId }} · {{ statutAffiche(invitation) }}
               @if (invitation.tarifPropose !== null) { · {{ invitation.tarifPropose }} DT }
             </span>
-            @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE') {
+            @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE' && peutRetenir(mission, invitation)) {
               <button type="button" class="secondaire" (click)="selectionner(invitation.id)">Retenir</button>
             }
           </li>

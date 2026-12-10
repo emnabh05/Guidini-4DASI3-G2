@@ -11,8 +11,10 @@ export interface MissionMs4 {
   dateDebut: string;
   dateFin: string;
   langue: string;
-  typePrestation: TypePrestation;
+  typePrestation: TypePrestation | null;
   nombreProfessionnels: number;
+  nombreGuides: number;
+  nombreChauffeurs: number;
   statut: 'BROUILLON' | 'OUVERTE' | 'ATTRIBUEE' | 'TERMINEE' | 'ANNULEE';
 }
 
@@ -20,6 +22,7 @@ export interface InvitationMs4 {
   id: number;
   mission: MissionMs4;
   prestataireId: number;
+  typeProfessionnel: TypePrestation | null;
   statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE' | 'RETENUE' | 'ANNULEE';
   tarifPropose: number | null;
 }
@@ -56,7 +59,7 @@ export class ApiMs4 {
     return firstValueFrom(this.http.get<ProfilOffreMs4>(`/api/utilisateurs/${id}/profil-professionnel`));
   }
 
-  enregistrerMission(saisie: Omit<MissionMs4, 'id' | 'statut'>, id?: number) {
+  enregistrerMission(saisie: Omit<MissionMs4, 'id' | 'statut' | 'typePrestation' | 'nombreProfessionnels'>, id?: number) {
     return firstValueFrom(id ? this.http.put<MissionMs4>(`/api/missions/${id}`, saisie)
       : this.http.post<MissionMs4>('/api/missions', saisie));
   }

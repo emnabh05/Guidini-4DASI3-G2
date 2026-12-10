@@ -46,6 +46,8 @@ public class Mission {
     private TypePrestation typePrestation;
 
     private Integer nombreProfessionnels;
+    private Integer nombreGuides;
+    private Integer nombreChauffeurs;
 
     protected Mission() {
     }
@@ -67,10 +69,19 @@ public class Mission {
         this.dateFin = dateFin;
     }
 
-    public void definirBesoins(String langue, TypePrestation typePrestation, Integer nombreProfessionnels) {
+    public void definirBesoins(String langue, int guides, int chauffeurs) {
         this.langue = langue.strip();
-        this.typePrestation = typePrestation;
-        this.nombreProfessionnels = nombreProfessionnels;
+        this.nombreGuides = guides;
+        this.nombreChauffeurs = chauffeurs;
+        this.nombreProfessionnels = guides + chauffeurs;
+        this.typePrestation = guides == 0 ? TypePrestation.CHAUFFEUR
+                : chauffeurs == 0 ? TypePrestation.GUIDE : null;
+    }
+
+    public int placesPour(TypePrestation type) {
+        Integer quota = type == TypePrestation.GUIDE ? nombreGuides : nombreChauffeurs;
+        if (quota != null) return quota;
+        return type == typePrestation && nombreProfessionnels != null ? nombreProfessionnels : 0;
     }
 
     public void changerStatut(StatutMission statut) {
