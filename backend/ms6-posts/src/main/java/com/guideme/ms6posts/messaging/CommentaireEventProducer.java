@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 
 /** Publie les événements de commentaires sur Kafka de façon non bloquante si le broker est indisponible. */
 @Service
@@ -21,16 +22,20 @@ public class CommentaireEventProducer {
 
     private final ObjectProvider<KafkaTemplate<String, Object>> kafkaProvider;
     private final String topic;
+    private final boolean enabled;
 
     public CommentaireEventProducer(
             ObjectProvider<KafkaTemplate<String, Object>> kafkaProvider,
-            @Value("${ms6.kafka.topic.commentaires:ms6.commentaire.events}") String topic) {
+            @Value("${ms6.kafka.topic.commentaires:ms6.commentaire.events}") String topic,
+            @Value("${ms6.kafka.enabled:true}") boolean enabled) {
         this.kafkaProvider = kafkaProvider;
         this.topic = topic;
+        this.enabled = enabled;
     }
 
     public void publierNouveauCommentaire(Post post, Commentaire commentaire, AuteurInfo auteurCommentaire) {
-        if (post == null || commentaire == null || Objects.equals(post.getIdAuteur(), commentaire.getIdAuteur())) {
+        if (!enabled || post == null || commentaire == null
+                || Objects.equals(post.getIdAuteur(), commentaire.getIdAuteur())) {
             return;
         }
         KafkaTemplate<String, Object> kafka = kafkaProvider.getIfAvailable();
@@ -56,18 +61,20 @@ public class CommentaireEventProducer {
                 Instant.now()
         );
 
-        try {
-            kafka.send(topic, String.valueOf(post.getIdPost()), event)
-                    .whenComplete((res, ex) -> {
-                        if (ex != null) {
-                            log.warn("Publication Kafka différée (eventId={}) : {}", event.eventId(), ex.getMessage());
-                        } else if (res != null) {
-                            log.info("Événement Kafka publié : topic={} eventId={} recipientId={} offset={}",
-                                    topic, event.eventId(), event.recipientId(), res.getRecordMetadata().offset());
-                        }
-                    });
-        } catch (RuntimeException ex) {
-            log.warn("Broker Kafka indisponible pour eventId={} : {}", event.eventId(), ex.getMessage());
-        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                kafka.send(topic, String.valueOf(post.getIdPost()), event)
+                        .whenComplete((res, ex) -> {
+                            if (ex != null) {
+                                log.warn("Publication Kafka différée (eventId={}) : {}", event.eventId(), ex.getMessage());
+                            } else if (res != null) {
+                                log.info("Événement Kafka publié : topic={} eventId={} recipientId={} offset={}",
+                                        topic, event.eventId(), event.recipientId(), res.getRecordMetadata().offset());
+                            }
+                        });
+            } catch (RuntimeException ex) {
+                log.warn("Broker Kafka indisponible pour eventId={} : {}", event.eventId(), ex.getMessage());
+            }
+        });
     }
 }

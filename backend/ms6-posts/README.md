@@ -41,6 +41,38 @@ Microservice de l'espace communautaire de **Guidini** (port `8086`), enregistré
 
 ---
 
+## Routes exposées (via Gateway `8080` ou direct `8086`)
+
+### Publications (`/api/posts`)
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| `GET` | `/api/posts` | Public | Liste les publications (`statut`, `portee=TOUS\|MIENS\|AUTRES`, `viewerId` / `X-User-Id`) |
+| `GET` | `/api/posts/{id}` | Public (`PUBLIE`) / Auteur | Détail d'une publication et nombre de commentaires |
+| `GET` | `/api/posts/auteur/{idAuteur}` | Public (`PUBLIE`) / Auteur | Publications d'un auteur donné |
+| `POST` | `/api/posts` | Authentifié (`X-User-Id`) | Crée une publication (`PUBLIE` ou `BROUILLON`) |
+| `PUT` | `/api/posts/{id}` | Auteur (`X-User-Id`) | Modifie titre, contenu et image |
+| `PATCH` | `/api/posts/{id}/statut` | Auteur (`X-User-Id`) | Change le statut (`PUBLIE`, `BROUILLON`, `ARCHIVE`) |
+| `DELETE` | `/api/posts/{id}` | Auteur ou `ADMIN` | Supprime la publication et ses commentaires |
+
+### Commentaires (`/api/posts/{idPost}/commentaires` & `/api/commentaires`)
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| `GET` | `/api/posts/{idPost}/commentaires` | Public | Liste les commentaires d'une publication publiée |
+| `POST` | `/api/posts/{idPost}/commentaires` | Authentifié (`X-User-Id`) | Ajoute un commentaire ou une réponse (`idCommentaireParent`) et publie sur Kafka |
+| `GET` | `/api/commentaires/{id}` | Public | Détail d'un commentaire |
+| `GET` | `/api/commentaires/{id}/reponses` | Public | Réponses directes à un commentaire |
+| `PUT` | `/api/commentaires/{id}` | Auteur (`X-User-Id`) | Modifie le contenu d'un commentaire |
+| `DELETE` | `/api/commentaires/{id}` | Auteur ou `ADMIN` | Supprime un commentaire et ses réponses en cascade |
+
+### Infrastructure
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/` | État du service et liste des endpoints principaux |
+| `GET` | `/actuator/health` | État de santé Actuator (utilisé par Eureka) |
+| `GET` | `/swagger-ui.html` | Documentation interactive OpenAPI |
+
+---
+
 ## Prérequis & Configuration MySQL
 
 `src/main/resources/application.properties` :
