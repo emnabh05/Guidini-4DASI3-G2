@@ -1,0 +1,76 @@
+<section class="page">
+  <header class="entete">
+    <div>
+      <h1>Historique des utilisateurs</h1>
+      <p>Activité de chaque utilisateur (réservations récupérées auprès de MS3).</p>
+    </div>
+    <a routerLink="/admin" class="retour">← Tableau de bord</a>
+  </header>
+
+  <div class="barre">
+    <input type="search" placeholder="Rechercher (nom, email, rôle)"
+      [value]="recherche()" (input)="recherche.set($any($event.target).value)" />
+    <button type="button" (click)="charger()">Actualiser</button>
+  </div>
+
+  @if (erreur()) { <p class="alerte erreur">{{ erreur() }}</p> }
+
+  @if (donnees()?.sourcesIndisponibles?.length) {
+    <p class="alerte">
+      Service indisponible : {{ donnees()!.sourcesIndisponibles.join(', ') }}. Les réservations ne sont pas affichées.
+    </p>
+  }
+
+  @if (chargement()) {
+    <p>Chargement…</p>
+  } @else if (!lignes().length && !erreur()) {
+    <p>Aucun utilisateur trouvé.</p>
+  } @else if (lignes().length) {
+    <table>
+      <thead>
+        <tr>
+          <th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>Réservations</th><th>Dernière activité</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of lignes(); track l.idUtilisateur) {
+          <tr>
+            <td><strong>{{ l.prenom }} {{ l.nom }}</strong><br /><small>{{ l.email }}</small></td>
+            <td>{{ l.role }}</td>
+            <td>{{ l.statut }}</td>
+            <td>{{ l.nombreReservations }}</td>
+            <td>{{ l.derniereActivite ? (l.derniereActivite | date: 'dd/MM/yyyy HH:mm') : '-' }}</td>
+            <td>
+              <button type="button" class="detail" [disabled]="!l.nombreReservations" (click)="basculer(l.idUtilisateur)">
+                {{ ouvert() === l.idUtilisateur ? 'Masquer' : 'Détails' }}
+              </button>
+            </td>
+          </tr>
+          @if (ouvert() === l.idUtilisateur) {
+            <tr class="details">
+              <td colspan="6">
+                <table>
+                  <thead>
+                    <tr><th>N°</th><th>Type</th><th>Places</th><th>Montant</th><th>Date</th><th>Statut</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (r of l.reservations; track r.idReservation) {
+                      <tr>
+                        <td>{{ r.idReservation }}</td>
+                        <td>{{ r.typeReservation }}</td>
+                        <td>{{ r.nombrePlaces }}</td>
+                        <td>{{ r.montantTotal | number: '1.2-2' }} DT</td>
+                        <td>{{ r.dateReservation | date: 'dd/MM/yyyy HH:mm' }}</td>
+                        <td>{{ r.statut }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  }
+</section>
