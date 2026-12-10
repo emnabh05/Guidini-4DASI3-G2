@@ -47,7 +47,7 @@ public class FluxNotificationsSse implements EmetteurNotifications {
         for (SseEmitter flux : connexions.getOrDefault(notification.idTouriste(), Set.of())) {
             try {
                 flux.send(SseEmitter.event().name("notification")
-                        .id(notification.idProduit() + ":" + notification.idTouriste()).data(notification));
+                        .id(notification.typeRessource() + ":" + notification.idProduit() + ":" + notification.idTouriste()).data(notification));
             } catch (IOException | IllegalStateException erreur) {
                 retirer(notification.idTouriste(), flux);
             }
