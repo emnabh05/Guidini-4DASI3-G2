@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { Session } from '../../../ms1-users/session';
 import { CatalogueStore } from '../catalogue.store';
+import { ClocheNotifications } from '../../../ms7-complaints-notifications/cloche-notifications';
 
 interface NavItem {
   label: string;
@@ -14,7 +15,7 @@ interface NavItem {
 /** Mise en page de l'espace administrateur du catalogue (MS2) : barre latérale + barre du haut. */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ClocheNotifications],
   templateUrl: './admin-shell.html',
   styleUrl: './admin-shell.scss',
   encapsulation: ViewEncapsulation.None,

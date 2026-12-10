@@ -1,9 +1,11 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Session } from '../../../ms1-users/session';
+import { ClocheNotifications } from '../../../ms7-complaints-notifications/cloche-notifications';
 
 @Component({
   selector: 'app-admin-dashboard',
+  imports: [ClocheNotifications],
   templateUrl: './admin-dashboard.html',
   styleUrl: './admin-dashboard.scss',
 })

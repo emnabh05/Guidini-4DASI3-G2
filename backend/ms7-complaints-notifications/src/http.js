@@ -1,13 +1,13 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import { creerRoutesReclamations } from './routes-reclamations.js';
 import { creerFluxNotifications } from './sse.js';
 
-export function creerApplication(notifications, secret, flux = creerFluxNotifications()) {
-  const app = express();
-  app.disable('x-powered-by');
-  app.get('/health', (_req, res) => res.json({ status: 'UP' }));
+const ROLES = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
 
-  app.use('/api/notifications', (req, res, next) => {
+/** Vérifie le JWT émis par MS1 et expose l'identité (id, rôle, expiration) dans res.locals. */
+export function authentifier(secret) {
+  return (req, res, next) => {
     const token = /^Bearer (\S+)$/i.exec(req.get('Authorization') || '')?.[1];
     try {
       const claims = jwt.verify(token, secret, { algorithms: ['HS256', 'HS384', 'HS512'] });
@@ -15,12 +15,26 @@ export function creerApplication(notifications, secret, flux = creerFluxNotifica
         return res.sendStatus(401);
       }
       res.locals.utilisateurId = claims.id;
+      res.locals.role = ROLES.includes(claims.role) ? claims.role : null;
       res.locals.expiration = claims.exp * 1000;
     } catch {
       return res.sendStatus(401);
     }
     next();
-  });
+  };
+}
+
+export function creerApplication(notifications, secret, flux = creerFluxNotifications(),
+  { reclamations, administrateurs = { async lister() { return []; } } } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.get('/health', (_req, res) => res.json({ status: 'UP' }));
+
+  const auth = authentifier(secret);
+  app.use('/api/notifications', auth);
+  if (reclamations) {
+    app.use('/api/reclamations', auth, creerRoutesReclamations(reclamations, { notifications, flux, administrateurs }));
+  }
 
   app.get('/api/notifications', async (req, res) => {
     const page = Number(req.query.page ?? 0);
@@ -59,7 +73,7 @@ export function creerApplication(notifications, secret, flux = creerFluxNotifica
   });
 
   app.use((erreur, _req, res, _next) => {
-    console.error('Erreur dans l’API de notifications :', erreur.code || erreur.name);
+    console.error('Erreur dans l’API de MS7 :', erreur.code || erreur.name);
     res.sendStatus(500);
   });
 

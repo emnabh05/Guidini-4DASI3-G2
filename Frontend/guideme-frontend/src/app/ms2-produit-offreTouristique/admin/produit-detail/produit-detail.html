@@ -18,6 +18,9 @@
       @if (p.statut !== 'ARCHIVEE') {
         <button type="button" class="btn" (click)="archiver()"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>Archiver</button>
       }
+      @if (p.statut === 'BROUILLON' || p.statut === 'REFUSEE' || p.statut === 'ARCHIVEE') {
+        <button type="button" class="btn danger" (click)="supprimer()"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>Supprimer</button>
+      }
       @if (peutPublier()) {
         <button type="button" class="btn success" (click)="publier()"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Publier directement</button>
       }

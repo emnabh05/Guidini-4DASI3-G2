@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { NOMS, Session } from '../../ms1-users/session';
 
 /** Libellé du propriétaire des produits créés par l'administration. */
 export const ADMIN_PROPRIETAIRE = 'Administration Guidini';
@@ -19,4 +20,14 @@ export interface CatalogueContext {
 export const CATALOGUE_CTX = new InjectionToken<CatalogueContext>('CATALOGUE_CTX');
 
 export const CTX_ADMIN: CatalogueContext = { mode: 'admin', base: '/admin/catalogue', proprietaire: ADMIN_PROPRIETAIRE };
-export const CTX_PRESTATAIRE: CatalogueContext = { mode: 'prestataire', base: '/prestataire', proprietaire: 'Agence Tunivoyages' };
+/** Nom affiché pour un identifiant de propriétaire MS1. */
+export const nomProprietaire = (id?: number) => (id ? NOMS[id] ?? `Prestataire n°${id}` : undefined);
+
+/** Espace prestataire : le propriétaire courant est l'utilisateur connecté (id du jeton MS1). */
+export const ctxPrestataire = (session: Session): CatalogueContext => ({
+  mode: 'prestataire',
+  base: '/prestataire',
+  get proprietaire() {
+    return nomProprietaire(session.utilisateur()?.id) ?? '';
+  },
+});

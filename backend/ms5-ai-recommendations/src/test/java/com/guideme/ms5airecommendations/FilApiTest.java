@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ms5-fil-test", "eureka.client.enabled=false"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:ms5-fil-test", "eureka.client.enabled=false", "ms5.kafka.enabled=false"})
 @AutoConfigureMockMvc
 class FilApiTest {
 

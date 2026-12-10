@@ -102,6 +102,18 @@ public class ProduitService {
         return repository.save(cible);
     }
 
+    /** Suppression definitive (etapes comprises) : aucun evenement Kafka n'est emis. */
+    @Transactional
+    public void supprimerProduit(Long id) {
+        Produit cible = consulterProduit(id);
+        ValidationMetier.supprimable(cible.getStatut());
+        if (repository.compterOffresIncluant(id) > 0) {
+            throw new IllegalStateException(
+                    "Produit inclus dans une offre : retirez-le de l'offre avant de le supprimer.");
+        }
+        repository.delete(cible);
+    }
+
     @Transactional
     public Produit soumettreValidation(Long id) {
         Produit cible = consulterProduit(id);

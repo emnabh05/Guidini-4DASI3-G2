@@ -22,6 +22,39 @@ class ServicesTest {
     }
 
     @Test
+    void suppressionReserveeAuxBrouillonsRefusesOuArchivesHorsOffre() {
+        ProduitRepository repo = mock(ProduitRepository.class);
+        Produit p = activite();
+        when(repo.findById(1L)).thenReturn(Optional.of(p));
+        ProduitService service = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class));
+        p.setStatut(StatutPublication.PUBLIEE);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        p.setStatut(StatutPublication.EN_ATTENTE);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        p.setStatut(StatutPublication.ARCHIVEE);
+        when(repo.compterOffresIncluant(1L)).thenReturn(1L);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        verify(repo, never()).delete(any(Produit.class));
+        when(repo.compterOffresIncluant(1L)).thenReturn(0L);
+        service.supprimerProduit(1L);
+        verify(repo).delete(p);
+    }
+
+    @Test
+    void suppressionOffreInterditeSiPubliee() {
+        OffreProduitRepository repo = mock(OffreProduitRepository.class);
+        OffreProduit o = new OffreProduit();
+        o.setStatut(StatutPublication.PUBLIEE);
+        when(repo.findById(1L)).thenReturn(Optional.of(o));
+        OffreProduitService service = new OffreProduitService(repo, mock(ProduitRepository.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class));
+        assertThrows(IllegalStateException.class, () -> service.supprimerOffre(1L));
+        o.setStatut(StatutPublication.BROUILLON);
+        service.supprimerOffre(1L);
+        verify(repo).delete(o);
+    }
+
+    @Test
     void soumissionPuisAcceptationEtModificationInterdite() {
         ProduitRepository repo = mock(ProduitRepository.class);
         Produit p = activite();
