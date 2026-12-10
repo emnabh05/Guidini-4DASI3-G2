@@ -10,6 +10,12 @@ public record PostRequest(
         @NotBlank @Size(max = 255) String titre,
         @NotBlank String contenu,
         @Size(max = 255) String imageUrl,
-        StatutPost statut
+        StatutPost statut,
+        @Size(max = 100) String auteurNom,
+        @Size(max = 100) String auteurPrenom,
+        @Size(max = 40) String auteurRole
 ) {
+    public PostRequest(Long idAuteur, String titre, String contenu, String imageUrl, StatutPost statut) {
+        this(idAuteur, titre, contenu, imageUrl, statut, null, null, null);
+    }
 }

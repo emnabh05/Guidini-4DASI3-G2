@@ -11,5 +11,6 @@ module.exports = {
   '/api/invitations': { target },
   '/api/invitations/**': { target },
   '/api/professionnels': { target },
+  '/api/utilisateurs/*': { target },
   '/api/utilisateurs/*/profil-professionnel': { target },
 };

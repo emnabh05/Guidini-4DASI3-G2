@@ -28,12 +28,19 @@ export class SeConnecter {
     this.connexionEnCours = true;
     this.message = '';
     const { email, password, remember } = this.login;
-    this.http.post<{ token: string; role: string }>('/api/auth/login', { email, motDePasse: password }).subscribe({
-      next: ({ token, role }) => {
-        this.session.connecter(token, remember);
+    this.http.post<{
+      token: string;
+      idUtilisateur: number;
+      nom: string;
+      prenom: string;
+      email: string;
+      role: 'TOURISTE' | 'PRESTATAIRE' | 'GUIDE' | 'CHAUFFEUR' | 'ADMIN';
+    }>('/api/auth/login', { email, motDePasse: password }).subscribe({
+      next: (res) => {
+        this.session.connecter(res.token, remember, res);
         this.connexionEnCours = false;
-        void this.router.navigateByUrl(role === 'GUIDE' || role === 'CHAUFFEUR' ? '/professionnel'
-          : role === 'PRESTATAIRE' ? '/prestataire' : role === 'ADMIN' ? '/admin' : '/');
+        void this.router.navigateByUrl(res.role === 'GUIDE' || res.role === 'CHAUFFEUR' ? '/professionnel'
+          : res.role === 'PRESTATAIRE' ? '/prestataire' : res.role === 'ADMIN' ? '/admin' : '/');
       },
       error: (erreur) => {
         this.connexionEnCours = false;

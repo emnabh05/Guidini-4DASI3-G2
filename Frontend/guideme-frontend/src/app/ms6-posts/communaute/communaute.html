@@ -2,22 +2,88 @@
   <div class="in">
     <small>Communauté Guidini</small>
     <h1>Partagez vos aventures en Tunisie</h1>
-    <p>Récits de voyage, bons plans et questions : publiez, commentez et échangez avec les autres voyageurs.</p>
+    <p>Récits de voyage, bons plans et questions : retrouvez vos publications, découvrez celles des autres membres et échangez ensemble.</p>
   </div>
 </section>
 
 <div class="page">
-  <!-- barre d'outils -->
+  <!-- barre d'identité et filtres -->
   <div class="toolbar">
-    <div class="tabs" role="tablist">
-      @for (f of filtres; track f.label) {
-        <button type="button" role="tab" [class.on]="filtre() === f.statut" [attr.aria-selected]="filtre() === f.statut" (click)="choisirFiltre(f.statut)">{{ f.label }}</button>
+    <div class="toolbar-row">
+      <div class="tabs" role="tablist" aria-label="Portée des publications">
+        @for (item of portees; track item.portee) {
+          <button
+            type="button"
+            role="tab"
+            [class.on]="portee() === item.portee && !auteurFiltre()"
+            [attr.aria-selected]="portee() === item.portee && !auteurFiltre()"
+            (click)="choisirPortee(item.portee)"
+          >
+            {{ item.label }}
+          </button>
+        }
+      </div>
+
+      @if (estConnecte()) {
+        <div class="profil-connecte">
+          <span class="avatar sm moi-avatar">{{ initialesCourantes() }}</span>
+          <div class="profil-texte">
+            <b>{{ nomCourant() }}</b>
+            @if (roleCourant(); as r) { <span class="role-pill">{{ libelleRole(r) }}</span> }
+          </div>
+        </div>
+      } @else {
+        <div class="demo-bar">
+          <label class="moi">
+            <span class="demo-nom">{{ nomCourant() }}</span>
+            @if (roleCourant(); as r) { <span class="role-pill">{{ libelleRole(r) }}</span> }
+            <span class="sep">·</span>
+            <span>n°</span>
+            <input
+              type="number"
+              min="1"
+              [ngModel]="idDemo()"
+              (ngModelChange)="changerAuteur($event)"
+              aria-label="Identifiant utilisateur de démonstration"
+            />
+          </label>
+          <a routerLink="/login" class="login-link">Se connecter</a>
+        </div>
       }
     </div>
-    <label class="moi">
-      Utilisateur n°
-      <input type="number" min="1" [ngModel]="idAuteur()" (ngModelChange)="changerAuteur($event)" aria-label="Mon identifiant" />
-    </label>
+
+    <div class="toolbar-row secondary">
+      <div class="subtabs" role="tablist" aria-label="Filtrer par statut">
+        @for (f of filtresVisibles(); track f.label) {
+          <button
+            type="button"
+            role="tab"
+            [class.on]="filtre() === f.statut && !auteurFiltre()"
+            [attr.aria-selected]="filtre() === f.statut && !auteurFiltre()"
+            (click)="choisirFiltre(f.statut)"
+          >
+            {{ f.label }}
+          </button>
+        }
+      </div>
+
+      <div class="search-wrap">
+        <input
+          type="search"
+          [ngModel]="recherche()"
+          (ngModelChange)="recherche.set($event)"
+          placeholder="Rechercher un post, un auteur…"
+          aria-label="Rechercher dans les publications"
+        />
+      </div>
+    </div>
+
+    @if (auteurFiltre(); as af) {
+      <div class="active-filter">
+        <span>Publications de <b>{{ af.nom }}</b></span>
+        <button type="button" (click)="effacerFiltreAuteur()">Afficher tout ×</button>
+      </div>
+    }
   </div>
 
   @if (info()) { <div class="toast ok">{{ info() }}</div> }
@@ -32,15 +98,21 @@
   <div class="card composer" [class.open]="composerOuvert()">
     @if (!composerOuvert()) {
       <button type="button" class="ouvrir" (click)="composerOuvert.set(true)">
-        <span class="avatar">{{ initiale(idAuteur()) }}</span>
-        <span>Quoi de neuf ? Partagez votre expérience…</span>
+        <span class="avatar moi-avatar">{{ initialesCourantes() }}</span>
+        <span>Quoi de neuf, {{ nomCourant() }} ? Partagez votre expérience…</span>
       </button>
     } @else {
       <form #f="ngForm" (ngSubmit)="publier(f)" novalidate>
-        <h2>Nouvelle publication</h2>
+        <div class="composer-head">
+          <span class="avatar sm moi-avatar">{{ initialesCourantes() }}</span>
+          <div>
+            <h2>Nouvelle publication</h2>
+            <small>Publié en tant que <b>{{ nomCourant() }}</b>@if (roleCourant(); as r) { · {{ libelleRole(r) }} }</small>
+          </div>
+        </div>
         <input name="titre" [(ngModel)]="nouveau.titre" required maxlength="255" placeholder="Titre" #titre="ngModel" />
         @if (titre.invalid && titre.touched) { <span class="err">Le titre est obligatoire</span> }
-        <textarea name="contenu" [(ngModel)]="nouveau.contenu" required rows="5" placeholder="Racontez…" #contenu="ngModel"></textarea>
+        <textarea name="contenu" [(ngModel)]="nouveau.contenu" required rows="5" placeholder="Racontez votre expérience, un conseil, une question…" #contenu="ngModel"></textarea>
         @if (contenu.invalid && contenu.touched) { <span class="err">Le contenu est obligatoire</span> }
         <input name="imageUrl" [(ngModel)]="nouveau.imageUrl" maxlength="255" placeholder="Lien d'une image (optionnel)" />
         @if (nouveau.imageUrl) { <img class="apercu" [src]="nouveau.imageUrl" alt="Aperçu" /> }
@@ -58,16 +130,45 @@
   @if (chargement()) {
     <div class="vide">Chargement des publications…</div>
   } @else if (nbPosts() === 0 && !erreur()) {
-    <div class="vide">Aucune publication pour l'instant. Soyez le premier à partager !</div>
+    <div class="vide">
+      @if (recherche().trim()) {
+        Aucune publication ne correspond à « {{ recherche().trim() }} ».
+      } @else if (portee() === 'MIENS') {
+        Vous n'avez pas encore de publication ici. Partagez votre premier récit ci-dessus !
+      } @else if (portee() === 'AUTRES') {
+        Aucune publication d'autres membres pour le moment.
+      } @else {
+        Aucune publication pour l'instant. Soyez le premier à partager !
+      }
+    </div>
   }
 
-  @for (p of posts(); track p.idPost) {
-    <article class="card post">
+  @for (p of postsVisibles(); track p.idPost) {
+    <article class="card post" [class.mine]="estMoi(p.idAuteur)">
       <header>
-        <span class="avatar">{{ initiale(p.idAuteur) }}</span>
+        <span class="avatar" [class.moi-avatar]="estMoi(p.idAuteur)">{{ p.auteurInitiales }}</span>
         <div class="meta">
-          <b>Utilisateur n°{{ p.idAuteur }}</b>
-          <small>{{ p.dateCreation | date: 'd MMM y, HH:mm' }}</small>
+          <div class="author-line">
+            <button
+              type="button"
+              class="author-btn"
+              (click)="filtrerParAuteur(p)"
+              [title]="'Voir les publications de ' + p.auteurNomComplet"
+            >
+              {{ p.auteurNomComplet }}
+            </button>
+            @if (estMoi(p.idAuteur)) {
+              <span class="vous-pill">Vous</span>
+            }
+            @if (p.auteurRole; as role) {
+              <span class="role-pill" [attr.data-role]="role">{{ libelleRole(role) }}</span>
+            }
+          </div>
+          <small>
+            {{ p.dateCreation | date: 'd MMM y, HH:mm' }}
+            @if (tempsRelatif(p.dateCreation); as rel) { · {{ rel }} }
+            @if (p.dateModification) { · <em>Modifié</em> }
+          </small>
         </div>
         <span class="badge" [class]="'badge ' + p.statut.toLowerCase()">{{ libelleStatut[p.statut] }}</span>
       </header>
@@ -91,27 +192,33 @@
 
       <footer>
         <button type="button" class="lien" (click)="basculerCommentaires(p)">
-          💬 {{ ouverts().has(p.idPost) ? 'Masquer' : 'Voir' }} les commentaires
-          @if (commentaires()[p.idPost]; as cs) { ({{ cs.length }}) }
+          💬 {{ ouverts().has(p.idPost) ? 'Masquer' : 'Commentaires' }}
+          ({{ nbCommentaires(p) }})
         </button>
         <span class="spacer"></span>
-        @if (p.statut !== 'ARCHIVE' && enEdition() !== p.idPost) {
-          <button type="button" class="lien" (click)="ouvrirEdition(p)">Modifier</button>
+        @if (peutModifierPost(p)) {
+          @if (p.statut !== 'ARCHIVE' && enEdition() !== p.idPost) {
+            <button type="button" class="lien" (click)="ouvrirEdition(p)">Modifier</button>
+          }
+          @if (p.statut === 'BROUILLON') { <button type="button" class="lien" (click)="changerStatut(p, 'PUBLIE')">Publier</button> }
+          @if (p.statut === 'PUBLIE') { <button type="button" class="lien" (click)="changerStatut(p, 'ARCHIVE')">Archiver</button> }
+          @if (p.statut === 'ARCHIVE') { <button type="button" class="lien" (click)="changerStatut(p, 'PUBLIE')">Republier</button> }
         }
-        @if (p.statut === 'BROUILLON') { <button type="button" class="lien" (click)="changerStatut(p, 'PUBLIE')">Publier</button> }
-        @if (p.statut === 'PUBLIE') { <button type="button" class="lien" (click)="changerStatut(p, 'ARCHIVE')">Archiver</button> }
-        @if (p.statut === 'ARCHIVE') { <button type="button" class="lien" (click)="changerStatut(p, 'PUBLIE')">Republier</button> }
-        <button type="button" class="lien danger" (click)="supprimer(p)">Supprimer</button>
+        @if (peutSupprimerPost(p)) {
+          <button type="button" class="lien danger" (click)="supprimer(p)">Supprimer</button>
+        }
       </footer>
 
       @if (ouverts().has(p.idPost)) {
         <div class="commentaires">
           @for (item of fil(p.idPost); track item.c.idCommentaire) {
             <div class="com" [style.margin-left.px]="item.niveau * 28">
-              <span class="avatar sm">{{ initiale(item.c.idAuteur) }}</span>
+              <span class="avatar sm" [class.moi-avatar]="estMoi(item.c.idAuteur)">{{ item.c.auteurInitiales }}</span>
               <div class="bulle">
                 <div class="tete">
-                  <b>Utilisateur n°{{ item.c.idAuteur }}</b>
+                  <b>{{ item.c.auteurNomComplet }}</b>
+                  @if (estMoi(item.c.idAuteur)) { <span class="vous-pill sm">Vous</span> }
+                  @if (item.c.auteurRole; as role) { <span class="role-pill sm" [attr.data-role]="role">{{ libelleRole(role) }}</span> }
                   <small>{{ item.c.dateCreation | date: 'd MMM, HH:mm' }}</small>
                 </div>
                 @if (commentaireEdite() === item.c.idCommentaire) {
@@ -124,8 +231,8 @@
                   <p>{{ item.c.contenu }}</p>
                   <div class="mini">
                     @if (p.statut === 'PUBLIE') { <button type="button" (click)="repondre(p, item.c)">Répondre</button> }
-                    <button type="button" (click)="editerCommentaire(item.c)">Modifier</button>
-                    <button type="button" class="danger" (click)="supprimerCommentaire(item.c)">Supprimer</button>
+                    @if (peutModifierCommentaire(item.c)) { <button type="button" (click)="editerCommentaire(item.c)">Modifier</button> }
+                    @if (peutSupprimerCommentaire(item.c)) { <button type="button" class="danger" (click)="supprimerCommentaire(item.c)">Supprimer</button> }
                   </div>
                 }
               </div>
@@ -138,12 +245,12 @@
             <form class="ecrire" (ngSubmit)="commenter(p)">
               @if (reponseA()[p.idPost]; as parent) {
                 <div class="reponse-a">
-                  Réponse à l'utilisateur n°{{ parent.idAuteur }}
+                  Réponse à <b>{{ parent.auteurNomComplet }}</b>
                   <button type="button" (click)="repondre(p, null)" aria-label="Annuler la réponse">×</button>
                 </div>
               }
               <div class="ligne">
-                <span class="avatar sm">{{ initiale(idAuteur()) }}</span>
+                <span class="avatar sm moi-avatar">{{ initialesCourantes() }}</span>
                 <input [name]="'c' + p.idPost" [(ngModel)]="saisie[p.idPost]" placeholder="Écrire un commentaire…" />
                 <button type="submit" class="btn solid" [disabled]="!(saisie[p.idPost] || '').trim()">Envoyer</button>
               </div>

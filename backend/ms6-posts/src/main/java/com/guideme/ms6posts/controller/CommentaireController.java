@@ -30,14 +30,21 @@ public class CommentaireController {
     }
 
     @PutMapping("/{id}")
-    public CommentaireResponse modifier(@PathVariable Long id,
-                                        @Valid @RequestBody CommentaireUpdateRequest req) {
-        return commentaireService.modifierCommentaire(id, req);
+    public CommentaireResponse modifier(
+            @PathVariable Long id,
+            @Valid @RequestBody CommentaireUpdateRequest req,
+            @RequestParam(required = false) Long idDemandeur,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return commentaireService.modifierCommentaire(id, req, headerUserId != null ? headerUserId : idDemandeur);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
-        commentaireService.supprimerCommentaire(id);
+    public ResponseEntity<Void> supprimer(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long idDemandeur,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole) {
+        commentaireService.supprimerCommentaire(id, headerUserId != null ? headerUserId : idDemandeur, headerUserRole);
         return ResponseEntity.noContent().build();
     }
 }
