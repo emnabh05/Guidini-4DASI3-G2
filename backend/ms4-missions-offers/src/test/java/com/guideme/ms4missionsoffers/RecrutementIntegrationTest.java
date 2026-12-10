@@ -94,6 +94,29 @@ class RecrutementIntegrationTest {
     }
 
     @Test
+    void attribueUneMissionMixteQuandLesDeuxQuotasSontRemplis() throws Exception {
+        int mission = JsonPath.read(corps(appeler("POST", "/missions", """
+                {"titre":"Circuit","description":"Transport et visite","lieu":"Carthage",
+                 "dateDebut":"2026-12-01","dateFin":"2026-12-02","langue":"fr",
+                 "nombreGuides":1,"nombreChauffeurs":1}
+                """), 201), "$.id");
+        verifier(appeler("POST", "/missions/" + mission + "/publier", null), 200, "$.nombreProfessionnels", 2);
+        when(professionnels.consulterCompte(73L)).thenReturn(new Ms1ProfessionnelsClient.Compte("CHAUFFEUR", "ACTIF"));
+        String route = "/invitations?missionId=" + mission;
+        int guide = JsonPath.read(corps(appeler("POST", route, "{\"prestataireId\":71}"), 201), "$.id");
+        int autreGuide = JsonPath.read(corps(appeler("POST", route, "{\"prestataireId\":72}"), 201), "$.id");
+        publierOffre(73, "CHAUFFEUR", "2026-12-10");
+        int chauffeur = JsonPath.read(corps(appeler("POST", "/invitations/automatiques?missionId=" + mission, null), 201), "$[0].id");
+        String accepte = "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}";
+        corps(appeler("POST", "/invitations/" + guide + "/reponse", accepte, 71, "GUIDE"), 200);
+        corps(appeler("POST", "/invitations/" + autreGuide + "/reponse", accepte, 72, "GUIDE"), 200);
+        corps(appeler("POST", "/invitations/" + chauffeur + "/reponse", accepte, 73, "CHAUFFEUR"), 200);
+        verifier(appeler("POST", "/invitations/" + guide + "/selection", null), 200, "$.mission.statut", "OUVERTE");
+        corps(appeler("POST", "/invitations/" + autreGuide + "/selection", null), 409);
+        verifier(appeler("POST", "/invitations/" + chauffeur + "/selection", null), 200, "$.mission.statut", "ATTRIBUEE");
+    }
+
+    @Test
     void inviteDepuisUneOffreEtBloqueLaSelectionAuDelaDesPlaces() throws Exception {
         int mission = creerMission();
         verifier(appeler("PUT", "/missions/" + mission, """
