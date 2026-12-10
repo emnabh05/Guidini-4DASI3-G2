@@ -18,8 +18,9 @@ public class EvenementOutbox {
     @Column(nullable = false, length = 64)
     private String cle;
 
-    @Lob
-    @Column(nullable = false)
+    // Pas de @Lob : sur MySQL/MariaDB il produisait une colonne tinytext (255 caractères),
+    // trop petite pour l'événement JSON. Avec cette longueur, Hibernate crée un "text" sur MySQL et un varchar sur H2.
+    @Column(nullable = false, length = 65535)
     private String payload;
 
     @Column(nullable = false)

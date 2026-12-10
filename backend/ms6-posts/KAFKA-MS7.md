@@ -57,3 +57,14 @@ MS6 (`ms6-posts`) est **producteur** uniquement. MS7 (`ms7-complaints-notificati
    - `message = "<auteurCommentaireNom> a commenté votre publication « <postTitle> »."`
    - `destinataire = recipientId`, `creeLe = timestamp`, `resourceType = 'POST'`, `resourceId = postId`, `missionId = null`, `invitationId = null`
 4. Si la ligne est nouvelle (non dupliquée), `flux.publier(recipientId, 'notification', notification)` diffuse l'alerte en SSE vers la cloche du frontend.
+
+## Colonne `payload` (MySQL / MariaDB)
+
+La colonne `payload` est déclarée `@Column(length = 65535)` (sans `@Lob`) : Hibernate crée un `text` sur MySQL/MariaDB.
+Avec l'ancien `@Lob`, la colonne était un `tinytext` (255 caractères) et chaque commentaire échouait en 500
+(`Data too long for column 'payload'`). `ddl-auto=update` ne modifie pas une colonne existante : si la table a déjà
+été créée avant cette correction, exécuter une fois dans `guideme_ms6` :
+
+```sql
+ALTER TABLE commentaire_event_outbox MODIFY payload TEXT NOT NULL;
+```
