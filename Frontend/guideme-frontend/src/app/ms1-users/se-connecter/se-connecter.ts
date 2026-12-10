@@ -40,7 +40,8 @@ export class SeConnecter {
         this.session.connecter(res.token, remember, res);
         this.connexionEnCours = false;
         void this.router.navigateByUrl(res.role === 'GUIDE' || res.role === 'CHAUFFEUR' ? '/professionnel'
-          : res.role === 'PRESTATAIRE' ? '/prestataire' : res.role === 'ADMIN' ? '/admin' : '/');
+          : res.role === 'PRESTATAIRE' ? '/prestataire' : res.role === 'ADMIN' ? '/admin'
+            : res.role === 'TOURISTE' ? '/touriste' : '/');
       },
       error: (erreur) => {
         this.connexionEnCours = false;
