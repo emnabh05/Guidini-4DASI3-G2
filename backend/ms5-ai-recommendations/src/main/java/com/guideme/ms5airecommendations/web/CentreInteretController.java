@@ -17,7 +17,6 @@ import java.util.List;
 /** CRUD des centres d'interet. GET sert aussi de liste a cocher a l'inscription. */
 @RestController
 @RequestMapping("/api/centres-interet")
-@CrossOrigin(origins = "http://localhost:4200")
 public class CentreInteretController {
 
     private final CentreInteretService service;
