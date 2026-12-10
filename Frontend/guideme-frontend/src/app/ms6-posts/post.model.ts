@@ -21,7 +21,6 @@ export interface Post {
 }
 
 export interface PostRequest {
-  idAuteur: number;
   titre: string;
   contenu: string;
   imageUrl?: string | null;
@@ -52,7 +51,6 @@ export interface Commentaire {
 }
 
 export interface CommentaireRequest {
-  idAuteur: number;
   contenu: string;
   idCommentaireParent?: number | null;
   auteurNom?: string | null;

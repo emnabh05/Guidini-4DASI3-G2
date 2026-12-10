@@ -11,6 +11,8 @@ import com.guideme.ms6posts.exception.BadRequestException;
 import com.guideme.ms6posts.exception.ConflictException;
 import com.guideme.ms6posts.exception.ForbiddenException;
 import com.guideme.ms6posts.exception.ResourceNotFoundException;
+import com.guideme.ms6posts.exception.UnauthorizedException;
+import com.guideme.ms6posts.messaging.CommentaireEventProducer;
 import com.guideme.ms6posts.repository.CommentaireRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,17 +30,23 @@ public class CommentaireService {
     private final CommentaireRepository commentaireRepository;
     private final PostService postService;
     private final AuteurService auteurService;
+    private final CommentaireEventProducer eventProducer;
 
     public CommentaireService(CommentaireRepository commentaireRepository,
                               PostService postService,
-                              AuteurService auteurService) {
+                              AuteurService auteurService,
+                              CommentaireEventProducer eventProducer) {
         this.commentaireRepository = commentaireRepository;
         this.postService = postService;
         this.auteurService = auteurService;
+        this.eventProducer = eventProducer;
     }
 
     @Transactional
-    public CommentaireResponse ajouterCommentaire(Long idPost, CommentaireRequest req) {
+    public CommentaireResponse ajouterCommentaire(Long idPost, Long idAuteur, CommentaireRequest req) {
+        if (idAuteur == null || idAuteur <= 0) {
+            throw new UnauthorizedException("Authentification requise.");
+        }
         Post post = postService.trouver(idPost);
         if (post.getStatut() != StatutPost.PUBLIE) {
             throw new ConflictException("Impossible de commenter un post " + post.getStatut());
@@ -51,22 +59,27 @@ public class CommentaireService {
             }
         }
 
-        AuteurInfo auteur = auteurService.resoudre(req.idAuteur(), req.auteurNom(), req.auteurPrenom(), req.auteurRole());
+        AuteurInfo auteur = auteurService.verifierEtResoudre(idAuteur, req.auteurNom(), req.auteurPrenom(), req.auteurRole());
         Commentaire commentaire = new Commentaire();
         commentaire.setIdPost(idPost);
-        commentaire.setIdAuteur(req.idAuteur());
+        commentaire.setIdAuteur(idAuteur);
         commentaire.setAuteurNom(auteur.nom());
         commentaire.setAuteurPrenom(auteur.prenom());
         commentaire.setAuteurRole(auteur.role());
         commentaire.setContenu(req.contenu());
         commentaire.setIdCommentaireParent(req.idCommentaireParent());
         commentaire.setDateCreation(LocalDateTime.now());
-        return CommentaireResponse.from(commentaireRepository.save(commentaire), auteur);
+        Commentaire saved = commentaireRepository.save(commentaire);
+        eventProducer.publierNouveauCommentaire(post, saved, auteur);
+        return CommentaireResponse.from(saved, auteur);
     }
 
     @Transactional(readOnly = true)
     public List<CommentaireResponse> getCommentairesPost(Long idPost) {
-        postService.trouver(idPost);
+        Post post = postService.trouver(idPost);
+        if (post.getStatut() != StatutPost.PUBLIE) {
+            return List.of();
+        }
         return enrichir(commentaireRepository.findByIdPostOrderByDateCreationAsc(idPost));
     }
 
@@ -129,7 +142,9 @@ public class CommentaireService {
     }
 
     private static void verifierProprietaire(Long idAuteur, Long demandeurId, boolean autoriserAdmin, String role) {
-        if (demandeurId == null) return;
+        if (demandeurId == null || demandeurId <= 0) {
+            throw new UnauthorizedException("Authentification requise.");
+        }
         if (autoriserAdmin && "ADMIN".equalsIgnoreCase(role)) return;
         if (!demandeurId.equals(idAuteur)) {
             throw new ForbiddenException("Action réservée à l'auteur de ce commentaire.");

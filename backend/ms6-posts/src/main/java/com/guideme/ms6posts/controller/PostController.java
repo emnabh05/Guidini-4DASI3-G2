@@ -10,6 +10,7 @@ import com.guideme.ms6posts.enums.PorteePosts;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.service.CommentaireService;
 import com.guideme.ms6posts.service.PostService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,12 +33,9 @@ public class PostController {
     @PostMapping
     public ResponseEntity<PostResponse> creer(
             @Valid @RequestBody PostRequest req,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        PostRequest effectif = headerUserId != null
-                ? new PostRequest(headerUserId, req.titre(), req.contenu(), req.imageUrl(), req.statut(),
-                        req.auteurNom(), req.auteurPrenom(), req.auteurRole())
-                : req;
-        return ResponseEntity.status(HttpStatus.CREATED).body(postService.creerPost(effectif));
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(postService.creerPost(AccesUtilisateur.identifiant(request), req));
     }
 
     @GetMapping
@@ -45,51 +43,47 @@ public class PostController {
             @RequestParam(required = false) StatutPost statut,
             @RequestParam(required = false) Long viewerId,
             @RequestParam(required = false) PorteePosts portee,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return postService.getPosts(statut, viewerId != null ? viewerId : headerUserId, portee);
+            HttpServletRequest request) {
+        return postService.getPosts(statut, AccesUtilisateur.identifiantOptionnel(request, viewerId), portee);
     }
 
     @GetMapping("/auteur/{idAuteur}")
     public List<PostResponse> parAuteur(
             @PathVariable Long idAuteur,
             @RequestParam(required = false) Long viewerId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return postService.getPostsAuteur(idAuteur, viewerId != null ? viewerId : headerUserId);
+            HttpServletRequest request) {
+        return postService.getPostsAuteur(idAuteur, AccesUtilisateur.identifiantOptionnel(request, viewerId));
     }
 
     @GetMapping("/{id}")
     public PostResponse parId(
             @PathVariable Long id,
             @RequestParam(required = false) Long viewerId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return postService.getPost(id, viewerId != null ? viewerId : headerUserId);
+            HttpServletRequest request) {
+        return postService.getPost(id, AccesUtilisateur.identifiantOptionnel(request, viewerId));
     }
 
     @PutMapping("/{id}")
     public PostResponse modifier(
             @PathVariable Long id,
             @Valid @RequestBody PostUpdateRequest req,
-            @RequestParam(required = false) Long idDemandeur,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return postService.modifierPost(id, req, headerUserId != null ? headerUserId : idDemandeur);
+            HttpServletRequest request) {
+        return postService.modifierPost(id, req, AccesUtilisateur.identifiant(request));
     }
 
     @PatchMapping("/{id}/statut")
     public PostResponse changerStatut(
             @PathVariable Long id,
             @Valid @RequestBody StatutRequest req,
-            @RequestParam(required = false) Long idDemandeur,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return postService.changerStatut(id, req.statut(), headerUserId != null ? headerUserId : idDemandeur);
+            HttpServletRequest request) {
+        return postService.changerStatut(id, req.statut(), AccesUtilisateur.identifiant(request));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(
             @PathVariable Long id,
-            @RequestParam(required = false) Long idDemandeur,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole) {
-        postService.supprimerPost(id, headerUserId != null ? headerUserId : idDemandeur, headerUserRole);
+            HttpServletRequest request) {
+        postService.supprimerPost(id, AccesUtilisateur.identifiant(request), AccesUtilisateur.role(request));
         return ResponseEntity.noContent().build();
     }
 
@@ -99,13 +93,9 @@ public class PostController {
     public ResponseEntity<CommentaireResponse> commenter(
             @PathVariable Long idPost,
             @Valid @RequestBody CommentaireRequest req,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        CommentaireRequest effectif = headerUserId != null
-                ? new CommentaireRequest(headerUserId, req.contenu(), req.idCommentaireParent(),
-                        req.auteurNom(), req.auteurPrenom(), req.auteurRole())
-                : req;
+            HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(commentaireService.ajouterCommentaire(idPost, effectif));
+                .body(commentaireService.ajouterCommentaire(idPost, AccesUtilisateur.identifiant(request), req));
     }
 
     @GetMapping("/{idPost}/commentaires")
