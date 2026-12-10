@@ -1,0 +1,99 @@
+@if (p(); as p) {
+  <article class="fiche">
+    <nav class="fil"><a [routerLink]="base || '/'">Accueil</a> › <a [routerLink]="base + '/catalogue'">Catalogue</a> › <b>{{ p.titre }}</b></nav>
+
+    <div class="visuel" [style.background-image]="p.imagePrincipale ? 'url(' + p.imagePrincipale + ')' : null">
+      <span class="badge">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span>
+      <h1>{{ p.titre }}</h1>
+      <p>📍 {{ p.destination }}</p>
+    </div>
+
+    <div class="corps">
+      <div class="contenu">
+        <section>
+          <h2>Description</h2>
+          <p>{{ p.description }}</p>
+        </section>
+
+        <section>
+          <h2>Informations pratiques</h2>
+          <dl>
+            <div><dt>Durée</dt><dd>{{ duree() }}</dd></div>
+            @if (p.categorie === 'CIRCUIT') {
+              @if (p.lieuDepart) { <div><dt>Départ</dt><dd>{{ p.lieuDepart }}</dd></div> }
+              @if (p.lieuArrivee) { <div><dt>Arrivée</dt><dd>{{ p.lieuArrivee }}</dd></div> }
+              @if (p.transport) { <div><dt>Transport</dt><dd>{{ p.transport }}</dd></div> }
+              @if (p.distanceKm) { <div><dt>Distance</dt><dd>{{ p.distanceKm }} km</dd></div> }
+            } @else if (p.pointRendezVous) {
+              <div><dt>Point de rendez-vous</dt><dd>{{ p.pointRendezVous }}</dd></div>
+            }
+            @if (p.adresse) { <div><dt>Adresse</dt><dd>{{ p.adresse }}</dd></div> }
+            @if (p.niveauDifficulte) { <div><dt>Difficulté</dt><dd>{{ p.niveauDifficulte }}</dd></div> }
+            @if (p.langues) { <div><dt>Langues</dt><dd>{{ p.langues }}</dd></div> }
+            @if (p.capaciteMax) { <div><dt>Groupe</dt><dd>{{ p.capaciteMin ?? 1 }} à {{ p.capaciteMax }} personnes</dd></div> }
+            @if (p.ageMinimum) { <div><dt>Âge minimum</dt><dd>{{ p.ageMinimum }} ans</dd></div> }
+            <div><dt>Accès PMR</dt><dd>{{ p.accessiblePMR ? 'Oui' : 'Non' }}</dd></div>
+          </dl>
+        </section>
+
+        @if (jours().length) {
+          <section>
+            <h2>Programme</h2>
+            @for (j of jours(); track j.jour) {
+              <h3>Jour {{ j.jour }}</h3>
+              <ol class="etapes">
+                @for (e of j.etapes; track e.ordre) {
+                  <li>
+                    <b>{{ e.lieu }}</b>
+                    @if (e.heureDebut) { <small>{{ e.heureDebut }}{{ e.heureFin ? ' – ' + e.heureFin : '' }}</small> }
+                    @if (e.description) { <p>{{ e.description }}</p> }
+                  </li>
+                }
+              </ol>
+            }
+          </section>
+        }
+
+        @if (p.inclus || p.nonInclus || p.equipement || p.conditions) {
+          <section>
+            <h2>À savoir</h2>
+            @if (p.inclus) { <p><b>✓ Inclus :</b> {{ p.inclus }}</p> }
+            @if (p.nonInclus) { <p><b>✕ Non inclus :</b> {{ p.nonInclus }}</p> }
+            @if (p.equipement) { <p><b>Équipement :</b> {{ p.equipement }}</p> }
+            @if (p.conditions) { <p><b>Conditions :</b> {{ p.conditions }}</p> }
+          </section>
+        }
+      </div>
+
+      <aside>
+        <div class="prix">
+          <small>À partir de</small>
+          <strong>{{ p.prixAdulte }} TND</strong>
+          <span>par adulte</span>
+          @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
+          @if (base) {
+            <button type="button" class="btn" disabled title="La réservation arrive bientôt">Réserver (bientôt)</button>
+          } @else {
+            <a routerLink="/register" class="btn">Réserver</a>
+          }
+          @if (p.prestataire) { <span>Proposé par {{ p.prestataire }}</span> }
+        </div>
+
+        @if (offres().length) {
+          <div class="lies">
+            <h3>Inclus dans ces offres</h3>
+            @for (o of offres(); track o.idOffre) {
+              <a [routerLink]="[base + '/catalogue/offres', o.idOffre]"><b>{{ o.titre }}</b><span>{{ o.prixGlobal }} TND</span></a>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  </article>
+} @else {
+  <div class="absent">
+    <h1>Produit introuvable</h1>
+    <p>Ce produit n’existe pas ou n’est plus proposé.</p>
+    <a [routerLink]="base + '/catalogue'" class="btn">Retour au catalogue</a>
+  </div>
+}

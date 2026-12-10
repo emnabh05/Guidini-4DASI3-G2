@@ -11,7 +11,7 @@
     </form>
 
     @for (c of categories; track c.label; let i = $index) {
-      <button type="button" class="chip" [class]="'chip c' + i" [attr.aria-label]="c.label"></button>
+      <a class="chip" [class]="'chip c' + i" routerLink="/catalogue" [queryParams]="{ theme: c.cle }" [attr.aria-label]="c.label"></a>
     }
   </div>
 </section>
@@ -19,22 +19,24 @@
 <section class="featured">
   <div class="head">
     <h2>✨ Nos expériences à la une</h2>
-    <a href="#">Voir tout →</a>
+    <a routerLink="/catalogue">Voir tout →</a>
   </div>
   <div class="grid">
-    @for (e of experiences; track e.title) {
+    @for (e of experiences(); track e.id) {
       <article class="card">
-        <div class="photo" [style.background-image]="'url(' + e.img + ')'">
-          <button class="fav" aria-label="Favori">♡</button>
-          <h3>{{ e.title }}</h3>
+        <a class="card-detail" [routerLink]="e.lien">
+        <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null">
+          <h3>{{ e.titre }}</h3>
         </div>
         <div class="meta">
-          <div class="row"><span>🏛️ {{ e.cat }} • {{ e.duration }}</span></div>
+          <div class="row"><span>📍 {{ e.lieu }}</span></div>
           <div class="row">
-            <span><b class="star">★</b> <b>{{ e.rating }}</b> ({{ e.reviews }} avis)</span>
-            <span class="price">À partir de <b>{{ e.price }} DT</b></span>
+            <span>{{ typeLabel(e.type) }} • {{ e.info }}</span>
+            @if (e.prix != null) { <span class="price">À partir de <b>{{ e.prix }} DT</b></span> }
           </div>
         </div>
+        </a>
+        <a class="reserver" routerLink="/register">Réserver</a>
       </article>
     }
   </div>
@@ -58,10 +60,10 @@
     <p>Des médinas millénaires aux dunes du Sahara, trouvez l’endroit qui vous ressemble.</p>
   </div>
   <div class="dest-grid">
-    @for (d of destinations; track d.name) {
-      <a href="#" class="dest-card" [style.background]="d.bg">
+    @for (d of destinations(); track d.name) {
+      <a routerLink="/catalogue" [queryParams]="{ q: d.name }" class="dest-card" [style.background]="d.bg">
         <span class="emoji">{{ d.emoji }}</span>
-        <div><h3>{{ d.name }}</h3><p>{{ d.count }} expériences</p></div>
+        <div><h3>{{ d.name }}</h3><p>{{ d.count }} expérience{{ d.count > 1 ? 's' : '' }}</p></div>
       </a>
     }
   </div>
@@ -89,7 +91,7 @@
     <h2>-20% sur votre premier circuit</h2>
     <p>Réservez avant la fin du mois et profitez d’une réduction exclusive sur nos circuits guidés.</p>
   </div>
-  <a href="#" class="cta">Découvrir les offres →</a>
+  <a routerLink="/catalogue" [queryParams]="{ type: 'OFFRE' }" class="cta">Découvrir les offres →</a>
 </section>
 
 <section class="block">

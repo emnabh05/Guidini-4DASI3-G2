@@ -88,7 +88,7 @@ export const SECTIONS: Section[] = [
         img: IMG.carthage,
       },
     ],
-    cta: { title: 'Prêt à partir ?', text: 'Parcourez les circuits disponibles et réservez en quelques clics.', button: 'Voir les offres', link: '/touriste' },
+    cta: { title: 'Prêt à partir ?', text: 'Parcourez les circuits disponibles et réservez en quelques clics.', button: 'Voir les offres', link: '/catalogue' },
   },
   {
     key: 'accommodation',
@@ -120,7 +120,7 @@ export const SECTIONS: Section[] = [
         img: IMG.sahara,
       },
     ],
-    cta: { title: 'Un séjour sur mesure ?', text: 'Associez hébergement, activités et circuits dans une même réservation.', button: 'Explorer', link: '/touriste' },
+    cta: { title: 'Un séjour sur mesure ?', text: 'Associez hébergement, activités et circuits dans une même réservation.', button: 'Explorer', link: '/catalogue' },
   },
   {
     key: 'experiences',
@@ -152,7 +152,7 @@ export const SECTIONS: Section[] = [
         img: IMG.sidi,
       },
     ],
-    cta: { title: 'Choisissez votre expérience', text: 'Des dizaines d’activités vous attendent, notées par les voyageurs.', button: 'Découvrir', link: '/touriste' },
+    cta: { title: 'Choisissez votre expérience', text: 'Des dizaines d’activités vous attendent, notées par les voyageurs.', button: 'Découvrir', link: '/catalogue' },
   },
   {
     key: 'activities',
@@ -184,6 +184,6 @@ export const SECTIONS: Section[] = [
         img: IMG.sidi,
       },
     ],
-    cta: { title: 'Envie de bouger ?', text: 'Filtrez par catégorie et réservez l’activité qui vous ressemble.', button: 'Voir les activités', link: '/touriste' },
+    cta: { title: 'Envie de bouger ?', text: 'Filtrez par catégorie et réservez l’activité qui vous ressemble.', button: 'Voir les activités', link: '/catalogue' },
   },
 ];

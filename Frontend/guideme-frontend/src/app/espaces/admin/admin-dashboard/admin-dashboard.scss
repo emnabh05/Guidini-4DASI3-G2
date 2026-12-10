@@ -17,17 +17,24 @@ b { font-weight: 700; }
   nav button { left: 12px; width: 253px; height: 50px; display: flex; align-items: center; border: 0; border-radius: 12px; background: none; color: #fff; font: inherit; font-size: 16.2px; font-weight: 500; text-align: left; cursor: pointer; transition: background .2s;
     > svg:first-child { position: absolute; left: 25px; width: 28px; height: 28px; }
     > span { position: absolute; white-space: nowrap; letter-spacing: -.3px; }
-    .ch { position: absolute; left: 230px; opacity: .9; }
+    .ch { position: absolute; left: 230px; opacity: .9; transition: transform .2s; &.up { transform: rotate(180deg); } }
     &:hover { background: rgba(255,255,255,.08); }
     &.on { background: linear-gradient(180deg, #2b86f7, #1366dd); box-shadow: 0 5px 14px rgba(19,102,221,.4); } }
+  nav button { transition: background .2s, top .2s; }
+  nav .sub { left: 12px; width: 253px; margin: 0; padding: 0 0 0 52px; list-style: none;
+    li { height: 42px; }
+    button { position: static; width: 100%; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 15px; color: rgba(255,255,255,.85);
+      &::before { content: ''; width: 6px; height: 6px; margin-right: 12px; border-radius: 50%; background: currentColor; opacity: .6; }
+      &:hover { background: rgba(255,255,255,.08); color: #fff; }
+      &.on { background: rgba(255,255,255,.16); box-shadow: none; color: #fff; font-weight: 600; &::before { background: #f59a0c; opacity: 1; } } } }
+  nav .line { transition: top .2s; }
   nav .line { left: 21px; top: 508px; width: 235px; height: 1px; background: rgba(255,255,255,.22); } }
 
 /* ===== Barre du haut ===== */
 .top { left: 277px; top: 0; width: 1395px; height: 71px; background: rgba(250,252,255,.9); box-shadow: 0 1px 0 #e5ecf7; }
 .search { left: 38px; top: 14px; width: 621px; height: 43px; display: flex; align-items: center; gap: 12px; padding: 0 22px; background: #f7faff; border: 1px solid #d6e0f2; border-radius: 999px; color: #0b2a6f;
   svg { width: 22px; height: 22px; } input { flex: 1; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: #0b2a6f; &::placeholder { color: #0b2a6f; opacity: .9; } } }
-.bell { left: 1006px; top: 20px; background: none; border: 0; color: #0b2a6f; svg { width: 31px; height: 31px; display: block; }
-  .dot { position: absolute; top: -1px; right: 0; width: 13px; height: 13px; border-radius: 50%; background: #ff3b30; border: 2px solid #fff; } }
+.bell { left: 1000px; top: 15px; display: block; color: #0b2a6f; }
 .help { left: 1074px; top: 19px; background: none; border: 0; color: #0b2a6f; svg { width: 33px; height: 33px; display: block; } }
 .sep { left: 1131px; top: 19px; width: 1px; height: 36px; background: #dfe6f3; }
 .user { left: 1155px; top: 13px; height: 46px; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: #0b2a6f; text-align: left;

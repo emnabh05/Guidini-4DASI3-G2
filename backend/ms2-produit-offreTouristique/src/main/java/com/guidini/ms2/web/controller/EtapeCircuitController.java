@@ -1,6 +1,8 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.web.dto.EtapeCircuitPublic;
 import com.guidini.ms2.service.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +12,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
+@Tag(name = "Etapes de circuit", description = "Etapes des circuits touristiques")
 @RequestMapping("/api")
 @Transactional
 public class EtapeCircuitController {
@@ -23,9 +26,9 @@ public class EtapeCircuitController {
 
     @GetMapping("/produits/{idProduit}/etapes")
     @Transactional(readOnly = true)
-    public List<EtapeCircuit> consulter(@PathVariable Long idProduit) {
+    public List<EtapeCircuitPublic> consulter(@PathVariable Long idProduit) {
         produitService.consulterPublication(idProduit);
-        return service.consulterEtapes(idProduit);
+        return service.consulterEtapes(idProduit).stream().map(EtapeCircuitPublic::de).toList();
     }
 
     @PostMapping("/produits/{idProduit}/etapes")
@@ -39,13 +42,13 @@ public class EtapeCircuitController {
 
     @GetMapping("/etapes/{idEtape}")
     @Transactional(readOnly = true)
-    public EtapeCircuit consulterEtape(@PathVariable Long idEtape, HttpServletRequest request) {
+    public EtapeCircuitPublic consulterEtape(@PathVariable Long idEtape, HttpServletRequest request) {
         EtapeCircuit etape = service.consulterEtapeParId(idEtape);
         Produit produit = etape.getProduit();
         if (produit.getStatut() != StatutPublication.PUBLIEE) {
             verifierAcces(produit.getIdProduit(), request);
         }
-        return etape;
+        return EtapeCircuitPublic.de(etape);
     }
 
     @PutMapping("/etapes/{idEtape}")

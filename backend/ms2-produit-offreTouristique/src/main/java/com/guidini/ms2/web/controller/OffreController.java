@@ -1,7 +1,11 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.web.dto.*;
+import com.guidini.ms2.service.CataloguePublicService;
 import com.guidini.ms2.service.OffreProduitService;
+import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,25 +14,35 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/offres")
+@Tag(name = "Offres touristiques", description = "Offres touristiques regroupant des produits")
+@RequestMapping("/api/offresTouristiques")
 @Transactional
 public class OffreController {
     private final OffreProduitService service;
+    private final VerificationAgence verificationAgence;
+    private final CataloguePublicService catalogue;
 
-    public OffreController(OffreProduitService service) {
+    public OffreController(OffreProduitService service, VerificationAgence verificationAgence, CataloguePublicService catalogue) {
+        this.catalogue = catalogue;
         this.service = service;
+        this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<OffreProduit> consulterPublications() {
-        return ChargementReponse.offres(service.consulterPublications());
+    public List<OffreProduitPublic> consulterPublications() {
+        return service.consulterPublications().stream().map(OffreProduitPublic::de).toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public OffreProduit consulterPublication(@PathVariable Long id) {
-        return ChargementReponse.offre(service.consulterPublication(id));
+    public OffreProduitPublic consulterPublication(@PathVariable Long id) {
+        return OffreProduitPublic.de(service.consulterPublication(id));
+    }
+
+    @GetMapping("/recherche")
+    public PagePublique<OffreProduitPublic> rechercher(@ModelAttribute RechercheCatalogue recherche) {
+        return catalogue.offres(recherche);
     }
 
     @GetMapping("/mes-publications")
@@ -36,6 +50,13 @@ public class OffreController {
     public List<OffreProduit> consulterMesPublications(HttpServletRequest request) {
         return ChargementReponse.offres(service.consulterParProprietaire(
                 AccesUtilisateur.gestionnaire(request)));
+    }
+
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<OffreProduit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.offres(service.consulterTout());
     }
 
     @GetMapping("/demandes-publication")
@@ -54,7 +75,7 @@ public class OffreController {
 
     @PostMapping
     public ResponseEntity<OffreProduit> creer(@RequestBody OffreProduit donnees, HttpServletRequest request) {
-        OffreProduit cree = service.creerOffre(donnees, AccesUtilisateur.gestionnaire(request));
+        OffreProduit cree = service.creerOffre(donnees, auteur(request));
         return reponseCreation(cree);
     }
 
@@ -68,13 +89,20 @@ public class OffreController {
     @PostMapping("/{id}/dupliquer")
     public ResponseEntity<OffreProduit> dupliquer(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
-        return reponseCreation(service.dupliquerOffre(id, AccesUtilisateur.gestionnaire(request)));
+        return reponseCreation(service.dupliquerOffre(id, auteur(request)));
     }
 
     @PatchMapping("/{id}/archiver")
     public OffreProduit archiver(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
         return ChargementReponse.offre(service.archiverOffre(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> supprimer(@PathVariable Long id, HttpServletRequest request) {
+        verifierAcces(id, request);
+        service.supprimerOffre(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/soumettre")
@@ -109,7 +137,7 @@ public class OffreController {
 
     private ResponseEntity<OffreProduit> reponseCreation(OffreProduit cree) {
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/offres/{id}/gestion").buildAndExpand(cree.getIdOffre()).toUri())
+                .path("/api/offresTouristiques/{id}/gestion").buildAndExpand(cree.getIdOffre()).toUri())
                 .body(ChargementReponse.offre(cree));
     }
 
@@ -126,5 +154,13 @@ public class OffreController {
         verifierAcces(id, request);
         return ChargementReponse.offre(service.retirerProduit(id, idProduit));
     }
-}
 
+    /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
+    private Long auteur(HttpServletRequest request) {
+        Long id = AccesUtilisateur.gestionnaire(request);
+        if (!AccesUtilisateur.estAdmin(request)) {
+            verificationAgence.verifier(id);
+        }
+        return id;
+    }
+}
