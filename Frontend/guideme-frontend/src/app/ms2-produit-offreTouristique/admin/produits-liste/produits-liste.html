@@ -1,0 +1,140 @@
+<div class="crumbs">
+  @if (prestataire) {
+    <a routerLink="/prestataire">Accueil</a> › <b>Mes produits</b>
+  } @else {
+    <a routerLink="/admin">Accueil</a> › <span>Produits & Activités</span> › <b>{{ titre() }}</b>
+  }
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>
+      @if (prestataire) {
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
+      } @else if (estCircuit()) {
+        <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 100-4 2 2 0 000 4zM18 9a2 2 0 100-4 2 2 0 000 4zM6 15V9a4 4 0 014-4h2M18 9v6a4 4 0 01-4 4h-2" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+      }
+      {{ titre() }}
+    </h1>
+    <p>
+      @if (prestataire) {
+        {{ nbParCategorie().TOUS }} produit(s) · créez vos activités et circuits, puis soumettez-les à l’administrateur pour publication
+      } @else {
+        {{ compteurs()['TOUS'] }} élément(s) · {{ estCircuit() ? 'programmes sur plusieurs jours, avec étapes' : 'expériences de quelques heures' }}
+      }
+    </p>
+  </div>
+  <div class="actions">
+    @if (prestataire || !estCircuit()) {
+      <a class="btn" [class.primary]="!prestataire" [routerLink]="[ctx.base, 'produits', 'nouveau']" [queryParams]="{ categorie: 'ACTIVITE' }">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Nouvelle activité
+      </a>
+    }
+    @if (prestataire || estCircuit()) {
+      <a class="btn primary" [routerLink]="[ctx.base, 'produits', 'nouveau']" [queryParams]="{ categorie: 'CIRCUIT' }">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Nouveau circuit
+      </a>
+    }
+  </div>
+</div>
+
+@if (prestataire && (compteurs()['REFUSEE'] ?? 0) > 0 && statut() !== 'REFUSEE') {
+  <div class="alert error" style="margin-bottom: 16px">
+    <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+    <span>{{ compteurs()['REFUSEE'] }} produit(s) refusé(s) par l’administrateur : consultez le motif, corrigez puis soumettez à nouveau.
+      <a href="#" (click)="$event.preventDefault(); statut.set('REFUSEE')"><b>Voir les refus</b></a></span>
+  </div>
+}
+
+<section class="card">
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+      <input class="input" type="search" [placeholder]="prestataire ? 'Rechercher un titre, une destination…' : 'Rechercher un titre, une destination, un prestataire…'"
+        [value]="recherche()" (input)="recherche.set($any($event.target).value)" aria-label="Rechercher" />
+    </div>
+    @if (prestataire) {
+      <div class="tabs">
+        <button type="button" [class.on]="categorieFiltre() === 'TOUS'" (click)="categorieFiltre.set('TOUS')">Tous<span>{{ nbParCategorie().TOUS }}</span></button>
+        <button type="button" [class.on]="categorieFiltre() === 'ACTIVITE'" (click)="categorieFiltre.set('ACTIVITE')">Activités<span>{{ nbParCategorie().ACTIVITE }}</span></button>
+        <button type="button" [class.on]="categorieFiltre() === 'CIRCUIT'" (click)="categorieFiltre.set('CIRCUIT')">Circuits<span>{{ nbParCategorie().CIRCUIT }}</span></button>
+      </div>
+    }
+    <div class="tabs" role="tablist">
+      <button type="button" [class.on]="statut() === 'TOUS'" (click)="statut.set('TOUS')">Tous statuts<span>{{ compteurs()['TOUS'] }}</span></button>
+      @for (s of statuts; track s.value) {
+        <button type="button" [class.on]="statut() === s.value" (click)="statut.set(s.value)">{{ s.label }}<span>{{ compteurs()[s.value] ?? 0 }}</span></button>
+      }
+    </div>
+    <div class="count">{{ liste().length }} résultat(s)</div>
+  </div>
+
+  @if (liste().length) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ prestataire ? 'Produit' : estCircuit() ? 'Circuit' : 'Activité' }}</th>
+            @if (prestataire) { <th>Type</th> }
+            <th>Durée</th>
+            @if (estCircuit()) { <th>Étapes</th> }
+            <th>Prix adulte</th>
+            <th>Capacité</th>
+            <th>Statut</th>
+            <th class="r">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of liste(); track p.idProduit) {
+            <tr>
+              <td>
+                <div class="prod">
+                  @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" alt="" /> } @else { <span class="ph"></span> }
+                  <div>
+                    <a [routerLink]="lien(p)">{{ p.titre || 'Sans titre' }}</a>
+                    <small><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>{{ p.destination || '—' }}@if (!prestataire) { · {{ p.prestataire || '—' }} }</small>
+                  </div>
+                </div>
+              </td>
+              @if (prestataire) { <td><span class="badge" [class]="p.categorie">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span></td> }
+              <td class="nw">{{ dureeLabel(p) }}</td>
+              @if (estCircuit()) { <td>{{ p.etapes.length }}</td> }
+              <td class="money">{{ p.prixAdulte != null ? p.prixAdulte + ' TND' : '—' }}</td>
+              <td class="nw">{{ p.capaciteMax ? (p.capaciteMin ?? 1) + '–' + p.capaciteMax + ' pers.' : '—' }}</td>
+              <td><span class="badge" [class]="p.statut">{{ statutLabel(p.statut) }}</span></td>
+              <td>
+                <div class="row-actions">
+                  @if (!prestataire && p.statut === 'EN_ATTENTE') {
+                    <a class="btn sm blue" [routerLink]="lien(p)">Examiner</a>
+                  } @else if (prestataire && modifiable(p.statut)) {
+                    <button type="button" class="btn sm blue" (click)="soumettre(p)">Soumettre</button>
+                  } @else {
+                    <a class="btn sm" [routerLink]="lien(p)">Consulter</a>
+                  }
+                  @if (modifiable(p.statut)) {
+                    <a class="btn sm icon" [routerLink]="lien(p, 'modifier')" title="Modifier" aria-label="Modifier"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></a>
+                  }
+                  <button type="button" class="btn sm icon" (click)="dupliquer(p)" title="Dupliquer" aria-label="Dupliquer"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg></button>
+                  @if (p.statut !== 'ARCHIVEE') {
+                    <button type="button" class="btn sm icon danger" (click)="archiver(p)" title="Archiver" aria-label="Archiver"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg></button>
+                  }
+                  @if (supprimable(p.statut)) {
+                    <button type="button" class="btn sm icon danger" (click)="supprimer(p)" title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="empty">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
+      <b>Aucun résultat</b>
+      Modifiez la recherche ou les filtres, ou créez un nouveau produit.
+    </div>
+  }
+</section>

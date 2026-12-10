@@ -1,27 +1,38 @@
 package com.guidini.ms2.web.controller;
 
+import com.guidini.ms2.client.*;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.repository.*;
+import feign.FeignException;
+import feign.Request;
+import feign.RequestTemplate;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import java.util.Map;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:controleurs;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.jpa.open-in-view=false"
+        "spring.jpa.open-in-view=false",
+        "eureka.client.enabled=false",
+        "ms2.kafka.publication.enabled=false"
 })
 class ControleursTest {
     @Autowired WebApplicationContext context;
     @Autowired ProduitRepository produits;
     @Autowired OffreProduitRepository offres;
+    @MockitoBean Ms1Client ms1;
     private MockMvc mvc;
 
     @BeforeEach
@@ -29,14 +40,60 @@ class ControleursTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
         offres.deleteAll();
         produits.deleteAll();
+        when(ms1.utilisateur(anyLong())).thenReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "ACTIF"));
+        when(ms1.prestataire(anyLong())).thenReturn(new PrestataireMs1(1L, "Agence Test"));
+    }
+
+    private FeignException erreurMs1(int status) {
+        Request requete = Request.create(Request.HttpMethod.GET, "/api/utilisateurs/1", Map.of(), null,
+                new RequestTemplate());
+        return FeignException.errorStatus("Ms1Client", feign.Response.builder()
+                .status(status).request(requete).headers(Map.of()).build());
+    }
+
+    private void creationActivite(String role, int attendu) throws Exception {
+        mvc.perform(post("/api/produits").with(acteur(1, role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categorie\":\"ACTIVITE\",\"titre\":\"Plongee\"}"))
+                .andExpect(status().is(attendu));
+    }
+
+    @Test
+    void creationRefuseeSiAgenceAbsenteOuInactiveDansMs1() throws Exception {
+        when(ms1.utilisateur(1L)).thenReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "EN_ATTENTE_VALIDATION"));
+        creationActivite("PRESTATAIRE", 403);
+        when(ms1.utilisateur(1L)).thenReturn(new UtilisateurMs1(1L, "TOURISTE", "ACTIF"));
+        creationActivite("PRESTATAIRE", 403);
+        when(ms1.utilisateur(1L)).thenReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "ACTIF"));
+        doThrow(erreurMs1(404)).when(ms1).prestataire(1L);
+        creationActivite("PRESTATAIRE", 403);
+        Assertions.assertEquals(0, produits.count());
+    }
+
+    @Test
+    void creationImpossibleSiMs1NeRepondPas() throws Exception {
+        doThrow(erreurMs1(503)).when(ms1).utilisateur(1L);
+        creationActivite("PRESTATAIRE", 503);
+        Assertions.assertEquals(0, produits.count());
+    }
+
+    @Test
+    void actuatorExposeLaSanteEtLeStockageDesImages() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(jsonPath("$.components.stockageImages.status").value("UP"));
+    }
+
+    @Test
+    void adminCreeSansVerificationAgence() throws Exception {
+        creationActivite("ADMIN", 201);
+        verifyNoInteractions(ms1);
     }
 
     private RequestPostProcessor acteur(long id, String role) {
-        return request -> {
-            request.setUserPrincipal(() -> Long.toString(id));
-            request.addUserRole(role);
-            return request;
-        };
+        return request -> { request.addHeader("X-User-Id", Long.toString(id)); request.addHeader("X-User-Role", role); return request; };
     }
 
     private Produit produit(StatutPublication statut) {
@@ -116,7 +173,7 @@ class ControleursTest {
     @Test
     void offreChargeProduitsEtEtapesSansSessionOuvertePendantJson() throws Exception {
         Produit p = produit(StatutPublication.PUBLIEE);
-        mvc.perform(post("/api/offres").with(acteur(1, "PRESTATAIRE"))
+        mvc.perform(post("/api/offresTouristiques").with(acteur(1, "PRESTATAIRE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Pack\",\"produits\":[{\"idProduit\":" + p.getIdProduit() + "}]}"))
                 .andExpect(status().isCreated())

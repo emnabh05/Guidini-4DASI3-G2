@@ -1,0 +1,63 @@
+<ng-template #icone let-nom>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path [attr.d]="icones[nom]" />
+  </svg>
+</ng-template>
+
+@if (section() === "invitations") {
+  <section class="panneau">
+    <div class="panneau-titre">
+      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.enAttente() }})</h2>
+      @if (lienVisible()) {
+        <a routerLink="/professionnel/invitations" class="lien-action">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
+      }
+    </div>
+    @for (mission of etat.invitations(); track mission.invitationId) {
+      <article class="invitation">
+        <img [src]="mission.image" alt="" />
+        <div class="invitation-texte">
+          <h3>Invitation – {{ mission.titre }}</h3>
+          <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />{{ mission.dates }}</p>
+        </div>
+        <div class="invitation-actions">
+          @if (mission.tarifInvitation !== null) { <span class="tarif">{{ etat.montant(mission.tarifInvitation) }}</span> }
+          @if (mission.statutInvitation !== 'EN_ATTENTE') {
+            <span class="statut" [class.refuse]="mission.statutInvitation === 'REFUSEE'">{{ mission.statutInvitation }}</span>
+          } @else {
+            <div class="repondre">
+              <button type="button" class="accepter" (click)="etat.ouvrir(mission, 'accepter')"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'check' }" />Accepter</button>
+              <button type="button" class="refuser" [disabled]="etat.enCours()" (click)="etat.refuser(mission.invitationId)"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'close' }" />Refuser</button>
+            </div>
+          }
+        </div>
+      </article>
+    }
+  </section>
+} @else {
+  <section class="panneau">
+    <div class="panneau-titre">
+      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />Mes offres de prestation</h2>
+      @if (lienVisible()) {
+        <a routerLink="/professionnel/offres" class="lien-action" [class.lien-bleu]="detailOffre()">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
+      }
+    </div>
+    @if (offresEtat.publiees()[0]; as offre) {
+    <article class="offre">
+      <span class="avatar avatar-offre" aria-hidden="true">AB</span>
+      <div class="offre-texte">
+        <h3>{{ offre.titre }}</h3>
+        @if (detailOffre()) {
+          <p>{{ offre.description }}</p>
+        } @else {
+          <span class="tarif">{{ etat.montant(offre.tarif) }} / jour</span>
+        }
+      </div>
+      @if (detailOffre()) { <span class="tarif">{{ etat.montant(offre.tarif) }} / jour</span> }
+      <span class="statut">Publiée</span>
+    </article>
+    } @else {
+      <p class="offre">Aucune offre publiée.</p>
+    }
+  </section>
+}

@@ -5,6 +5,7 @@ import com.guideme.ms4missionsoffers.domain.Mission;
 import com.guideme.ms4missionsoffers.domain.StatutOffre;
 import com.guideme.ms4missionsoffers.exception.RessourceIntrouvableException;
 import com.guideme.ms4missionsoffers.repository.OffrePrestationRepository;
+import com.guideme.ms4missionsoffers.web.dto.OffreDemande;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,22 +29,21 @@ public class OffrePrestationService {
     }
 
     @Transactional
-    public OffrePrestation creer(OffrePrestation saisie) {
+    public OffrePrestation creer(OffreDemande saisie, long professionnelId) {
         valider(saisie);
-        if (saisie.getPrestataireId() == null || saisie.getPrestataireId() <= 0) {
-            throw new IllegalArgumentException("Le professionnel est obligatoire.");
-        }
-        OffrePrestation offre = new OffrePrestation(saisie.getPrestataireId(), saisie.getTarifPropose(), saisie.getMessage());
-        offre.definirDisponibilite(saisie);
+        OffrePrestation offre = new OffrePrestation(professionnelId, saisie.tarifPropose(), saisie.message());
+        offre.definirDisponibilite(saisie.services(), saisie.localisation(), saisie.langue(),
+                saisie.typePrestation(), saisie.disponibleDu(), saisie.disponibleAu());
         return repository.save(offre);
     }
 
     @Transactional
-    public OffrePrestation modifier(Long id, OffrePrestation saisie) {
+    public OffrePrestation modifier(Long id, OffreDemande saisie) {
         valider(saisie);
         OffrePrestation entite = rechercher(id);
-        entite.modifier(saisie.getTarifPropose(), saisie.getMessage());
-        entite.definirDisponibilite(saisie);
+        entite.modifier(saisie.tarifPropose(), saisie.message());
+        entite.definirDisponibilite(saisie.services(), saisie.localisation(), saisie.langue(),
+                saisie.typePrestation(), saisie.disponibleDu(), saisie.disponibleAu());
         return entite;
     }
 
@@ -58,15 +58,15 @@ public class OffrePrestationService {
                 mission.getDateDebut(), mission.getDateFin());
     }
 
-    private void valider(OffrePrestation saisie) {
-        if (saisie.getServices() == null || saisie.getServices().isBlank()
-                || saisie.getLocalisation() == null || saisie.getLocalisation().isBlank()
-                || saisie.getLangue() == null || saisie.getLangue().isBlank()
-                || saisie.getTypePrestation() == null || saisie.getDisponibleDu() == null
-                || saisie.getDisponibleAu() == null || saisie.getDisponibleAu().isBefore(saisie.getDisponibleDu())) {
+    private void valider(OffreDemande saisie) {
+        if (saisie.services() == null || saisie.services().isBlank()
+                || saisie.localisation() == null || saisie.localisation().isBlank()
+                || saisie.langue() == null || saisie.langue().isBlank()
+                || saisie.typePrestation() == null || saisie.disponibleDu() == null
+                || saisie.disponibleAu() == null || saisie.disponibleAu().isBefore(saisie.disponibleDu())) {
             throw new IllegalArgumentException("Renseigne les services, la localisation, la langue, le type et les disponibilités.");
         }
-        if (saisie.getTarifPropose() == null || saisie.getTarifPropose().signum() < 0) {
+        if (saisie.tarifPropose() == null || saisie.tarifPropose().signum() < 0) {
             throw new IllegalArgumentException("Le tarif proposé doit être positif ou nul.");
         }
     }

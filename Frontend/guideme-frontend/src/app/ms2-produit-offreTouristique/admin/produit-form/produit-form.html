@@ -1,0 +1,360 @@
+<div class="crumbs">
+  <a [routerLink]="prestataire ? '/prestataire' : '/admin'">Accueil</a> ›
+  <a [routerLink]="listeRetour">{{ prestataire ? 'Mes produits' : estCircuit ? 'Circuits' : 'Activités' }}</a> ›
+  <b>{{ edition ? 'Modifier' : 'Créer' }}</b>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>
+      <svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></svg>
+      {{ edition ? 'Modifier « ' + (p.titre || 'sans titre') + ' »' : (estCircuit ? 'Créer un circuit' : 'Créer une activité') }}
+    </h1>
+    @if (edition) { <p>Statut actuel : <span class="badge" [class]="p.statut">{{ statutLabel(p.statut) }}</span></p> }
+  </div>
+</div>
+
+@if (verrouille) {
+  <div class="alert warn mb">
+    <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+    Ce produit est « {{ statutLabel(p.statut) }} » : seuls les brouillons et les produits refusés sont modifiables (règle MS2).
+    Dupliquez-le pour créer une nouvelle version.
+  </div>
+}
+@if (p.statut === 'REFUSEE' && p.motifRefus) {
+  <div class="alert error mb">
+    <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+    <span><b>Refusé par l’administrateur :</b> {{ p.motifRefus }} Corrigez puis soumettez à nouveau.</span>
+  </div>
+}
+
+<div class="layout">
+  <fieldset class="main" [disabled]="verrouille">
+    <!-- Type -->
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>Type de produit</h2></div>
+      <div class="card-b">
+        @if (typeImpose) {
+          <span class="badge" [class]="p.categorie">{{ estCircuit ? 'Circuit' : 'Activité' }}</span>
+        } @else {
+          <div class="choice">
+            <button type="button" [class.on]="!estCircuit" (click)="changerCategorie('ACTIVITE')" [disabled]="edition">
+              <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+              <span><b>Activité</b><small>Une expérience de quelques heures (visite, excursion, randonnée…)</small></span>
+            </button>
+            <button type="button" [class.on]="estCircuit" (click)="changerCategorie('CIRCUIT')" [disabled]="edition">
+              <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 100-4 2 2 0 000 4zM18 9a2 2 0 100-4 2 2 0 000 4zM6 15V9a4 4 0 014-4h2M18 9v6a4 4 0 01-4 4h-2" /></svg>
+              <span><b>Circuit</b><small>Un programme sur plusieurs jours, avec des étapes</small></span>
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Informations générales -->
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 110 18 9 9 0 010-18zM12 11v6M12 7.5h.01" /></svg>Informations générales</h2></div>
+      <div class="card-b grid">
+        <div class="field c8">
+          <label for="titre">Titre <em>*</em></label>
+          <input id="titre" class="input" [class.invalid]="invalide('titre')" [(ngModel)]="p.titre" name="titre"
+            [placeholder]="estCircuit ? 'Ex : Circuit Sud tunisien – 3 jours' : 'Ex : Visite guidée de Carthage'" />
+        </div>
+        <div class="field c4">
+          <label for="sc">Sous-catégorie</label>
+          <input id="sc" class="input" [(ngModel)]="p.sousCategorie" name="sc" list="sous-cat" placeholder="Ex : Visite culturelle" />
+          <datalist id="sous-cat">
+            <option value="Visite culturelle"></option><option value="Désert"></option><option value="Randonnée"></option>
+            <option value="Plage & mer"></option><option value="Atelier"></option><option value="Gastronomie"></option>
+          </datalist>
+        </div>
+        <div class="field c6">
+          <label for="dest">Destination <em>*</em></label>
+          <input id="dest" class="input" [class.invalid]="invalide('destination')" [(ngModel)]="p.destination" name="dest" placeholder="Ex : Carthage" />
+        </div>
+        <div class="field c6">
+          <label for="adr">Adresse</label>
+          <input id="adr" class="input" [(ngModel)]="p.adresse" name="adr" placeholder="Ex : Site archéologique de Carthage, Tunis" />
+        </div>
+        @if (!estCircuit) {
+          <!-- Pour un circuit, le départ est donné par « Lieu de départ ». -->
+          <div class="field">
+            <label for="rdv">Point de rendez-vous</label>
+            <input id="rdv" class="input" [(ngModel)]="p.pointRendezVous" name="rdv" maxlength="255"
+              placeholder="Ex : Devant l’entrée des thermes d’Antonin, 9h00" />
+            <span class="hint">Où les participants retrouvent le guide au début de l’activité.</span>
+          </div>
+        }
+        <div class="field">
+          <label for="desc">Description <em>*</em></label>
+          <textarea id="desc" class="input" [class.invalid]="invalide('description')" [(ngModel)]="p.description" name="desc" maxlength="2000"
+            placeholder="Décrivez l’activité ou le circuit : lieux visités, expérience, points forts…"></textarea>
+          <span class="hint right">{{ p.description.length }} / 2000</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Organisation -->
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>Organisation et capacité</h2></div>
+      <div class="card-b grid">
+        @if (estCircuit) {
+          <div class="field c3">
+            <label for="jours">Durée (jours) <em>*</em></label>
+            <input id="jours" class="input" [class.invalid]="invalide('duree')" type="number" min="1" [(ngModel)]="p.dureeJours" name="jours" />
+          </div>
+          <div class="field c3">
+            <label for="dep">Lieu de départ</label>
+            <input id="dep" class="input" [(ngModel)]="p.lieuDepart" name="dep" placeholder="Ex : Tozeur" />
+          </div>
+          <div class="field c3">
+            <label for="arr">Lieu d’arrivée</label>
+            <input id="arr" class="input" [(ngModel)]="p.lieuArrivee" name="arr" placeholder="Ex : Douz" />
+          </div>
+          <div class="field c3">
+            <label for="km">Distance totale</label>
+            <div class="suffix"><input id="km" class="input" type="number" min="0" step="0.1" [(ngModel)]="p.distanceKm" name="km" /><span>km</span></div>
+          </div>
+          <div class="field c6">
+            <label for="tr">Transport</label>
+            <input id="tr" class="input" [(ngModel)]="p.transport" name="tr" list="transports" placeholder="Ex : 4x4, minibus climatisé" />
+            <datalist id="transports"><option value="4x4"></option><option value="Minibus climatisé"></option><option value="Bus"></option><option value="À pied"></option></datalist>
+          </div>
+        } @else {
+          <div class="field c6">
+            <span class="lbl">Durée <em>*</em></span>
+            <div class="duree">
+              <div class="suffix"><input class="input" [class.invalid]="invalide('duree')" type="number" min="0" [ngModel]="heures" (ngModelChange)="setDuree($event, minutes)" name="h" aria-label="Heures" /><span>h</span></div>
+              <div class="suffix"><input class="input" type="number" min="0" max="59" step="15" [ngModel]="minutes" (ngModelChange)="setDuree(heures, $event)" name="m" aria-label="Minutes" /><span>min</span></div>
+            </div>
+          </div>
+        }
+        <div class="field c6">
+          <label for="diff">Niveau de difficulté</label>
+          <select id="diff" class="input" [(ngModel)]="p.niveauDifficulte" name="diff">
+            @for (d of difficultes; track d) { <option [value]="d">{{ d }}</option> }
+          </select>
+        </div>
+        <div class="field c4">
+          <label for="cmin">Capacité minimum</label>
+          <div class="suffix"><input id="cmin" class="input" type="number" min="1" [(ngModel)]="p.capaciteMin" name="cmin" /><span>pers.</span></div>
+        </div>
+        <div class="field c4">
+          <label for="cmax">Capacité maximum <em>*</em></label>
+          <div class="suffix"><input id="cmax" class="input" [class.invalid]="invalide('capaciteMax')" type="number" min="1" [(ngModel)]="p.capaciteMax" name="cmax" /><span>pers.</span></div>
+        </div>
+        <div class="field c4">
+          <label for="age">Âge minimum</label>
+          <div class="suffix"><input id="age" class="input" type="number" min="0" [(ngModel)]="p.ageMinimum" name="age" placeholder="Aucun" /><span>ans</span></div>
+        </div>
+        <div class="field c8">
+          <span class="lbl">Langues parlées</span>
+          <div class="chips">
+            @for (l of langues; track l) {
+              <button type="button" [class.on]="languesChoisies.includes(l)" (click)="basculerLangue(l)">{{ l }}</button>
+            }
+          </div>
+        </div>
+        <div class="field c4">
+          <span class="lbl">Accessibilité</span>
+          <label class="switch"><input type="checkbox" [(ngModel)]="p.accessiblePMR" name="pmr" /> Accessible PMR</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tarifs -->
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>Tarification</h2></div>
+      <div class="card-b grid">
+        <div class="field c6">
+          <label for="pa">Prix adulte <em>*</em></label>
+          <div class="suffix"><input id="pa" class="input" [class.invalid]="invalide('prixAdulte')" type="number" min="0" step="0.01" [(ngModel)]="p.prixAdulte" name="pa" /><span>TND</span></div>
+        </div>
+        <div class="field c6">
+          <label for="pe">Prix enfant</label>
+          <div class="suffix"><input id="pe" class="input" type="number" min="0" step="0.01" [(ngModel)]="p.prixEnfant" name="pe" /><span>TND</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Étapes -->
+    @if (estCircuit) {
+      <section class="card">
+        <div class="card-h">
+          <h2><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>Étapes du circuit <em class="req">*</em></h2>
+          <span class="end muted">{{ p.etapes.length }} étape(s)</span>
+        </div>
+        <div class="card-b">
+          <div class="alert info mb">
+            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 110 18 9 9 0 010-18zM12 11v6M12 7.5h.01" /></svg>
+            Au moins une étape est obligatoire pour soumettre un circuit. Le jour d’une étape ne peut pas dépasser la durée du circuit.
+          </div>
+
+          <div class="timeline">
+            @for (j of jours; track j) {
+              <div class="day">
+                <span class="day-tag">Jour {{ j }}</span>
+                @for (e of etapesDuJour(j); track e; let first = $first; let last = $last) {
+                  <div class="step">
+                    <div class="step-main">
+                      <b>{{ e.ordre }}. {{ e.lieu }}</b>
+                      <small>
+                        @if (e.heureDebut) { 🕘 {{ e.heureDebut }}{{ e.heureFin ? ' – ' + e.heureFin : '' }} }
+                        @if (e.distanceKm) { · {{ e.distanceKm }} km }
+                      </small>
+                      @if (e.description) { <p>{{ e.description }}</p> }
+                    </div>
+                    <div class="step-act">
+                      <button type="button" class="btn sm icon" (click)="deplacerEtape(e, -1)" [disabled]="first" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
+                      <button type="button" class="btn sm icon" (click)="deplacerEtape(e, 1)" [disabled]="last" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
+                      <button type="button" class="btn sm icon danger" (click)="supprimerEtape(e)" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="muted none">Aucune étape ce jour-là.</p>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="add-step">
+            <h3>Ajouter une étape</h3>
+            <div class="grid">
+              <div class="field c3">
+                <label for="ej">Jour</label>
+                <select id="ej" class="input" [ngModel]="etape.numeroJour" (ngModelChange)="changerJourEtape($event)" name="ej">
+                  @for (j of jours; track j) { <option [ngValue]="j">Jour {{ j }}</option> }
+                </select>
+              </div>
+              <div class="field c6">
+                <label for="el">Lieu <em>*</em></label>
+                <input id="el" class="input" [(ngModel)]="etape.lieu" name="el" placeholder="Ex : Médina de Tozeur" (keydown.enter)="$event.preventDefault(); ajouterEtape()" />
+              </div>
+              <div class="field c3">
+                <label for="ed">Distance</label>
+                <div class="suffix"><input id="ed" class="input" type="number" min="0" [(ngModel)]="etape.distanceKm" name="ed" /><span>km</span></div>
+              </div>
+              <div class="field c3">
+                <label for="eh1">Début</label>
+                <input id="eh1" class="input" type="time" [(ngModel)]="etape.heureDebut" name="eh1" />
+              </div>
+              <div class="field c3">
+                <label for="eh2">Fin</label>
+                <input id="eh2" class="input" type="time" [(ngModel)]="etape.heureFin" name="eh2" />
+              </div>
+              <div class="field c6">
+                <label for="edesc">Description</label>
+                <input id="edesc" class="input" [(ngModel)]="etape.description" name="edesc" placeholder="Ce que les voyageurs y font" />
+              </div>
+            </div>
+            <button type="button" class="btn blue add" (click)="ajouterEtape()">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Ajouter l’étape
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- Médias et conditions -->
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z" /><path d="M4 15l4-4 5 5 3-3 4 4" /><circle cx="15" cy="9" r="1.5" /></svg>Photo et conditions</h2></div>
+      <div class="card-b grid">
+        <div class="field">
+          <span class="lbl">Photo principale</span>
+          <div class="pics">
+            @for (img of vignettes; track img) {
+              <span class="pic">
+                <button type="button" [class.on]="p.imagePrincipale === img" (click)="p.imagePrincipale = img" [attr.aria-label]="'Choisir la photo ' + ($index + 1)">
+                  <img [src]="img" alt="" />
+                </button>
+                @if (p.imagePrincipale === img) {
+                  <button type="button" class="suppr" (click)="p.imagePrincipale = ''" aria-label="Supprimer la photo" title="Supprimer la photo">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                  </button>
+                }
+              </span>
+            }
+            <input class="input" [(ngModel)]="p.imagePrincipale" name="img" placeholder="… ou collez l’URL d’une image" />
+          </div>
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px">
+            <input #fichier type="file" accept="image/*" hidden (change)="importer(fichier)" />
+            <button type="button" class="btn blue" [disabled]="envoi()" (click)="fichier.click()">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg> {{ envoi() ? 'Envoi en cours…' : 'Importer une image' }}
+            </button>
+            <small>Les grandes photos sont réduites automatiquement.</small>
+          </div>
+          @if (erreurImage(); as message) { <small role="alert" style="color: #d93025">{{ message }}</small> }
+        </div>
+        <div class="field c6">
+          <label for="inc">Inclus</label>
+          <textarea id="inc" class="input" [(ngModel)]="p.inclus" name="inc" placeholder="Ex : Guide, billets d’entrée, déjeuner"></textarea>
+        </div>
+        <div class="field c6">
+          <label for="ninc">Non inclus</label>
+          <textarea id="ninc" class="input" [(ngModel)]="p.nonInclus" name="ninc" placeholder="Ex : Transport depuis l’hôtel, pourboires"></textarea>
+        </div>
+        <div class="field c6">
+          <label for="eq">Équipement conseillé</label>
+          <textarea id="eq" class="input" [(ngModel)]="p.equipement" name="eq" placeholder="Ex : Chaussures de marche, eau"></textarea>
+        </div>
+        <div class="field c6">
+          <label for="cond">Conditions d’annulation</label>
+          <textarea id="cond" class="input" [(ngModel)]="p.conditions" name="cond" placeholder="Ex : Annulation gratuite jusqu’à 24 h avant"></textarea>
+        </div>
+      </div>
+    </section>
+  </fieldset>
+
+  <!-- Colonne de droite : aperçu + actions -->
+  <aside class="side">
+    <section class="card preview">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Aperçu <small class="muted">(en temps réel)</small></h2></div>
+      <div class="pv-img">
+        @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" alt="" /> }
+        <span class="badge" [class]="p.categorie">{{ estCircuit ? 'Circuit' : 'Activité' }}</span>
+      </div>
+      <div class="card-b">
+        <h3>{{ p.titre || (estCircuit ? 'Titre du circuit' : 'Titre de l’activité') }}</h3>
+        <p class="pv-loc">📍 {{ p.destination || 'Destination' }}</p>
+        <p class="pv-desc">{{ p.description || 'La description apparaîtra ici.' }}</p>
+        <div class="pv-facts">
+          <span>🕘 {{ dureeLabel(p) }}</span>
+          <span>👥 {{ p.capaciteMax ? p.capaciteMax + ' pers. max' : '—' }}</span>
+          @if (p.accessiblePMR) { <span>♿ Accessible PMR</span> }
+          @if (estCircuit) { <span>📌 {{ p.etapes.length }} étape(s)</span> }
+        </div>
+        @if (p.langues) { <p class="pv-lang">🌐 {{ p.langues }}</p> }
+        <div class="pv-price">
+          <div><b>{{ p.prixAdulte ?? '—' }} TND</b><small>Adulte</small></div>
+          <div><b>{{ p.prixEnfant ?? '—' }} TND</b><small>Enfant</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card actions-box">
+      <div class="card-b">
+        @if (erreur()) {
+          <div class="alert error">
+            <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+            {{ erreur() }}
+          </div>
+        }
+        @if (prestataire) {
+          <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
+          </button>
+        } @else if (publicationDirecte) {
+          <button type="button" class="btn primary" (click)="ajouter()" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
+          </button>
+        }
+        <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
+          <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
+        </button>
+        <a class="btn" [routerLink]="annuler">Annuler</a>
+        <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour {{ prestataire ? 'la soumission' : 'la publication' }}. Un brouillon peut rester incomplet.
+          @if (prestataire) { Après soumission, l’administrateur valide votre produit avant qu’il soit visible par les touristes. }</p>
+      </div>
+    </section>
+  </aside>
+</div>

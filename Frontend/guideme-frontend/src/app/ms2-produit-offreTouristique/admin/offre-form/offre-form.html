@@ -1,0 +1,148 @@
+<div class="crumbs">
+  <a [routerLink]="prestataire ? '/prestataire' : '/admin'">Accueil</a> › <a [routerLink]="retour">Offres touristiques</a> ›
+  <b>{{ edition ? (verrouille ? 'Consulter' : 'Modifier') : 'Créer' }}</b>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>
+      <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>
+      {{ edition ? o.titre || 'Offre sans titre' : 'Créer une offre touristique' }}
+    </h1>
+    @if (edition) { <p>Statut : <span class="badge" [class]="statutActuel">{{ statutLabel(statutActuel) }}</span></p> }
+  </div>
+</div>
+
+@if (verrouille && statutActuel !== 'EN_ATTENTE') {
+  <div class="alert warn mb"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+    Cette offre est « {{ statutLabel(statutActuel) }} » : elle n’est plus modifiable. Dupliquez-la depuis la liste pour en créer une nouvelle version.</div>
+}
+@if (o.statut === 'REFUSEE' && o.motifRefus) {
+  <div class="alert error mb"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+    <span><b>Motif du refus :</b> {{ o.motifRefus }}</span></div>
+}
+
+<div class="layout">
+  <fieldset class="main" [disabled]="verrouille">
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 110 18 9 9 0 010-18zM12 11v6M12 7.5h.01" /></svg>Informations de l’offre</h2></div>
+      <div class="card-b grid">
+        <div class="field">
+          <label for="t">Titre <em>*</em></label>
+          <input id="t" class="input" [(ngModel)]="o.titre" placeholder="Ex : Offre Découverte Tunisie" />
+        </div>
+        <div class="field">
+          <label for="d">Description <em>*</em></label>
+          <textarea id="d" class="input" [(ngModel)]="o.description" placeholder="Ce que comprend l’offre et pour qui elle est pensée"></textarea>
+        </div>
+        <div class="field c4">
+          <label for="pg">Prix global <em>*</em></label>
+          <div class="suffix"><input id="pg" class="input" type="number" min="0" step="0.01" [(ngModel)]="o.prixGlobal" /><span>TND</span></div>
+        </div>
+        <div class="field c4">
+          <label for="dd">Valable du <em>*</em></label>
+          <input id="dd" class="input" type="date" [(ngModel)]="o.dateDebut" />
+        </div>
+        <div class="field c4">
+          <label for="df">au <em>*</em></label>
+          <input id="df" class="input" type="date" [(ngModel)]="o.dateFin" [min]="o.dateDebut" />
+        </div>
+        <div class="field c6">
+          <label for="inc">Inclus</label>
+          <textarea id="inc" class="input" [(ngModel)]="o.inclus" placeholder="Ex : Transferts, hébergement 2 nuits"></textarea>
+        </div>
+        <div class="field c6">
+          <label for="ninc">Non inclus</label>
+          <textarea id="ninc" class="input" [(ngModel)]="o.nonInclus" placeholder="Ex : Vols, assurance"></textarea>
+        </div>
+        <div class="field">
+          <label for="cond">Conditions</label>
+          <textarea id="cond" class="input" [(ngModel)]="o.conditions" placeholder="Ex : Réservation 7 jours à l’avance, annulation gratuite 48 h avant"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h2><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>Produits inclus <em class="req">*</em></h2>
+        <span class="end muted">{{ o.produitIds.length }} sélectionné(s)</span>
+      </div>
+      <div class="card-b">
+        <div class="search mb">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+          <input class="input" type="search" placeholder="Rechercher une activité ou un circuit…" [value]="recherche()" (input)="recherche.set($any($event.target).value)" />
+        </div>
+        <div class="pick">
+          @for (p of candidats(); track p.idProduit) {
+            <label class="pick-item" [class.on]="o.produitIds.includes(p.idProduit)">
+              <input type="checkbox" [checked]="o.produitIds.includes(p.idProduit)" (change)="basculer(p)" />
+              @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" alt="" /> } @else { <span class="ph"></span> }
+              <span class="txt">
+                <b>{{ p.titre }}</b>
+                <small><span class="badge" [class]="p.categorie">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span> {{ p.destination }} · {{ dureeLabel(p) }}@if (p.prestataire !== o.prestataire) { · {{ p.prestataire }} }</small>
+              </span>
+              <span class="money">{{ p.prixAdulte ?? '—' }} TND</span>
+              @if (p.statut !== 'PUBLIEE') { <span class="badge" [class]="p.statut">{{ statutLabel(p.statut) }}</span> }
+            </label>
+          } @empty {
+            <p class="muted">Aucun produit ne correspond.</p>
+          }
+        </div>
+      </div>
+    </section>
+  </fieldset>
+
+  <aside class="side">
+    <section class="card">
+      <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" /></svg>Récapitulatif</h2></div>
+      <div class="card-b recap">
+        @for (p of choisis; track p.idProduit) {
+          <div class="line"><span>{{ p.titre }}</span><b>{{ p.prixAdulte ?? 0 }} TND</b></div>
+        } @empty {
+          <p class="muted">Cochez au moins un produit.</p>
+        }
+        @if (choisis.length) {
+          <div class="line total"><span>Prix séparés</span><b>{{ prixSepare }} TND</b></div>
+          <div class="line global"><span>Prix de l’offre</span><b>{{ o.prixGlobal ?? '—' }} TND</b></div>
+          @if (economie; as e) { <div class="save">Économie pour le voyageur : <b>{{ e.montant }} TND (−{{ e.pct }} %)</b></div> }
+        }
+        @if (o.dateDebut && o.dateFin) {
+          <p class="period">Valable du {{ o.dateDebut | date: 'dd/MM/yyyy' }} au {{ o.dateFin | date: 'dd/MM/yyyy' }}</p>
+        }
+        @if (nonPublies.length) {
+          <div class="alert warn"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+            {{ nonPublies.length }} produit(s) non publié(s) : l’offre peut être enregistrée en brouillon, mais pas {{ prestataire ? 'soumise' : 'publiée' }}.</div>
+        }
+      </div>
+    </section>
+
+    <section class="card actions-box">
+      <div class="card-b">
+        @if (statutActuel === 'EN_ATTENTE' && edition && prestataire) {
+          <div class="alert warn"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
+            En attente de validation par l’administrateur.</div>
+        } @else if (statutActuel === 'EN_ATTENTE' && edition) {
+          <b>Demande de publication</b>
+          <textarea class="input" rows="3" placeholder="Motif du refus (obligatoire pour refuser)…" [value]="motif()" (input)="motif.set($any($event.target).value)"></textarea>
+          <button type="button" class="btn success" (click)="accepter()">Accepter et publier</button>
+          <button type="button" class="btn danger-fill" (click)="refuser()" [disabled]="!motif().trim()">Refuser</button>
+        } @else if (!verrouille) {
+          @if (erreur()) {
+            <div class="alert error"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>{{ erreur() }}</div>
+          }
+          @if (prestataire) {
+            <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
+              <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
+            </button>
+          } @else if (publicationDirecte) {
+            <button type="button" class="btn primary" (click)="ajouter()" [disabled]="verrouille">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
+            </button>
+          }
+          <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">Enregistrer comme brouillon</button>
+        }
+        <a class="btn" [routerLink]="retour">{{ verrouille ? 'Retour' : 'Annuler' }}</a>
+      </div>
+    </section>
+  </aside>
+</div>

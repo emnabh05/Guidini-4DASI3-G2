@@ -1,0 +1,61 @@
+@if (o(); as o) {
+  <article class="fiche">
+    <nav class="fil"><a [routerLink]="base || '/'">Accueil</a> › <a [routerLink]="base + '/catalogue'" [queryParams]="{ type: 'OFFRE' }">Offres</a> › <b>{{ o.titre }}</b></nav>
+
+    <div class="visuel" [style.background-image]="image() ? 'url(' + image() + ')' : null">
+      <span class="badge">Offre touristique</span>
+      <h1>{{ o.titre }}</h1>
+      @if (o.dateDebut && o.dateFin) { <p>Valable du {{ o.dateDebut | date: 'dd/MM/yyyy' }} au {{ o.dateFin | date: 'dd/MM/yyyy' }}</p> }
+    </div>
+
+    <div class="corps">
+      <div class="contenu">
+        <section>
+          <h2>Description</h2>
+          <p>{{ o.description }}</p>
+        </section>
+
+        <section>
+          <h2>Ce que comprend l’offre</h2>
+          <div class="inclus-liste">
+            @for (p of produits(); track p.idProduit) {
+              <a [routerLink]="[base + '/catalogue/produits', p.idProduit]">
+                <i [style.background-image]="p.imagePrincipale ? 'url(' + p.imagePrincipale + ')' : null"></i>
+                <span><b>{{ p.titre }}</b><small>{{ p.destination }} · {{ dureeLabel(p) }}</small></span>
+              </a>
+            }
+          </div>
+        </section>
+
+        @if (o.inclus || o.nonInclus || o.conditions) {
+          <section>
+            <h2>À savoir</h2>
+            @if (o.inclus) { <p><b>✓ Inclus :</b> {{ o.inclus }}</p> }
+            @if (o.nonInclus) { <p><b>✕ Non inclus :</b> {{ o.nonInclus }}</p> }
+            @if (o.conditions) { <p><b>Conditions :</b> {{ o.conditions }}</p> }
+          </section>
+        }
+      </div>
+
+      <aside>
+        <div class="prix">
+          <small>Prix de l’offre</small>
+          <strong>{{ o.prixGlobal }} TND</strong>
+          @if (prixSepare()) { <span><s>{{ prixSepare() }} TND</s> séparément</span> }
+          @if (base) {
+            <button type="button" class="btn" disabled title="La réservation arrive bientôt">Réserver (bientôt)</button>
+          } @else {
+            <a routerLink="/register" class="btn">Réserver</a>
+          }
+          @if (o.prestataire) { <span>Proposée par {{ o.prestataire }}</span> }
+        </div>
+      </aside>
+    </div>
+  </article>
+} @else {
+  <div class="absent">
+    <h1>Offre introuvable</h1>
+    <p>Cette offre n’existe pas ou n’est plus disponible.</p>
+    <a [routerLink]="base + '/catalogue'" class="btn">Retour au catalogue</a>
+  </div>
+}

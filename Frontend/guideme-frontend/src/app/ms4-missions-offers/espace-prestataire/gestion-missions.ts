@@ -1,0 +1,307 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { NavbarPrestataire } from './navbar-prestataire';
+import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
+
+type Statut = 'Publiée' | 'En cours' | 'En attente' | 'Terminée' | 'Annulée';
+type Type = 'Guide' | 'Chauffeur';
+type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche' | 'offre';
+
+interface MissionAgence {
+  id: number;
+  titre: string;
+  description: string;
+  lieu: string;
+  debut: string;
+  fin: string;
+  langue: string;
+  type: Type;
+  postes: number;
+  candidatures: number;
+  statut: Statut;
+  image: string;
+}
+
+const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+@Component({
+  selector: 'app-gestion-missions',
+  imports: [NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  templateUrl: './gestion-missions.html',
+  styleUrl: './gestion-missions.scss',
+})
+export class GestionMissions {
+  private readonly api = inject(ApiMs4);
+  private readonly dialogue = viewChild.required<ElementRef<HTMLDialogElement>>('dialogue');
+  readonly missions = signal<MissionAgence[]>([]);
+  readonly filtre = signal<Statut | ''>('');
+  readonly page = signal(0);
+  readonly invitations = signal<InvitationMs4[]>([]);
+  readonly offres = signal<OffreMs4[]>([]);
+  readonly offreSelectionnee = signal<OffreMs4 | null>(null);
+  readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
+  readonly messageProfil = signal('');
+  readonly rechercheOffre = signal('');
+  readonly offresFiltrees = computed(() => {
+    const terme = this.rechercheOffre().trim().toLowerCase();
+    return this.offres().filter(offre =>
+      [offre.services, offre.typePrestation, offre.localisation, offre.langue]
+        .some(champ => champ.toLowerCase().includes(terme)));
+  });
+  readonly missionsPourOffre = computed(() => {
+    const offre = this.offreSelectionnee();
+    if (!offre) return [];
+    return this.missions().filter(mission =>
+      mission.statut === 'Publiée' &&
+      mission.type.toUpperCase() === offre.typePrestation &&
+      mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
+      mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
+      mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
+      !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
+  });
+  missionOffreId: number | null = null;
+  readonly selectee = signal<MissionAgence | null>(null);
+  readonly message = signal('');
+  readonly operationEnCours = signal(false);
+  readonly taillePage = 3;
+  readonly pagePrecedente = (page: number) => page - 1;
+  readonly pageSuivante = (page: number) => page + 1;
+  readonly filtres: { nom: string; valeur: Statut | '' }[] = [
+    { nom: 'Toutes', valeur: '' }, { nom: 'Publiées', valeur: 'Publiée' },
+    { nom: 'En cours', valeur: 'En cours' }, { nom: 'Terminées', valeur: 'Terminée' },
+    { nom: 'Annulées', valeur: 'Annulée' },
+  ];
+  readonly legende: { nom: string; valeur: Statut; couleur: string }[] = [
+    { nom: 'En cours', valeur: 'En cours', couleur: '#2eb856' },
+    { nom: 'Publiées', valeur: 'Publiée', couleur: '#5aa7f7' },
+    { nom: 'En attente', valeur: 'En attente', couleur: '#ffc526' },
+    { nom: 'Terminées', valeur: 'Terminée', couleur: '#aeb7c9' },
+    { nom: 'Annulées', valeur: 'Annulée', couleur: '#f08088' },
+  ];
+  readonly resultats = computed(() => this.missions().filter(({ statut }) => !this.filtre() || statut === this.filtre()));
+  readonly visibles = computed(() => this.resultats().slice(this.page() * this.taillePage, (this.page() + 1) * this.taillePage));
+  readonly reponses = computed(() => this.missions().reduce((total, mission) => total + mission.candidatures, 0));
+  readonly graphique = computed(() => {
+    const total = this.missions().length;
+    if (!total) return '#e5ecf8';
+    let debut = 0;
+    return 'conic-gradient(' + this.legende.map(({ valeur, couleur }) => {
+      const fin = debut + (this.compter(valeur) / total) * 100;
+      const segment = couleur + ' ' + debut + '% ' + fin + '%';
+      debut = fin;
+      return segment;
+    }).join(', ') + ')';
+  });
+  modeRecherche: 'manuelle' | 'automatique' = 'manuelle';
+  missionRecherche: number | null = null;
+  resultatsProfils: { id: number; nom: string; langue: string }[] = [];
+  readonly modeDialogue = signal<ModeDialogue>('details');
+  formulaire = this.nouvelleMission();
+  erreur = '';
+
+  readonly icones: Record<string, string> = {
+    brief: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18M11 13v2h2v-2',
+    people: 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm5-3a3 3 0 0 1 0 6',
+    mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+    check: 'm7 12 3 3 7-7M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
+    calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 14h2m4 0h2m-8 3h2',
+    plus: 'M12 4v16M4 12h16',
+    pin: 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+    person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 22v-2a8 8 0 0 1 16 0v2',
+    car: 'M4 11l2-5h12l2 5v7H4zM4 14h16M5 18v2m14-2v2',
+    eye: 'M2 12c2-4 6-7 10-7s8 3 10 7c-2 4-6 7-10 7s-8-3-10-7zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+    search: 'm15 15 5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0z',
+    bars: 'M3 15h4v6H3zM10 10h4v11h-4zM17 3h4v18h-4z',
+  };
+
+  constructor() {
+    void this.charger();
+    const route = inject(ActivatedRoute);
+    if (route.snapshot.queryParamMap.get('action') === 'creer') {
+      afterNextRender(() => this.ouvrir(this.dialogue().nativeElement, 'creation'));
+    }
+  }
+
+  compter(statut: Statut | ''): number {
+    return statut ? this.missions().filter((mission) => mission.statut === statut).length : this.missions().length;
+  }
+
+  filtrer(statut: Statut | ''): void {
+    this.filtre.set(statut);
+    this.page.set(0);
+  }
+
+  periode(mission: MissionAgence): string {
+    return dates.formatRange(new Date(mission.debut), new Date(mission.fin));
+  }
+
+  ouvrir(dialogue: HTMLDialogElement, mode: ModeDialogue, mission?: MissionAgence): void {
+    this.erreur = '';
+    this.modeDialogue.set(mode);
+    this.selectee.set(mission ?? null);
+    if (mode === 'creation') this.formulaire = this.nouvelleMission();
+    if (mode === 'modification' && mission) this.formulaire = { ...mission };
+    if (mode === 'recherche') {
+      this.missionRecherche = this.missions().find(({ statut }) => statut === 'Publiée')?.id ?? null;
+      this.trouverProfils();
+    }
+    dialogue.showModal();
+  }
+
+  async creer(dialogue: HTMLDialogElement) {
+    const { titre, description, lieu, debut, fin, langue, type, postes } = this.formulaire;
+    if (![titre, description, lieu, langue].every(valeur => valeur.trim())
+      || !debut || !fin || fin < debut || !Number.isInteger(postes) || postes < 1) {
+      this.erreur = 'Renseignez les champs et vérifiez les dates et le nombre de postes.';
+      return;
+    }
+    await this.effectuer(async () => {
+      await this.api.enregistrerMission({
+        titre, description, lieu, langue, dateDebut: debut, dateFin: fin,
+        typePrestation: type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', nombreProfessionnels: postes,
+      }, this.modeDialogue() === 'modification' ? this.selectee()?.id : undefined);
+      dialogue.close();
+    }, 'Mission enregistrée.');
+  }
+
+  async changerStatut(mission: MissionAgence, statut: 'Publiée' | 'Annulée' | 'Terminée') {
+    const actions = { Publiée: 'publier', Annulée: 'annuler', Terminée: 'terminer' } as const;
+    await this.effectuer(async () => {
+      await this.api.changerMission(mission.id, actions[statut]);
+    }, 'Statut de la mission mis à jour.');
+  }
+
+  async trouverProfils() {
+    const mission = this.missions().find(({ id }) => id === this.missionRecherche);
+    this.resultatsProfils = [];
+    if (!mission || this.modeRecherche !== 'manuelle') return;
+    try {
+      const profils = await this.api.professionnels(mission.type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', mission.langue);
+      if (this.missionRecherche === mission.id) {
+        this.resultatsProfils = profils.map(p => ({ id: p.idUtilisateur, nom: p.prenom + ' ' + p.nom, langue: p.langues }));
+      }
+    } catch {
+      this.erreur = 'Impossible de rechercher les profils MS1.';
+    }
+  }
+
+  invite(profilId: number) {
+    return this.invitations().some(i => i.mission.id === this.missionRecherche && i.prestataireId === profilId);
+  }
+
+  async inviter(profilId: number) {
+    const missionId = this.missionRecherche;
+    if (missionId === null || this.invite(profilId)) return;
+    await this.effectuer(() => this.api.inviter(missionId, profilId), 'Invitation envoyée.');
+  }
+
+  async inviterAutomatiquement() {
+    const missionId = this.missionRecherche;
+    if (missionId === null) return;
+    await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
+  }
+
+  ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
+    this.offreSelectionnee.set(offre);
+    this.profilOffre.set(null);
+    this.messageProfil.set('');
+    this.missionOffreId = null;
+    this.ouvrir(dialogue, 'offre');
+  }
+
+  async consulterProfilOffre(offre: OffreMs4) {
+    this.messageProfil.set('Chargement du profil…');
+    try {
+      const profil = await this.api.profilProfessionnel(offre.prestataireId);
+      if (this.offreSelectionnee() !== offre) return;
+      this.profilOffre.set(profil);
+      this.messageProfil.set('');
+    } catch (erreur) {
+      if (this.offreSelectionnee() !== offre) return;
+      this.messageProfil.set((erreur as { status?: number }).status === 404
+        ? 'Ce professionnel n’a pas encore renseigné son profil.'
+        : 'Impossible de charger le profil professionnel.');
+    }
+  }
+
+  nombreRetenus(id: number) {
+    return this.invitationsMission(id).filter(invitation => invitation.statut === 'RETENUE').length;
+  }
+
+  statutAffiche(invitation: InvitationMs4) {
+    const statut = invitation.statut;
+    if (statut === 'REFUSEE' || statut === 'ANNULEE') return statut;
+    if (invitation.mission.statut === 'ANNULEE') return 'Mission annulée';
+    if (statut !== 'RETENUE' &&
+        (invitation.mission.statut === 'ATTRIBUEE' || invitation.mission.statut === 'TERMINEE')) return 'Non retenu';
+    return statut;
+  }
+
+  async inviterDepuisOffre(dialogue: HTMLDialogElement) {
+    const offre = this.offreSelectionnee();
+    const missionId = this.missionOffreId;
+    if (!offre || missionId === null) return;
+    await this.effectuer(async () => {
+      await this.api.inviterDepuisOffre(missionId, offre.id);
+      dialogue.close();
+    }, 'Invitation envoyée.');
+  }
+
+  invitationsMission(id: number) {
+    return this.invitations().filter(i => i.mission.id === id);
+  }
+
+  async selectionner(id: number) {
+    await this.effectuer(() => this.api.selectionner(id), 'Professionnel retenu.');
+  }
+
+  private async charger() {
+    try {
+      const [missions, invitations, offres] = await Promise.all([
+        this.api.missions(), this.api.invitations(), this.api.offres(),
+      ]);
+      this.invitations.set(invitations);
+      this.offres.set(offres);
+      this.missions.set(missions.map(m => this.convertir(m)));
+      const selection = this.selectee()?.id;
+      if (selection) this.selectee.set(this.missions().find(m => m.id === selection) ?? null);
+      this.page.update(page => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
+    } catch {
+      this.message.set('Impossible de charger MS4. Vérifiez votre connexion prestataire.');
+    }
+  }
+
+  private convertir(m: MissionMs4): MissionAgence {
+    const statuts = { BROUILLON: 'En attente', OUVERTE: 'Publiée', ATTRIBUEE: 'En cours',
+      TERMINEE: 'Terminée', ANNULEE: 'Annulée' } as const;
+    return {
+      id: m.id, titre: m.titre, description: m.description,
+      lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
+      type: m.typePrestation === 'GUIDE' ? 'Guide' : 'Chauffeur', statut: statuts[m.statut],
+      candidatures: this.invitationsMission(m.id).filter(i =>
+        i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
+      image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
+    };
+  }
+
+  private async effectuer(operation: () => Promise<unknown>, succes: string) {
+    if (this.operationEnCours()) return;
+    this.operationEnCours.set(true);
+    this.erreur = '';
+    try {
+      await operation();
+      this.message.set(succes);
+      await this.charger();
+    } catch (erreur) {
+      this.erreur = (erreur as { error?: { detail?: string } }).error?.detail || 'L’opération a échoué.';
+    } finally {
+      this.operationEnCours.set(false);
+    }
+  }
+
+  private nouvelleMission(): Omit<MissionAgence, 'id' | 'image'> {
+    return { titre: '', description: '', lieu: '', debut: '', fin: '', langue: 'Français', type: 'Guide',
+      postes: 1, candidatures: 0, statut: 'En attente' };
+  }
+}

@@ -1,7 +1,11 @@
 package com.guidini.ms2.web.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.web.dto.*;
+import com.guidini.ms2.service.CataloguePublicService;
 import com.guidini.ms2.service.ProduitService;
+import com.guidini.ms2.service.VerificationAgence;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,25 +14,30 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
 @RestController
+@Tag(name = "Produits", description = "Catalogue des produits et activites touristiques")
 @RequestMapping("/api/produits")
 @Transactional
 public class ProduitController {
     private final ProduitService service;
+    private final VerificationAgence verificationAgence;
+    private final CataloguePublicService catalogue;
 
-    public ProduitController(ProduitService service) {
+    public ProduitController(ProduitService service, VerificationAgence verificationAgence, CataloguePublicService catalogue) {
+        this.catalogue = catalogue;
         this.service = service;
+        this.verificationAgence = verificationAgence;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<Produit> consulterPublications() {
-        return ChargementReponse.produits(service.consulterPublications());
+    public List<ProduitPublic> consulterPublications() {
+        return service.consulterPublications().stream().map(ProduitPublic::de).toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public Produit consulterPublication(@PathVariable Long id) {
-        return ChargementReponse.produit(service.consulterPublication(id));
+    public ProduitPublic consulterPublication(@PathVariable Long id) {
+        return ProduitPublic.de(service.consulterPublication(id));
     }
 
     @GetMapping("/mes-publications")
@@ -36,6 +45,13 @@ public class ProduitController {
     public List<Produit> consulterMesPublications(HttpServletRequest request) {
         return ChargementReponse.produits(service.consulterParProprietaire(
                 AccesUtilisateur.gestionnaire(request)));
+    }
+
+    @GetMapping("/gestion")
+    @Transactional(readOnly = true)
+    public List<Produit> consulterTout(HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.produits(service.consulterTout());
     }
 
     @GetMapping("/demandes-publication")
@@ -54,7 +70,7 @@ public class ProduitController {
 
     @PostMapping
     public ResponseEntity<Produit> creer(@RequestBody Produit donnees, HttpServletRequest request) {
-        Produit cree = service.creerProduit(donnees, AccesUtilisateur.gestionnaire(request));
+        Produit cree = service.creerProduit(donnees, auteur(request));
         return reponseCreation(cree);
     }
 
@@ -65,16 +81,30 @@ public class ProduitController {
         return ChargementReponse.produit(service.modifierProduit(id, donnees));
     }
 
+    @PutMapping("/{id}/complet")
+    public Produit modifierAvecEtapes(@PathVariable Long id, @RequestBody Produit donnees,
+            HttpServletRequest request) {
+        verifierAcces(id, request);
+        return ChargementReponse.produit(service.modifierAvecEtapes(id, donnees));
+    }
+
     @PostMapping("/{id}/dupliquer")
     public ResponseEntity<Produit> dupliquer(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
-        return reponseCreation(service.dupliquerProduit(id, AccesUtilisateur.gestionnaire(request)));
+        return reponseCreation(service.dupliquerProduit(id, auteur(request)));
     }
 
     @PatchMapping("/{id}/archiver")
     public Produit archiver(@PathVariable Long id, HttpServletRequest request) {
         verifierAcces(id, request);
         return ChargementReponse.produit(service.archiverProduit(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> supprimer(@PathVariable Long id, HttpServletRequest request) {
+        verifierAcces(id, request);
+        service.supprimerProduit(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/soumettre")
@@ -115,14 +145,22 @@ public class ProduitController {
 
     @GetMapping("/recherche")
     @Transactional(readOnly = true)
-    public List<Produit> rechercher(@RequestParam String destination) {
-        return ChargementReponse.produits(service.rechercherParDestination(destination));
+    public PagePublique<ProduitPublic> rechercher(@ModelAttribute RechercheCatalogue recherche) {
+        return catalogue.produits(recherche);
     }
 
     @GetMapping("/categorie/{categorie}")
     @Transactional(readOnly = true)
-    public List<Produit> filtrer(@PathVariable CategorieProduit categorie) {
-        return ChargementReponse.produits(service.filtrerParCategorie(categorie));
+    public List<ProduitPublic> filtrer(@PathVariable CategorieProduit categorie) {
+        return service.filtrerParCategorie(categorie).stream().map(ProduitPublic::de).toList();
+    }
+
+    /** Auteur d'une creation : un prestataire doit etre une agence active dans MS1. */
+    private Long auteur(HttpServletRequest request) {
+        Long id = AccesUtilisateur.gestionnaire(request);
+        if (!AccesUtilisateur.estAdmin(request)) {
+            verificationAgence.verifier(id);
+        }
+        return id;
     }
 }
-

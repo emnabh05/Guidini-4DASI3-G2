@@ -61,13 +61,14 @@ public class OffrePrestation {
         return id;
     }
 
-    public void definirDisponibilite(OffrePrestation saisie) {
-        this.services = saisie.services.strip();
-        this.localisation = saisie.localisation.strip();
-        this.langue = saisie.langue.strip();
-        this.typePrestation = saisie.typePrestation;
-        this.disponibleDu = saisie.disponibleDu;
-        this.disponibleAu = saisie.disponibleAu;
+    public void definirDisponibilite(String services, String localisation, String langue,
+                                     TypePrestation typePrestation, LocalDate disponibleDu, LocalDate disponibleAu) {
+        this.services = services.strip();
+        this.localisation = localisation.strip();
+        this.langue = langue.strip();
+        this.typePrestation = typePrestation;
+        this.disponibleDu = disponibleDu;
+        this.disponibleAu = disponibleAu;
         this.statut = StatutOffre.PUBLIEE;
     }
 
