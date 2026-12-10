@@ -1,5 +1,5 @@
 export function enregistrerDansEureka(env, port) {
-  const app = 'MS7-COMPLAINTS-NOTIFICATIONS';
+  const app = 'MS7-RECLAMATIONS-CONFLITS-NOTIFICATIONS';
   const host = env.MS7_ADVERTISED_HOST || '127.0.0.1';
   const instanceId = `${host}:${app}:${port}`;
   const base = new URL(env.EUREKA_SERVER_URL || 'http://localhost:8761/eureka/');
