@@ -104,3 +104,28 @@ Eureka sur `localhost:8761`, ainsi que les dépendances des services installées
 
 Remplacer les identifiants d'exemple par ceux réellement retournés par MS1/MS2/MS3. Le test n'est possible que si un
 broker Kafka local écoute déjà sur `localhost:9092`; IntelliJ lance MS3/MS7 mais ne fournit pas lui-même le broker.
+
+## Réclamations
+
+Routes sous `/api/reclamations` (Gateway : `http://localhost:8080/api/reclamations`). Toutes exigent le JWT de MS1 :
+l'identité (`id`) et le rôle (`role`) sont lus dans le jeton, jamais dans le corps de la requête.
+
+| Méthode | Route | Rôle | Rôle métier |
+|---|---|---|---|
+| `POST` | `/api/reclamations` | TOURISTE, PRESTATAIRE | Créer une réclamation : `{ "sujet", "description", "categorie" }` |
+| `GET` | `/api/reclamations/mes-reclamations?page=0` | connecté | Consulter ses propres réclamations |
+| `GET` | `/api/reclamations/{id}` | auteur ou ADMIN | Suivre le statut, avec l'historique des changements |
+| `GET` | `/api/reclamations?statut=OUVERTE&page=0` | ADMIN | Consulter toutes les réclamations (filtre facultatif) |
+| `PATCH` | `/api/reclamations/{id}/traiter` | ADMIN | Prendre en charge : `OUVERTE → EN_COURS` |
+| `PATCH` | `/api/reclamations/{id}/repondre` | ADMIN | Répondre (`{ "reponse" }` obligatoire), statut `EN_COURS` |
+| `PATCH` | `/api/reclamations/{id}/resoudre` | ADMIN | Résoudre (`{ "reponse" }` facultatif) : `→ RESOLUE` |
+| `PATCH` | `/api/reclamations/{id}/rejeter` | ADMIN | Rejeter (`{ "reponse" }` = motif, obligatoire) : `→ REJETEE` |
+
+- Catégories : `RESERVATION`, `PAIEMENT`, `PRODUIT`, `OFFRE`, `MISSION`, `COMPTE`, `AUTRE` (défaut).
+- Statuts : `OUVERTE → EN_COURS → RESOLUE | REJETEE`. Une réclamation résolue ou rejetée est close : toute action
+  renvoie `409`. Une réclamation d'un autre utilisateur renvoie `404` (on ne révèle pas son existence).
+- Codes : `201` création, `400` données invalides, `401` sans jeton valide, `403` rôle insuffisant.
+- Notifications : la création notifie chaque administrateur de `MS7_ADMIN_IDS` (`COMPLAINT_CREATED`) ; chaque
+  changement de statut notifie l'auteur (`COMPLAINT_EN_COURS`, `COMPLAINT_RESOLUE`, `COMPLAINT_REJETEE`), en base et en
+  temps réel (SSE). Elles apparaissent dans la cloche du front.
+- Tables PostgreSQL créées au démarrage : `reclamations` et `reclamations_historique`.
