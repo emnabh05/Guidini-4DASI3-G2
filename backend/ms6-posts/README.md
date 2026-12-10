@@ -66,15 +66,15 @@ It manages travel posts (`Post`), nested comments/replies (`Commentaire`), multi
        - Caches resolved authors in memory for **60 seconds** (`ConcurrentHashMap`) to avoid repeated network calls when loading feeds.
        - **Resilience / Degraded mode**: If `ms1-users` is temporarily unreachable, `AuteurService` falls back gracefully to the snapshot fields stored on `Post`/`Commentaire` (or `Utilisateur n°X`) so MS6 never crashes.
 
-5. **Inter-Service Communication #2 — Apache Kafka Producer (`KafkaConfig`, `CommentaireEvent`, `CommentaireEventProducer`)**
-   - **What it means**: **Kafka** provides asynchronous, decoupled event messaging. When someone comments on a user's post, `ms6-posts` emits a Kafka event so the notifications service (`ms7`) can notify the post owner without `ms6-posts` blocking or calling MS7 directly.
+5. **Inter-Service Communication #2 — Apache Kafka with Transactional Outbox (`EvenementOutbox`, `CommentaireEventOutbox`, `CommentaireEventProducer`)**
+   - **What it means**: **Kafka** provides asynchronous, decoupled notifications when someone comments on another user's post. Using the **Transactional Outbox** pattern guarantees that **no event is lost if Kafka is down** and **no ghost event is sent if the DB transaction rolls back**.
    - **How it works**:
      - `KafkaConfig` declares the topic `ms6.commentaire.events` (3 partitions, 1 replica, configurable via `ms6.kafka.topic.commentaires`).
-     - In `CommentaireService.ajouterCommentaire(...)`, after saving the comment, `CommentaireEventProducer.publierNouveauCommentaire(...)` runs:
-       - Skips if the commenter is the post author (no self-notification).
-       - Builds a `CommentaireEvent` (`schemaVersion=1`, `source="MS6"`, `eventId`, `eventType="COMMENT_ADDED"`, `postId`, `postTitle`, `commentaireId`, `auteurCommentaireId`, `auteurCommentaireNom`, `recipientId=post.getIdAuteur()`, `timestamp`).
-       - Sends asynchronously (`CompletableFuture.runAsync` + `KafkaTemplate.send(...)`) using `JacksonJsonSerializer` (`spring.kafka.producer.properties.spring.json.add.type.headers=false`).
-       - **Non-blocking**: Short timeouts (`max.block.ms=2000`, `request.timeout.ms=3000`, `delivery.timeout.ms=5000`, admin timeout `2000`) and exception handling ensure comment creation still succeeds immediately even if no Kafka broker is running locally.
+     - In the same JPA transaction as `CommentaireService.ajouterCommentaire(...)`, `CommentaireEventOutbox.enregistrer(...)` (`@Transactional(propagation = Propagation.MANDATORY)`) writes a row into `commentaire_event_outbox` (`cle = idPost`, `payload = CommentaireEvent` JSON, `creeLe`).
+       - Skips if the commenter is the post author (no self-notification) or if `ms6.kafka.enabled=false`.
+       - Builds `CommentaireEvent` (`schemaVersion=1`, `source="MS6"`, `eventId="ms6:commentaire:<idCommentaire>"`, `eventType="COMMENT_ADDED"`, `postId`, `postTitle`, `commentaireId`, `auteurCommentaireId`, `auteurCommentaireNom`, `recipientId`, `timestamp` as ISO 8601 UTC string).
+     - `CommentaireEventProducer` (`@Scheduled(fixedDelayString = "${ms6.kafka.publication.interval-ms:5000}")`, enabled by `@EnableScheduling`) reads the oldest 50 outbox rows in order, sends each synchronously (`kafka.send(topic, cle, event).get(5, SECONDS)`), and deletes the row **only after broker confirmation** (stopping at the first failure to preserve ordering).
+     - See [KAFKA-MS7.md](file:///d:/kraya/projet%20web/backend/ms6-posts/KAFKA-MS7.md) for the full contract with MS7.
 
 6. **Multi-User Visibility, Enriched Metadata & Batch Comment Counts**
    - **Scopes (`PorteePosts`)** on `GET /api/posts?portee=...&statut=...`:
@@ -127,7 +127,7 @@ It manages travel posts (`Post`), nested comments/replies (`Commentaire`), multi
 | `entity/Post.java`, `entity/Commentaire.java` | JPA entities (`posts`, `commentaires` tables) including author snapshot & `dateModification` |
 | `enums/StatutPost.java`, `enums/PorteePosts.java` | `BROUILLON \| PUBLIE \| ARCHIVE` and `TOUS \| MIENS \| AUTRES` |
 | `exception/*` | `ApiException`, `BadRequestException` (400), `UnauthorizedException` (401), `ForbiddenException` (403), `ResourceNotFoundException` (404), `ConflictException` (409), `GlobalExceptionHandler` |
-| `messaging/CommentaireEvent.java`, `CommentaireEventProducer.java` | Async Kafka event payload & non-blocking publisher |
+| `messaging/*` | `EvenementOutbox`, `EvenementOutboxRepository`, `CommentaireEvent`, `CommentaireEventOutbox`, `CommentaireEventProducer` (Transactional Outbox + `@Scheduled` relay) |
 | `repository/PostRepository.java`, `CommentaireRepository.java` | Spring Data JPA queries for visibility scopes & batch comment counts |
 | `service/AuteurService.java` | OpenFeign author verification, 60s cache, graceful fallback |
 | `service/PostService.java`, `CommentaireService.java` | Business logic, ownership enforcement, status transitions, cascade deletes |
@@ -245,12 +245,14 @@ Uses an in-memory **H2** database (`src/test/resources/application.properties`),
 cd backend/ms6-posts
 mvn test
 ```
-What the 14 tests verify:
+What the tests verify (`mvn test`):
 - `Ms6PostsApplicationTests` (1): Full Spring context boots cleanly, `GET /v3/api-docs` returns `200` with `servers[0].url == "/"` and `/api/posts`, `GET /actuator/health` returns `200` (`UP`).
+- `OutboxIntegrationTest` (3): Comment on another user's post writes 1 row to `commentaire_event_outbox` with ISO timestamp; comment on own post writes 0 rows; rolled-back transaction writes 0 rows.
+- `CommentaireEventProducerTest` (4): Confirmed Kafka send deletes outbox rows in order; Kafka failure keeps rows and stops to preserve order; `ms6.kafka.enabled=false` is a no-op; serialized JSON matches MS7 contract with ISO string `timestamp`.
 - `PostIntegrationTest` (1): Real H2 JPA persistence + `MockMvc` end-to-end flow: User 1 creates public post + private draft → User 2 sees only User 1's public post with resolved author name/role → User 2 gets `403` when trying to edit User 1's post → User 2 comments (`nombreCommentaires` updates to `1`) → User 1 gets `403` trying to delete User 2's comment → `ADMIN` succeeds with `204`.
 - `PostControllerTest` (4): `GET /` returns service JSON, `POST /api/posts` returns `401` without `X-User-Id` and `201` with `X-User-Id`, `GET /api/posts?portee=AUTRES` forwards headers/params, `PUT` returns `403` on non-owner.
 - `PostServiceTest` (5): OpenFeign author resolution, `401` without auth, `TOUS`/`MIENS`/`AUTRES` visibility rules, ownership + admin moderation.
-- `CommentaireServiceTest` (3): Comment creation + Kafka `publierNouveauCommentaire` call, `409 Conflict` when commenting on a draft, `403 Forbidden` on non-owner edit.
+- `CommentaireServiceTest` (3): Comment creation records event in `CommentaireEventOutbox`, `409 Conflict` when commenting on a draft, `403 Forbidden` on non-owner edit.
 
 To also verify the Gateway & Frontend builds:
 ```powershell
@@ -321,19 +323,18 @@ cd ../../Frontend/guideme-frontend; npm run build
 
 ---
 
-### E. Test Kafka Event Emission (Comment Notification)
-1. **Without a Kafka broker running**:
-   - Have User B comment on User A's post (`POST /api/posts/{idPost}/commentaires`).
-   - Verify HTTP `201 Created` returns **immediately** (non-blocking) and check MS6 logs for `Broker Kafka indisponible` / `Publication Kafka différée` warning (no error thrown to the user).
-2. **With a Kafka broker running on `localhost:9092`**:
-   - Start a console consumer on topic `ms6.commentaire.events`:
+### E. Test Kafka Transactional Outbox & MS7 Notifications
+1. **With Kafka stopped**:
+   - Have User B comment on User A's post (`POST http://localhost:8080/api/posts/{idPost}/commentaires` with User B's JWT).
+   - Verify HTTP `201 Created` succeeds immediately and a row remains in MySQL table `commentaire_event_outbox` (`SELECT * FROM commentaire_event_outbox`).
+   - Start Kafka (`localhost:9092`): within ~5 seconds, `CommentaireEventProducer` logs `Événement Kafka publié`, deletes the row from `commentaire_event_outbox`, and MS7 delivers the `"Nouveau commentaire"` notification to User A (`GET http://localhost:8080/api/notifications` + real-time SSE bell).
+2. **With Kafka running on `localhost:9092`**:
+   - Start a console consumer on `ms6.commentaire.events` (optional):
      ```bash
      kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic ms6.commentaire.events --from-beginning
      ```
-   - Have User B comment on User A's post:
-     - Check MS6 logs for: `Événement Kafka publié : topic=ms6.commentaire.events eventId=ms6:commentaire:... recipientId=<UserA_Id>`.
-     - Verify the JSON message arrives on `ms6.commentaire.events` with `eventType: "COMMENT_ADDED"`, `postId`, `postTitle`, `auteurCommentaireNom`, and `recipientId` equal to User A's ID.
-   - Have User A comment on **their own** post: verify **no** notification event is emitted.
+   - User B comments on User A's post → MS7 persists the notification (`event_id = ms6:commentaire:<id>`) and pushes it via SSE.
+   - User A comments on **their own** post → no outbox row and no notification are created.
 
 ---
 

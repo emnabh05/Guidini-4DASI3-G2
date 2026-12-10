@@ -9,7 +9,7 @@ import com.guideme.ms6posts.entity.Post;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.exception.ConflictException;
 import com.guideme.ms6posts.exception.ForbiddenException;
-import com.guideme.ms6posts.messaging.CommentaireEventProducer;
+import com.guideme.ms6posts.messaging.CommentaireEventOutbox;
 import com.guideme.ms6posts.repository.CommentaireRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,17 +37,17 @@ class CommentaireServiceTest {
     private AuteurService auteurService;
 
     @Mock
-    private CommentaireEventProducer eventProducer;
+    private CommentaireEventOutbox eventOutbox;
 
     private CommentaireService commentaireService;
 
     @BeforeEach
     void setUp() {
-        commentaireService = new CommentaireService(commentaireRepository, postService, auteurService, eventProducer);
+        commentaireService = new CommentaireService(commentaireRepository, postService, auteurService, eventOutbox);
     }
 
     @Test
-    void ajouterCommentaire_publieEvenementKafkaEtEnrichitAuteur() {
+    void ajouterCommentaire_enregistreDansOutboxEtEnrichitAuteur() {
         Post post = new Post();
         post.setIdPost(42L);
         post.setIdAuteur(9L);
@@ -68,7 +68,7 @@ class CommentaireServiceTest {
         assertEquals(100L, res.idCommentaire());
         assertEquals(3L, res.idAuteur());
         assertEquals("Aziz Ben Ali", res.auteurNomComplet());
-        verify(eventProducer).publierNouveauCommentaire(eq(post), any(Commentaire.class), eq(auteur));
+        verify(eventOutbox).enregistrer(eq(post), any(Commentaire.class), eq(auteur));
     }
 
     @Test
@@ -80,7 +80,7 @@ class CommentaireServiceTest {
 
         assertThrows(ConflictException.class, () ->
                 commentaireService.ajouterCommentaire(42L, 3L, new CommentaireRequest("Test", null)));
-        verifyNoInteractions(eventProducer);
+        verifyNoInteractions(eventOutbox);
     }
 
     @Test
