@@ -95,4 +95,14 @@ export class ProduitsListe {
     });
     if (oui) this.store.essayer(() => this.store.archiverProduit(p.idProduit), 'Produit archivé.');
   }
+
+  /** Suppression définitive : seulement brouillon, refusé ou archivé (MS2 refuse aussi un produit inclus dans une offre). */
+  supprimable(statut: string) { return statut === 'BROUILLON' || statut === 'REFUSEE' || statut === 'ARCHIVEE'; }
+
+  async supprimer(p: Produit) {
+    const oui = await this.dialogues.confirmer({
+      titre: 'Supprimer ce produit ?', message: `« ${p.titre} » sera supprimé définitivement. Cette action est irréversible.`, bouton: 'Supprimer', danger: true,
+    });
+    if (oui) this.store.essayer(() => this.store.supprimerProduit(p.idProduit), 'Produit supprimé.');
+  }
 }

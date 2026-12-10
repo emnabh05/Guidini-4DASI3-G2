@@ -36,7 +36,7 @@
   <span class="sep" aria-hidden="true"></span>
   <button class="user um" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
     <img src="/prestataire/avatar.jpg" alt="" />
-    <b>{{ agency }}</b>
+    <b>{{ agency() }}</b>
     <svg width="16" height="10" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
   </button>
 @if (menuOpen()) {

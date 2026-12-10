@@ -13,21 +13,21 @@
         <a routerLink="/professionnel/invitations" class="lien-action">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
       }
     </div>
-    @for (mission of etat.missions; track mission.id) {
+    @for (mission of etat.invitations(); track mission.invitationId) {
       <article class="invitation">
         <img [src]="mission.image" alt="" />
         <div class="invitation-texte">
-          <h3>Invitation – {{ mission.titreInvitation }}</h3>
+          <h3>Invitation – {{ mission.titre }}</h3>
           <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />{{ mission.dates }}</p>
         </div>
         <div class="invitation-actions">
-          <span class="tarif">{{ etat.montant(etat.reponses()[mission.id]?.tarif ?? mission.tarifInvitation) }}</span>
-          @if (etat.reponses()[mission.id]; as reponse) {
-            <span class="statut" [class.refuse]="reponse.statut === 'Refusée'">{{ reponse.statut }}</span>
+          @if (mission.tarifInvitation !== null) { <span class="tarif">{{ etat.montant(mission.tarifInvitation) }}</span> }
+          @if (mission.statutInvitation !== 'EN_ATTENTE') {
+            <span class="statut" [class.refuse]="mission.statutInvitation === 'REFUSEE'">{{ mission.statutInvitation }}</span>
           } @else {
             <div class="repondre">
               <button type="button" class="accepter" (click)="etat.ouvrir(mission, 'accepter')"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'check' }" />Accepter</button>
-              <button type="button" class="refuser" (click)="etat.refuser(mission.id)"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'close' }" />Refuser</button>
+              <button type="button" class="refuser" [disabled]="etat.enCours()" (click)="etat.refuser(mission.invitationId)"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'close' }" />Refuser</button>
             </div>
           }
         </div>

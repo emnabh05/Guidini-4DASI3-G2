@@ -138,3 +138,91 @@ Quand un prestataire crée ou duplique un produit ou une offre, MS2 appelle `ms1
   démarrage, le service peut apparaître DOWN le temps que le registre se mette à jour.
 
 `loggers` exige le role ADMIN.
+
+---
+
+# Suivi individuel — Semaine 12 (MS2)
+
+Auteure : Maryem Sghiri, équipe 4DASI3-G2. Ce chapitre résume la place de MS2 dans l'architecture :
+Eureka, API Gateway et deux scénarios de communication entre microservices (OpenFeign et messagerie asynchrone).
+
+## 1. Eureka (découverte de services)
+
+- Serveur : `backend/eureka-server`, port **8761**, `@EnableEurekaServer`, mode autonome
+  (`register-with-eureka=false`, `fetch-registry=false`). Tableau de bord : http://localhost:8761
+- MS2 est un client Eureka (`@EnableDiscoveryClient`) sous le nom **`ms2-produit-offre-touristique`**, port 8082 :
+  `eureka.client.service-url.defaultZone`, `register-with-eureka=true`, `fetch-registry=true`, `prefer-ip-address=true`.
+- Santé publiée dans Eureka : `eureka.client.healthcheck.enabled=true`. `/actuator/health` agrège la base H2,
+  le disque, la découverte et le composant propre `stockageImages`. Une instance malade passe DOWN dans le tableau de bord.
+- Aucune adresse en dur : MS2 est joint par son nom (`lb://ms2-produit-offre-touristique`) et MS2 joint MS1 par `ms1-users`.
+- Plusieurs instances : `./mvnw spring-boot:run "-Dspring-boot.run.arguments=--server.port=8092"`
+  (H2 est un fichier : lancer la 2e instance depuis un autre dossier ou avec `--spring.datasource.url=jdbc:h2:file:./data/guidini-ms2-bis`).
+
+## 2. API Gateway
+
+- Projet `backend/api-gateway` (Spring Cloud Gateway WebFlux), port **8080**, enregistré dans Eureka.
+  Point d'entrée unique d'Angular : toutes les routes passent par `http://localhost:8080`.
+- Route MS2 (dynamique, `lb://`) :
+
+| Id | URI | Chemins |
+|---|---|---|
+| ms2-produits-offres-touristiques | `lb://ms2-produit-offre-touristique` | `/api/produits/**`, `/api/offresTouristiques/**`, `/api/etapes/**`, `/api/images/**`, `/images/**` |
+
+- Load balancing : Spring Cloud LoadBalancer, algorithme par défaut **Round Robin** (appliqué aussi à MS2, comme aux autres services).
+  Les logs `org.springframework.cloud.loadbalancer=DEBUG` montrent l'instance choisie à chaque requête.
+- Sécurité centralisée : la Gateway valide le JWT émis par MS1, supprime les en-têtes d'identité du client puis ajoute
+  `X-User-Id` et `X-User-Role`. 401 sans jeton valide, 403 sans le bon rôle. Le catalogue public (GET) reste ouvert.
+  MS2 applique ensuite ses règles métier (propriétaire, administrateur).
+- Confiance interne : si `GATEWAY_INTERNAL_SECRET` (Gateway) et `guidini.gateway.secret` (MS2) ont la même valeur,
+  MS2 ignore `X-User-Id` / `X-User-Role` pour toute requête qui ne vient pas de la Gateway.
+- Documentation : portail Swagger unifié http://localhost:8080/swagger-ui.html (MS2 : `/ms2/v3/api-docs`).
+- Tests : collection Postman `api-gateway/postman/Atelier-API-Gateway.postman_collection.json` (une requête par service via la Gateway)
+  et `postman/MS2-catalogue.postman_collection.json`.
+
+## 3. Scénario 1 — communication synchrone : OpenFeign (MS2 → MS1)
+
+**Cas d'usage** : un prestataire crée ou duplique un produit ou une offre. MS2 doit s'assurer que ce prestataire existe,
+est actif et possède une agence. MS2 ne gère pas les comptes : MS1 en est propriétaire.
+
+```
+Angular → Gateway (JWT valide → X-User-Id) → MS2 → [OpenFeign, nom Eureka ms1-users] → MS1
+```
+
+1. Le prestataire envoie `POST /api/produits` (ou `/api/offresTouristiques`) avec son jeton.
+2. MS2 lit `X-User-Id` et appelle `Ms1Client` : `GET /api/utilisateurs/{id}` puis `GET /api/utilisateurs/{id}/prestataire`.
+3. Résultat : création en BROUILLON, ou **403** (prestataire inactif ou sans agence), ou **503** (MS1 injoignable).
+   Délais courts : connexion 2 s, lecture 3 s (`spring.cloud.openfeign.client.config.ms1-users`).
+4. Aucune vérification pour un administrateur.
+
+Code : `client/Ms1Client.java` (`@FeignClient(name = "ms1-users")`), `service/VerificationAgence.java`.
+
+## 4. Scénario 2 — communication asynchrone : messagerie (MS2 → MS7)
+
+**Cas d'usage** : notifier les administrateurs d'une soumission, et le prestataire d'une publication ou d'un refus.
+
+> Le scénario de messagerie utilise **Apache Kafka** (choix validé), le broker déjà partagé par MS4 et MS7 :
+> producteur, topic, consommateur, avec un seul broker pour toute l'équipe.
+
+```
+MS2 (changement de statut + table outbox, même transaction)
+   → publication toutes les 5 s → topic Kafka ms2.product.events → MS7 (KafkaJS)
+   → notification enregistrée dans PostgreSQL (lu / non lu) → SSE vers Angular
+```
+
+- 6 événements : `PRODUCT_SUBMITTED`, `PRODUCT_PUBLISHED`, `PRODUCT_REFUSED`, `OFFER_SUBMITTED`, `OFFER_PUBLISHED`, `OFFER_REFUSED`.
+- Transactional Outbox : un événement n'est jamais perdu si Kafka est arrêté ; il part au retour du broker.
+- MS2 ne stocke aucune notification. Contrat détaillé : [KAFKA-MS7.md](KAFKA-MS7.md).
+
+Test rapide : démarrer Kafka, Eureka, MS1, MS2, MS7 et la Gateway ; en tant que prestataire `POST /api/produits/{id}/soumettre` ;
+une notification « Nouvelle demande de validation » apparaît chez l'administrateur. Puis `POST /api/produits/{id}/accepter`
+en administrateur : le prestataire reçoit « Produit publié avec succès ».
+
+## 5. Captures à joindre
+
+Les images ne sont pas versionnées : les ajouter dans `docs/captures/` puis les référencer ici.
+
+- [ ] Tableau de bord Eureka (MS1 à MS7, Gateway) et deux instances de MS2.
+- [ ] `/actuator/health` UP puis DOWN (composant `stockageImages`).
+- [ ] Portail Swagger unifié.
+- [ ] Logs de la Gateway : Round Robin.
+- [ ] Postman : scénario OpenFeign (403 sans agence) et notification reçue (scénario Kafka).

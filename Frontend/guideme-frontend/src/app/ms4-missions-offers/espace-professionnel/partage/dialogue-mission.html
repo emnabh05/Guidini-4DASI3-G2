@@ -17,17 +17,17 @@
       </div>
     } @else {
     <form class="dialogue" (ngSubmit)="confirmer()">
-      <h2 id="titre-dialogue">{{ choix.type === 'accepter' ? 'Accepter l’invitation' : 'Postuler à la mission' }}</h2>
+      <h2 id="titre-dialogue">Accepter l’invitation</h2>
       <p>{{ choix.mission.titre }} · {{ choix.mission.dates }}</p>
       @if (choix.type === 'accepter') {
         <label>Votre tarif proposé (DT)
           <input name="tarifPropose" type="number" min="0" step="0.001" required [ngModel]="etat.tarifPropose()" (ngModelChange)="etat.tarifPropose.set($event)" />
         </label>
       }
-      <p class="note">Les actions de cette démo sont enregistrées uniquement sur cette page.</p>
+      @if (etat.message()) { <p role="status">{{ etat.message() }}</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="fermer()">Annuler</button>
-        <button type="submit" class="principal">Confirmer</button>
+        <button type="submit" class="principal" [disabled]="etat.enCours()">Confirmer</button>
       </div>
     </form>
     }

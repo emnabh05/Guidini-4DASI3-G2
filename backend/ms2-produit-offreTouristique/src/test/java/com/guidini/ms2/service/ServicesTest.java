@@ -22,12 +22,45 @@ class ServicesTest {
     }
 
     @Test
+    void suppressionReserveeAuxBrouillonsRefusesOuArchivesHorsOffre() {
+        ProduitRepository repo = mock(ProduitRepository.class);
+        Produit p = activite();
+        when(repo.findById(1L)).thenReturn(Optional.of(p));
+        ProduitService service = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class));
+        p.setStatut(StatutPublication.PUBLIEE);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        p.setStatut(StatutPublication.EN_ATTENTE);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        p.setStatut(StatutPublication.ARCHIVEE);
+        when(repo.compterOffresIncluant(1L)).thenReturn(1L);
+        assertThrows(IllegalStateException.class, () -> service.supprimerProduit(1L));
+        verify(repo, never()).delete(any(Produit.class));
+        when(repo.compterOffresIncluant(1L)).thenReturn(0L);
+        service.supprimerProduit(1L);
+        verify(repo).delete(p);
+    }
+
+    @Test
+    void suppressionOffreInterditeSiPubliee() {
+        OffreProduitRepository repo = mock(OffreProduitRepository.class);
+        OffreProduit o = new OffreProduit();
+        o.setStatut(StatutPublication.PUBLIEE);
+        when(repo.findById(1L)).thenReturn(Optional.of(o));
+        OffreProduitService service = new OffreProduitService(repo, mock(ProduitRepository.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class));
+        assertThrows(IllegalStateException.class, () -> service.supprimerOffre(1L));
+        o.setStatut(StatutPublication.BROUILLON);
+        service.supprimerOffre(1L);
+        verify(repo).delete(o);
+    }
+
+    @Test
     void soumissionPuisAcceptationEtModificationInterdite() {
         ProduitRepository repo = mock(ProduitRepository.class);
         Produit p = activite();
         when(repo.findById(1L)).thenReturn(Optional.of(p));
         when(repo.save(any(Produit.class))).thenAnswer(i -> i.getArgument(0));
-        ProduitService service = new ProduitService(repo);
+        ProduitService service = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class));
         assertThrows(IllegalStateException.class, () -> service.accepterPublication(1L, 9L));
         service.soumettreValidation(1L);
         assertEquals(StatutPublication.EN_ATTENTE, p.getStatut());
@@ -44,7 +77,7 @@ class ServicesTest {
         p.setStatut(StatutPublication.EN_ATTENTE);
         when(repo.findById(1L)).thenReturn(Optional.of(p));
         when(repo.save(any(Produit.class))).thenAnswer(i -> i.getArgument(0));
-        ProduitService service = new ProduitService(repo);
+        ProduitService service = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class));
         assertThrows(IllegalArgumentException.class, () -> service.refuserPublication(1L, 9L, " "));
         service.refuserPublication(1L, 9L, "Description a preciser");
         assertEquals(StatutPublication.REFUSEE, p.getStatut());
@@ -61,7 +94,7 @@ class ServicesTest {
         donnees.setIdProduit(50L);
         donnees.setStatut(StatutPublication.PUBLIEE);
         donnees.setValidatedBy(99L);
-        Produit cree = new ProduitService(repo).creerProduit(donnees, 2L);
+        Produit cree = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class)).creerProduit(donnees, 2L);
         assertNull(cree.getIdProduit());
         assertNull(cree.getValidatedBy());
         assertEquals(StatutPublication.BROUILLON, cree.getStatut());
@@ -82,7 +115,7 @@ class ServicesTest {
         source.ajouterEtape(etape);
         when(repo.findById(1L)).thenReturn(Optional.of(source));
         when(repo.save(any(Produit.class))).thenAnswer(i -> i.getArgument(0));
-        Produit copie = new ProduitService(repo).dupliquerProduit(1L, 2L);
+        Produit copie = new ProduitService(repo, mock(org.springframework.context.ApplicationEventPublisher.class)).dupliquerProduit(1L, 2L);
         assertNotSame(etape, copie.getEtapes().get(0));
         assertNull(copie.getEtapes().get(0).getIdEtape());
         assertSame(copie, copie.getEtapes().get(0).getProduit());
@@ -111,7 +144,7 @@ class ServicesTest {
         o.setDateFin(java.time.LocalDate.of(2026, 6, 10));
         o.ajouterProduit(activite());
         when(repo.findById(1L)).thenReturn(Optional.of(o));
-        OffreProduitService service = new OffreProduitService(repo, mock(ProduitRepository.class));
+        OffreProduitService service = new OffreProduitService(repo, mock(ProduitRepository.class), mock(org.springframework.context.ApplicationEventPublisher.class));
         assertThrows(IllegalArgumentException.class, () -> service.soumettreValidation(1L));
     }
 
