@@ -6,7 +6,6 @@ import { NavbarPrestataire } from './navbar-prestataire';
 import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
 
 type Statut = 'Publiée' | 'En cours' | 'En attente' | 'Terminée' | 'Annulée';
-type Type = 'Guide' | 'Chauffeur';
 type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche' | 'offre';
 
 interface MissionAgence {
@@ -17,7 +16,9 @@ interface MissionAgence {
   debut: string;
   fin: string;
   langue: string;
-  type: Type;
+  type: string;
+  nombreGuides: number;
+  nombreChauffeurs: number;
   postes: number;
   candidatures: number;
   statut: Statut;
@@ -54,7 +55,7 @@ export class GestionMissions {
     if (!offre) return [];
     return this.missions().filter(mission =>
       mission.statut === 'Publiée' &&
-      mission.type.toUpperCase() === offre.typePrestation &&
+      (offre.typePrestation === 'GUIDE' ? mission.nombreGuides : mission.nombreChauffeurs) > 0 &&
       mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
       mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
       mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
@@ -150,16 +151,18 @@ export class GestionMissions {
   }
 
   async creer(dialogue: HTMLDialogElement) {
-    const { titre, description, lieu, debut, fin, langue, type, postes } = this.formulaire;
+    const { titre, description, lieu, debut, fin, langue, nombreGuides, nombreChauffeurs } = this.formulaire;
     if (![titre, description, lieu, langue].every(valeur => valeur.trim())
-      || !debut || !fin || fin < debut || !Number.isInteger(postes) || postes < 1) {
+      || !debut || !fin || fin < debut
+      || ![nombreGuides, nombreChauffeurs].every(n => Number.isInteger(n) && n >= 0)
+      || nombreGuides + nombreChauffeurs < 1 || nombreGuides + nombreChauffeurs > 2147483647) {
       this.erreur = 'Renseignez les champs et vérifiez les dates et le nombre de postes.';
       return;
     }
     await this.effectuer(async () => {
       await this.api.enregistrerMission({
         titre, description, lieu, langue, dateDebut: debut, dateFin: fin,
-        typePrestation: type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', nombreProfessionnels: postes,
+        nombreGuides, nombreChauffeurs,
       }, this.modeDialogue() === 'modification' ? this.selectee()?.id : undefined);
       dialogue.close();
     }, 'Mission enregistrée.');
@@ -177,7 +180,10 @@ export class GestionMissions {
     this.resultatsProfils = [];
     if (!mission || this.modeRecherche !== 'manuelle') return;
     try {
-      const profils = await this.api.professionnels(mission.type === 'Guide' ? 'GUIDE' : 'CHAUFFEUR', mission.langue);
+      const recherches = [];
+      if (mission.nombreGuides > 0) recherches.push(this.api.professionnels('GUIDE', mission.langue));
+      if (mission.nombreChauffeurs > 0) recherches.push(this.api.professionnels('CHAUFFEUR', mission.langue));
+      const profils = (await Promise.all(recherches)).flat();
       if (this.missionRecherche === mission.id) {
         this.resultatsProfils = profils.map(p => ({ id: p.idUtilisateur, nom: p.prenom + ' ' + p.nom, langue: p.langues }));
       }
@@ -225,8 +231,16 @@ export class GestionMissions {
     }
   }
 
-  nombreRetenus(id: number) {
-    return this.invitationsMission(id).filter(invitation => invitation.statut === 'RETENUE').length;
+  nombreRetenus(id: number, type: 'GUIDE' | 'CHAUFFEUR') {
+    return this.invitationsMission(id).filter(invitation =>
+      invitation.statut === 'RETENUE' && (invitation.typeProfessionnel ?? invitation.mission.typePrestation) === type).length;
+  }
+
+  peutRetenir(mission: MissionAgence, invitation: InvitationMs4) {
+    const type = invitation.typeProfessionnel ?? invitation.mission.typePrestation;
+    if (type === null) return false;
+    const places = type === 'GUIDE' ? mission.nombreGuides : mission.nombreChauffeurs;
+    return this.nombreRetenus(mission.id, type) < places;
   }
 
   statutAffiche(invitation: InvitationMs4) {
@@ -278,7 +292,10 @@ export class GestionMissions {
     return {
       id: m.id, titre: m.titre, description: m.description,
       lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
-      type: m.typePrestation === 'GUIDE' ? 'Guide' : 'Chauffeur', statut: statuts[m.statut],
+      nombreGuides: m.nombreGuides ?? (m.typePrestation === 'GUIDE' ? m.nombreProfessionnels : 0),
+      nombreChauffeurs: m.nombreChauffeurs ?? (m.typePrestation === 'CHAUFFEUR' ? m.nombreProfessionnels : 0),
+      type: m.typePrestation === 'GUIDE' ? 'Guide' : m.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
+      statut: statuts[m.statut],
       candidatures: this.invitationsMission(m.id).filter(i =>
         i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
       image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
@@ -302,6 +319,6 @@ export class GestionMissions {
 
   private nouvelleMission(): Omit<MissionAgence, 'id' | 'image'> {
     return { titre: '', description: '', lieu: '', debut: '', fin: '', langue: 'Français', type: 'Guide',
-      postes: 1, candidatures: 0, statut: 'En attente' };
+      nombreGuides: 1, nombreChauffeurs: 0, postes: 1, candidatures: 0, statut: 'En attente' };
   }
 }

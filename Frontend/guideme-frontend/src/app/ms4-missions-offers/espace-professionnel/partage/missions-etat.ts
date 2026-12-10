@@ -60,7 +60,8 @@ export class MissionsEtat {
     const { recherche, lieu, periode, type } = this.filtres();
     return this.missions().filter((mission) =>
       normaliser(mission.titre + ' ' + mission.lieu).includes(normaliser(recherche)) &&
-      (!lieu || mission.lieu === lieu) && (!periode || mission.mois === periode) && (!type || mission.type === type),
+      (!lieu || mission.lieu === lieu) && (!periode || mission.mois === periode) &&
+      (!type || mission.type === type || mission.type === 'Guide et chauffeur'),
     );
   });
 
@@ -138,7 +139,9 @@ export class MissionsEtat {
     return {
       id: mission.id, invitationId: invitation?.id, titre: mission.titre, lieu: mission.lieu,
       dates: this.formatDate.formatRange(new Date(mission.dateDebut), new Date(mission.dateFin)),
-      mois: mission.dateDebut.slice(0, 7), type: mission.typePrestation === 'GUIDE' ? 'Guide touristique' : 'Chauffeur',
+      mois: mission.dateDebut.slice(0, 7),
+      type: mission.typePrestation === 'GUIDE' ? 'Guide touristique'
+        : mission.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
       effectif: `${mission.nombreProfessionnels} poste(s)`,
       image: mission.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
       tarifInvitation: invitation?.tarifPropose ?? null, statutInvitation: invitation?.statut,

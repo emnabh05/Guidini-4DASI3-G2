@@ -7,10 +7,12 @@ import java.time.LocalDate;
 
 public record MissionReponse(Long id, Long createurId, String titre, String description, String lieu,
                             LocalDate dateDebut, LocalDate dateFin, StatutMission statut, String langue,
-                            TypePrestation typePrestation, Integer nombreProfessionnels) {
+                            TypePrestation typePrestation, Integer nombreProfessionnels,
+                            int nombreGuides, int nombreChauffeurs) {
     public static MissionReponse de(Mission mission) {
         return new MissionReponse(mission.getId(), mission.getCreateurId(), mission.getTitre(),
                 mission.getDescription(), mission.getLieu(), mission.getDateDebut(), mission.getDateFin(),
-                mission.getStatut(), mission.getLangue(), mission.getTypePrestation(), mission.getNombreProfessionnels());
+                mission.getStatut(), mission.getLangue(), mission.getTypePrestation(), mission.getNombreProfessionnels(),
+                mission.placesPour(TypePrestation.GUIDE), mission.placesPour(TypePrestation.CHAUFFEUR));
     }
 }
