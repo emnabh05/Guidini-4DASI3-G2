@@ -40,7 +40,6 @@ public class Mission {
     @Column(nullable = false)
     private StatutMission statut = StatutMission.BROUILLON;
 
-    private Long activiteId;
     private String langue;
 
     @Enumerated(EnumType.STRING)
@@ -68,19 +67,14 @@ public class Mission {
         this.dateFin = dateFin;
     }
 
-    public void definirBesoins(Mission saisie) {
-        this.activiteId = saisie.activiteId;
-        this.langue = saisie.langue.strip();
-        this.typePrestation = saisie.typePrestation;
-        this.nombreProfessionnels = saisie.nombreProfessionnels;
+    public void definirBesoins(String langue, TypePrestation typePrestation, Integer nombreProfessionnels) {
+        this.langue = langue.strip();
+        this.typePrestation = typePrestation;
+        this.nombreProfessionnels = nombreProfessionnels;
     }
 
     public void changerStatut(StatutMission statut) {
         this.statut = statut;
-    }
-
-    public Long getActiviteId() {
-        return activiteId;
     }
 
     public String getLangue() {

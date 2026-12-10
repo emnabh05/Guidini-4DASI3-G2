@@ -1,4 +1,6 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { Session } from '../../../ms1-users/session';
+import { ApiMs4, OffreMs4 } from '../../api-ms4';
 
 export type TypeOffre = 'Guide touristique' | 'Chauffeur';
 export type StatutOffre = 'Publiée' | 'En attente';
@@ -9,6 +11,7 @@ export interface OffreProfessionnelle {
   type: TypeOffre;
   zone: string;
   description: string;
+  langue: string;
   tarif: number;
   debut: string;
   fin: string;
@@ -16,54 +19,53 @@ export interface OffreProfessionnelle {
   image: string;
 }
 
-const offresInitiales: OffreProfessionnelle[] = [
-  { id: 'carthage', titre: 'Guide culturel certifié', type: 'Guide touristique', zone: 'Tunis, Carthage et environs', description: 'Visites culturelles, historiques et découverte', tarif: 120, debut: '2026-12-20', fin: '2026-12-31', statut: 'Publiée', image: '/images/carthage.jpg' },
-  { id: 'sidi', titre: 'Guide accompagnateur', type: 'Guide touristique', zone: 'Sidi Bou Saïd, La Marsa, Carthage', description: 'Accompagnement de groupes et circuits à pied', tarif: 100, debut: '2026-12-15', fin: '2026-12-25', statut: 'En attente', image: '/admin/val3.jpg' },
-  { id: 'transport', titre: 'Service de transport touristique', type: 'Chauffeur', zone: 'Tunis et environs', description: 'Transport des voyageurs et transferts', tarif: 350, debut: '', fin: '', statut: 'Publiée', image: '/images/sahara.jpg' },
-];
-
-function charger<T>(cle: string, defaut: T): T {
-  try {
-    const valeur = localStorage.getItem(cle);
-    return valeur === null ? defaut : JSON.parse(valeur) as T;
-  } catch {
-    return defaut;
-  }
-}
-
-function enregistrer<T>(cle: string, valeur: T): void {
-  try {
-    localStorage.setItem(cle, JSON.stringify(valeur));
-  } catch {
-    // Le signal conserve les données pendant la session.
-  }
-}
-
 @Injectable({ providedIn: 'root' })
 export class OffresEtat {
-  private readonly cleOffres = 'guidini.ms4.offres.demo';
-  private readonly cleJours = 'guidini.ms4.disponibilites.demo';
-  private readonly liste = signal(charger(this.cleOffres, offresInitiales));
-  private readonly jours = signal(charger(this.cleJours,
-    [20, 21, 22, 23, 28, 29, 30, 31].map((jour) => '2026-12-' + jour)));
+  private readonly api = inject(ApiMs4);
+  private readonly session = inject(Session);
+  private readonly liste = signal<OffreProfessionnelle[]>([]);
+  readonly erreur = signal('');
   readonly offres = this.liste.asReadonly();
-  readonly disponibilites = this.jours.asReadonly();
   readonly publiees = computed(() => this.offres().filter(({ statut }) => statut === 'Publiée'));
 
-  sauvegarder(offre: OffreProfessionnelle): void {
-    this.liste.update((liste) => liste.some(({ id }) => id === offre.id)
-      ? liste.map((existante) => existante.id === offre.id ? offre : existante)
-      : [offre, ...liste]);
-    enregistrer(this.cleOffres, this.offres());
+  constructor() {
+    effect(() => {
+      const token = this.session.token();
+      this.liste.set([]);
+      this.erreur.set('');
+      if (token) {
+        void this.api.offres().then((offres) => {
+          if (this.session.token() === token) this.liste.set(offres.map(o => this.convertir(o)));
+        }).catch(() => {
+          if (this.session.token() === token) this.erreur.set('Impossible de charger les offres MS4.');
+        });
+      }
+    });
   }
 
-  supprimer(id: string): void {
-    this.liste.update((liste) => liste.filter((offre) => offre.id !== id));
-    enregistrer(this.cleOffres, this.offres());
+  async sauvegarder(offre: OffreProfessionnelle) {
+    const resultat = await this.api.enregistrerOffre({
+      message: offre.titre, services: offre.description, localisation: offre.zone, langue: offre.langue,
+      tarifPropose: offre.tarif, disponibleDu: offre.debut, disponibleAu: offre.fin,
+      typePrestation: offre.type === 'Chauffeur' ? 'CHAUFFEUR' : 'GUIDE',
+    }, offre.id ? Number(offre.id) : undefined);
+    const nouvelle = this.convertir(resultat);
+    this.liste.update(liste => [nouvelle, ...liste.filter(o => o.id !== nouvelle.id)]);
   }
 
-  enregistrerDisponibilites(jours: string[]): void {
-    this.jours.set(jours);
-    enregistrer(this.cleJours, jours);
+  async supprimer(id: string) {
+    await this.api.supprimerOffre(Number(id));
+    this.liste.update(liste => liste.filter(offre => offre.id !== id));
+  }
+
+  private convertir(offre: OffreMs4): OffreProfessionnelle {
+    const chauffeur = offre.typePrestation === 'CHAUFFEUR';
+    return {
+      id: String(offre.id), titre: offre.message || offre.services, description: offre.services,
+      type: chauffeur ? 'Chauffeur' : 'Guide touristique', zone: offre.localisation, langue: offre.langue,
+      tarif: offre.tarifPropose, debut: offre.disponibleDu, fin: offre.disponibleAu,
+      statut: offre.statut === 'PUBLIEE' ? 'Publiée' : 'En attente',
+      image: chauffeur ? '/images/sahara.jpg' : '/images/carthage.jpg',
+    };
   }
 }

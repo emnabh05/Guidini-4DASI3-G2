@@ -147,8 +147,8 @@
       ],
       "request": {
         "method": "GET",
-        "header": [],
-        "description": "ms4-missions-offers (Round Robin)",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenMs4}}" }],
+        "description": "ms4-missions-offers (Round Robin). Definir tokenMs4 avec le JWT d’une agence, d’un guide ou d’un chauffeur.",
         "url": {
           "raw": "{{gatewayUrl}}/api/missions",
           "host": [
@@ -177,8 +177,8 @@
       ],
       "request": {
         "method": "GET",
-        "header": [],
-        "description": "ms4-missions-offers",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenMs4}}" }],
+        "description": "ms4-missions-offers. Definir tokenMs4 avec le JWT d’une agence, d’un guide ou d’un chauffeur.",
         "url": {
           "raw": "{{gatewayUrl}}/api/offres",
           "host": [

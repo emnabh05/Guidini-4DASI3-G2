@@ -1,9 +1,11 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { MS2_URL } from '../ms2-produit-offreTouristique/api';
 
-/** Ajoute le jeton MS1, quand il existera, aux appels MS2. */
+/** Ajoute le jeton MS1 aux appels de catalogue et de recrutement. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const jeton = req.url.startsWith(MS2_URL)
+  const apiMs4 = /^\/api\/(?:missions|offres|invitations|professionnels)(?:\/|\?|$)/.test(req.url);
+  const profilProfessionnel = /^\/api\/utilisateurs\/\d+\/profil-professionnel$/.test(req.url);
+  const jeton = (req.url.startsWith(MS2_URL) || apiMs4 || profilProfessionnel) && typeof window !== 'undefined'
     ? sessionStorage.getItem('token') ?? localStorage.getItem('token')
     : null;
   return next(jeton ? req.clone({ setHeaders: { Authorization: `Bearer ${jeton}` } }) : req);

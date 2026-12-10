@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:controleurs;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.open-in-view=false",
-        "eureka.client.enabled=false"
+        "eureka.client.enabled=false",
+        "ms2.kafka.publication.enabled=false"
 })
 class ControleursTest {
     @Autowired WebApplicationContext context;

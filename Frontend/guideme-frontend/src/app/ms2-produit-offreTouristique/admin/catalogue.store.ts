@@ -1,7 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { NOMS, Session } from '../../ms1-users/session';
+import { Session } from '../../ms1-users/session';
+import { nomProprietaire } from './catalogue.context';
 import { MS2_URL } from '../api';
 import { CategorieProduit, EtapeCircuit, OffreProduit, Produit } from './catalogue.model';
 
@@ -115,8 +116,9 @@ export class CatalogueStore {
   accepterProduit(id: number) { return this.action('post', `/produits/${id}/accepter`); }
   refuserProduit(id: number, motif: string) { return this.action('post', `/produits/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
   publierProduit(id: number) { return this.action('post', `/produits/${id}/publier`); }
-  /** MS2 n'a pas de suppression : on archive. */
   archiverProduit(id: number) { return this.action('patch', `/produits/${id}/archiver`); }
+  /** Suppression définitive : brouillon, refusé ou archivé, et non inclus dans une offre. */
+  supprimerProduit(id: number) { return this.action('delete', `/produits/${id}`); }
 
   /** La copie repart en brouillon. */
   async dupliquerProduit(id: number): Promise<number> {
@@ -174,6 +176,8 @@ export class CatalogueStore {
   refuserOffre(id: number, motif: string) { return this.action('post', `/offresTouristiques/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
   publierOffre(id: number) { return this.action('post', `/offresTouristiques/${id}/publier`); }
   archiverOffre(id: number) { return this.action('patch', `/offresTouristiques/${id}/archiver`); }
+  /** Suppression définitive : brouillon, refusée ou archivée (les produits inclus sont conservés). */
+  supprimerOffre(id: number) { return this.action('delete', `/offresTouristiques/${id}`); }
 
   async dupliquerOffre(id: number): Promise<number> {
     const copie = await this.envoyer<OffreApi>('post', `/offresTouristiques/${id}/dupliquer`);
@@ -191,7 +195,7 @@ export class CatalogueStore {
     return firstValueFrom(this.http.request<T>(methode, MS2_URL + chemin, { body }));
   }
 
-  private async action(methode: 'post' | 'patch', chemin: string) {
+  private async action(methode: 'post' | 'patch' | 'delete', chemin: string) {
     await this.envoyer(methode, chemin);
     await this.charger();
   }
@@ -206,7 +210,7 @@ export class CatalogueStore {
 
 const sansNull = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) as Partial<T>;
 
-const nomDe = (id?: number) => (id ? NOMS[id] ?? `Prestataire n°${id}` : undefined);
+const nomDe = nomProprietaire;
 
 const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
 
