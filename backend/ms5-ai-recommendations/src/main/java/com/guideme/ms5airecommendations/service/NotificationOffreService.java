@@ -40,6 +40,12 @@ public class NotificationOffreService {
 
     @Transactional(readOnly = true)
     public List<NotificationOffreEvent> notifier(ProduitPublieEvent produit) {
+        return notifier(produit, "PRODUCT");
+    }
+
+    /** typeRessource : PRODUCT ou OFFER, les deux ayant leur propre numerotation chez MS2. */
+    @Transactional(readOnly = true)
+    public List<NotificationOffreEvent> notifier(ProduitPublieEvent produit, String typeRessource) {
         List<CentreInteret> tousLesCentres = centres.findAll();
         ProduitDto dto = new ProduitDto(produit.idProduit(), produit.titre(), produit.description(), produit.categorie(),
                 produit.sousCategorie(), produit.destination(), null, null, null);
@@ -51,7 +57,7 @@ public class NotificationOffreService {
         for (String theme : themes) {
             for (InteretsTouriste profil : interets.findByThemesContaining(theme)) {
                 parTouriste.computeIfAbsent(profil.getIdTouriste(), id -> new NotificationOffreEvent(id,
-                        produit.idProduit(), produit.titre(), produit.destination(), theme,
+                        typeRessource, produit.idProduit(), produit.titre(), produit.destination(), theme,
                         "Nouvelle offre « " + produit.titre() + " »"
                                 + (produit.destination() == null ? "" : " à " + produit.destination())
                                 + " : elle correspond à votre intérêt « " + libelles.getOrDefault(theme, theme) + " »."));

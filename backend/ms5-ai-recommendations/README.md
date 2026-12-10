@@ -134,7 +134,7 @@ Quand MS2 publie un produit, MS5 prévient les touristes dont les intérêts cor
 
 | Sens | Topic | Contenu |
 |---|---|---|
-| Reçu de MS2 | `ms2.produit.publie` | `idProduit`, `titre`, `description`, `categorie`, `sousCategorie`, `destination` (JSON, clé = idProduit) |
+| Reçu de MS2 | `ms2.product.events` | `ProductEvent` de MS2 ; seuls `PRODUCT_PUBLISHED` et `OFFER_PUBLISHED` sont traités |
 | Émis par MS5 | `ms5.notification.offre` | `idTouriste`, `idProduit`, `titre`, `destination`, `theme`, `message` (JSON, clé = idTouriste) |
 
 Fonctionnement : les thèmes du produit sont déduits des mots-clés des centres d'intérêt (même moteur que le fil),
@@ -144,7 +144,7 @@ plusieurs thèmes. MS7 (notifications) consommera `ms5.notification.offre`.
 Configuration : `KAFKA_BOOTSTRAP_SERVERS` (défaut `localhost:9092`). `ms5.kafka.enabled=false` désactive tout Kafka.
 Sans broker, MS5 démarre quand même (les API REST fonctionnent). Un broker local : voir `docker-compose.yml` de MS3.
 
-Limite : MS2 doit publier `ms2.produit.publie` à la publication d'un produit (pas encore fait côté MS2).
+La description et la destination ne sont pas dans l’événement : MS5 les lit chez MS2 par OpenFeign (à défaut, il notifie d’après le titre). Un `eventId` déjà traité est ignoré. La notification indique `typeRessource` (`PRODUCT` ou `OFFER`).
 
 ## Notifications en temps réel (SSE)
 
