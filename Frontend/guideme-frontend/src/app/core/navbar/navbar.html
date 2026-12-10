@@ -28,9 +28,17 @@
       }
     </nav>
 
-    <div class="actions">
-      <a routerLink="/login" class="btn outline" (click)="close()">Se connecter</a>
-      <a routerLink="/register" class="btn solid" (click)="close()">S’inscrire</a>
+        <div class="actions">
+      @if (session.utilisateur()) {
+        <a [routerLink]="espace()" class="user" (click)="close()">
+          <span class="avatar">{{ initiale() }}</span>
+          <span class="nom">{{ nomAffiche() }}</span>
+        </a>
+        <button type="button" class="btn outline" (click)="deconnecter()">Déconnexion</button>
+      } @else {
+        <a routerLink="/login" class="btn outline" (click)="close()">Se connecter</a>
+        <a routerLink="/register" class="btn solid" (click)="close()">S’inscrire</a>
+      }
     </div>
 
     <button class="burger" type="button" aria-label="Menu" (click)="menuOpen.set(!menuOpen())">
