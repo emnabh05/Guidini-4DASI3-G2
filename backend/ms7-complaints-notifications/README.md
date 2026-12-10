@@ -65,6 +65,20 @@ donc une nouvelle livraison Kafka ne crée pas de doublons.
 {"idReservation":3,"idClient":1,"nombrePlaces":1,"montantTotal":70.00,"dateConfirmation":"2026-12-10T10:20:06"}
 ```
 
+## Événements de MS6 (publications et commentaires)
+
+MS7 consomme aussi `ms6.commentaire.events` (`KAFKA_MS6_TOPIC`), publié par la Transactional Outbox de MS6 lorsqu'un
+utilisateur commente la publication d'un autre auteur (`COMMENT_ADDED`). À la réception, MS7 enregistre la notification
+(`Nouveau commentaire`, `resourceType: "POST"`, `resourceId: postId`, déduplication sur `eventId`) pour l'auteur de la
+publication (`recipientId`) et la diffuse en temps réel via SSE vers la cloche du frontend.
+
+> **Important :** le topic `ms6.commentaire.events` doit exister dans Kafka **avant** le démarrage de MS7 (KafkaJS échoue
+> au démarrage sinon). Lancer MS6 avant MS7 ou créer le topic manuellement :
+> ```powershell
+> kafka-topics.bat --bootstrap-server localhost:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
+> ```
+Contrat complet : `backend/ms6-posts/KAFKA-MS7.md`.
+
 ### Vérification locale sans frontend ni Docker
 
 Prérequis : Kafka accessible sur `localhost:9092`, PostgreSQL MS7 sur `localhost:5432`, MySQL MS3 sur `localhost:3306`,

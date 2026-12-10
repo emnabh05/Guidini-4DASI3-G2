@@ -12,7 +12,7 @@ import com.guideme.ms6posts.exception.ConflictException;
 import com.guideme.ms6posts.exception.ForbiddenException;
 import com.guideme.ms6posts.exception.ResourceNotFoundException;
 import com.guideme.ms6posts.exception.UnauthorizedException;
-import com.guideme.ms6posts.messaging.CommentaireEventProducer;
+import com.guideme.ms6posts.messaging.CommentaireEventOutbox;
 import com.guideme.ms6posts.repository.CommentaireRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,16 +30,16 @@ public class CommentaireService {
     private final CommentaireRepository commentaireRepository;
     private final PostService postService;
     private final AuteurService auteurService;
-    private final CommentaireEventProducer eventProducer;
+    private final CommentaireEventOutbox eventOutbox;
 
     public CommentaireService(CommentaireRepository commentaireRepository,
                               PostService postService,
                               AuteurService auteurService,
-                              CommentaireEventProducer eventProducer) {
+                              CommentaireEventOutbox eventOutbox) {
         this.commentaireRepository = commentaireRepository;
         this.postService = postService;
         this.auteurService = auteurService;
-        this.eventProducer = eventProducer;
+        this.eventOutbox = eventOutbox;
     }
 
     @Transactional
@@ -70,7 +70,7 @@ public class CommentaireService {
         commentaire.setIdCommentaireParent(req.idCommentaireParent());
         commentaire.setDateCreation(LocalDateTime.now());
         Commentaire saved = commentaireRepository.save(commentaire);
-        eventProducer.publierNouveauCommentaire(post, saved, auteur);
+        eventOutbox.enregistrer(post, saved, auteur);
         return CommentaireResponse.from(saved, auteur);
     }
 

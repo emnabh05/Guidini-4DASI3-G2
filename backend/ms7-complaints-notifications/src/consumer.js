@@ -90,6 +90,38 @@ async function traiterEvenementMs2(evenement, notifications, flux, administrateu
   }
 }
 
+async function traiterEvenementMs6(evenement, notifications, flux) {
+  if (evenement.schemaVersion !== 1 || evenement.eventType !== 'COMMENT_ADDED'
+    || typeof evenement.eventId !== 'string' || !/^[\w:-]{1,80}$/.test(evenement.eventId)
+    || !idValide(evenement.postId) || !idValide(evenement.recipientId)
+    || typeof evenement.timestamp !== 'string' || !Number.isFinite(Date.parse(evenement.timestamp))) {
+    console.warn('Message Kafka ignoré : événement de commentaire MS6 invalide.');
+    return;
+  }
+
+  const auteur = typeof evenement.auteurCommentaireNom === 'string' && evenement.auteurCommentaireNom.trim()
+    ? evenement.auteurCommentaireNom.trim()
+    : 'Un utilisateur';
+  const titre = typeof evenement.postTitle === 'string' && evenement.postTitle.trim()
+    ? evenement.postTitle.trim()
+    : `Publication n°${evenement.postId}`;
+
+  const creee = await notifications.enregistrer({
+    id: evenement.eventId,
+    type: 'COMMENT_ADDED',
+    titre: 'Nouveau commentaire',
+    message: `${auteur} a commenté votre publication « ${titre} ».`,
+    missionId: null,
+    invitationId: null,
+    destinataire: evenement.recipientId,
+    creeLe: evenement.timestamp,
+    resourceType: 'POST',
+    resourceId: evenement.postId,
+  });
+  if (creee) flux?.publier(evenement.recipientId, 'notification', creee);
+  console.info(`Événement MS6 traité : commentaire sur la publication ${evenement.postId}, notification envoyée à l’utilisateur ${evenement.recipientId}.`);
+}
+
 export async function traiterMessage(value, notifications, flux, administrateurs) {
   let evenement;
   try {
@@ -99,6 +131,7 @@ export async function traiterMessage(value, notifications, flux, administrateurs
     return;
   }
 
+  if (evenement?.source === 'MS6') return traiterEvenementMs6(evenement, notifications, flux);
   if (evenement?.source === 'MS2') return traiterEvenementMs2(evenement, notifications, flux, administrateurs);
   if (evenement?.source === 'MS3'
     || (evenement && Object.hasOwn(evenement, 'idReservation') && Object.hasOwn(evenement, 'idClient'))) {
@@ -147,7 +180,8 @@ export function creerConsommateur(env, notifications, flux, administrateurs) {
     async demarrer() {
       await consumer.connect();
       const topics = [env.KAFKA_MISSION_TOPIC || 'ms4.mission.events', env.KAFKA_LEGACY_TOPIC ?? 'ms4.invitation.creee',
-        env.KAFKA_MS2_TOPIC || 'ms2.product.events', env.KAFKA_MS3_TOPIC || 'reservation.confirmee'];
+        env.KAFKA_MS2_TOPIC || 'ms2.product.events', env.KAFKA_MS3_TOPIC || 'reservation.confirmee',
+        env.KAFKA_MS6_TOPIC || 'ms6.commentaire.events'];
       await consumer.subscribe({ topics: [...new Set(topics.filter(Boolean))], fromBeginning: true });
       await consumer.run({ eachMessage: ({ message }) => traiterMessage(message.value, notifications, flux, administrateurs) });
     },
