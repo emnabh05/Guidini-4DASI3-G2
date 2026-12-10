@@ -12,6 +12,35 @@ const titres = {
 };
 const idValide = (id) => Number.isSafeInteger(id) && id > 0;
 
+async function traiterEvenementMs3(evenement, notifications, flux) {
+  const montant = Number(evenement.montantTotal);
+  if (!idValide(evenement.idReservation) || !idValide(evenement.idClient)
+    || !idValide(evenement.nombrePlaces) || !Number.isFinite(montant) || montant < 0
+    || typeof evenement.dateConfirmation !== 'string'
+    || !Number.isFinite(Date.parse(evenement.dateConfirmation))) {
+    console.warn('Message Kafka ignoré : événement de réservation MS3 invalide.');
+    return;
+  }
+
+  const id = evenement.idReservation;
+  const destinataire = evenement.idClient;
+  const details = `Réservation n°${id} · ${evenement.nombrePlaces} place(s) · ${montant} TND`;
+  const aCreer = [
+    { suffixe: 'reservation', type: 'RESERVATION_CONFIRMED', titre: 'Réservation confirmée', message: `Votre ${details} est confirmée.` },
+    { suffixe: 'paiement', type: 'PAYMENT_CONFIRMED', titre: 'Paiement confirmé', message: `Votre paiement de ${montant} TND pour la réservation n°${id} est validé.` },
+  ];
+
+  for (const item of aCreer) {
+    const creee = await notifications.enregistrer({
+      id: `ms3:${id}:${item.suffixe}`, type: item.type, titre: item.titre, message: item.message,
+      missionId: null, invitationId: null, destinataire, creeLe: evenement.dateConfirmation,
+      resourceType: 'RESERVATION', resourceId: id,
+    });
+    if (creee) flux?.publier(destinataire, 'notification', creee);
+  }
+  console.info(`Événement MS3 traité : réservation ${id}, notifications envoyées au client ${destinataire}.`);
+}
+
 // Événements de MS2 (produits et offres touristiques) : titre et message de chaque notification.
 const modelesMs2 = {
   PRODUCT_SUBMITTED: { titre: 'Nouvelle demande de validation',
@@ -71,6 +100,10 @@ export async function traiterMessage(value, notifications, flux, administrateurs
   }
 
   if (evenement?.source === 'MS2') return traiterEvenementMs2(evenement, notifications, flux, administrateurs);
+  if (evenement?.source === 'MS3'
+    || (evenement && Object.hasOwn(evenement, 'idReservation') && Object.hasOwn(evenement, 'idClient'))) {
+    return traiterEvenementMs3(evenement, notifications, flux);
+  }
 
   if (evenement && !Object.hasOwn(evenement, 'eventId') && idValide(evenement.invitationId)) {
     evenement = {
@@ -114,7 +147,7 @@ export function creerConsommateur(env, notifications, flux, administrateurs) {
     async demarrer() {
       await consumer.connect();
       const topics = [env.KAFKA_MISSION_TOPIC || 'ms4.mission.events', env.KAFKA_LEGACY_TOPIC ?? 'ms4.invitation.creee',
-        env.KAFKA_MS2_TOPIC || 'ms2.product.events'];
+        env.KAFKA_MS2_TOPIC || 'ms2.product.events', env.KAFKA_MS3_TOPIC || 'reservation.confirmee'];
       await consumer.subscribe({ topics: [...new Set(topics.filter(Boolean))], fromBeginning: true });
       await consumer.run({ eachMessage: ({ message }) => traiterMessage(message.value, notifications, flux, administrateurs) });
     },

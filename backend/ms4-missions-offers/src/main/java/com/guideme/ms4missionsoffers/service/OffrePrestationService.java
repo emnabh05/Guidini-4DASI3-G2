@@ -3,6 +3,7 @@ package com.guideme.ms4missionsoffers.service;
 import com.guideme.ms4missionsoffers.domain.OffrePrestation;
 import com.guideme.ms4missionsoffers.domain.Mission;
 import com.guideme.ms4missionsoffers.domain.StatutOffre;
+import com.guideme.ms4missionsoffers.domain.TypePrestation;
 import com.guideme.ms4missionsoffers.exception.RessourceIntrouvableException;
 import com.guideme.ms4missionsoffers.repository.OffrePrestationRepository;
 import com.guideme.ms4missionsoffers.web.dto.OffreDemande;
@@ -53,9 +54,12 @@ public class OffrePrestationService {
     }
 
     List<OffrePrestation> compatibles(Mission mission) {
-        return repository.findByStatutAndLocalisationIgnoreCaseAndLangueIgnoreCaseAndTypePrestationAndDisponibleDuLessThanEqualAndDisponibleAuGreaterThanEqual(
-                StatutOffre.PUBLIEE, mission.getLieu().strip(), mission.getLangue(), mission.getTypePrestation(),
-                mission.getDateDebut(), mission.getDateFin());
+        return java.util.Arrays.stream(TypePrestation.values())
+                .filter(type -> mission.placesPour(type) > 0)
+                .flatMap(type -> repository.findByStatutAndLocalisationIgnoreCaseAndLangueIgnoreCaseAndTypePrestationAndDisponibleDuLessThanEqualAndDisponibleAuGreaterThanEqual(
+                        StatutOffre.PUBLIEE, mission.getLieu().strip(), mission.getLangue(), type,
+                        mission.getDateDebut(), mission.getDateFin()).stream())
+                .toList();
     }
 
     private void valider(OffreDemande saisie) {

@@ -29,6 +29,9 @@ public class Invitation {
     @Column(nullable = false)
     private Long prestataireId;
 
+    @Enumerated(EnumType.STRING)
+    private TypePrestation typeProfessionnel;
+
     @Column(length = 2000)
     private String message;
 
@@ -47,9 +50,10 @@ public class Invitation {
     protected Invitation() {
     }
 
-    public Invitation(Mission mission, Long prestataireId, String message) {
+    public Invitation(Mission mission, Long prestataireId, TypePrestation typeProfessionnel, String message) {
         this.mission = mission;
         this.prestataireId = prestataireId;
+        this.typeProfessionnel = typeProfessionnel;
         this.message = message;
         this.notifieeLe = Instant.now();
     }
@@ -81,6 +85,10 @@ public class Invitation {
 
     public Long getPrestataireId() {
         return prestataireId;
+    }
+
+    public TypePrestation getTypeProfessionnel() {
+        return typeProfessionnel == null ? mission.getTypePrestation() : typeProfessionnel;
     }
 
     public String getMessage() {
