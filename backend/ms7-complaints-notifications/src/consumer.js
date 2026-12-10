@@ -12,7 +12,56 @@ const titres = {
 };
 const idValide = (id) => Number.isSafeInteger(id) && id > 0;
 
-export async function traiterMessage(value, notifications, flux) {
+// Événements de MS2 (produits et offres touristiques) : titre et message de chaque notification.
+const modelesMs2 = {
+  PRODUCT_SUBMITTED: { titre: 'Nouvelle demande de validation',
+    message: (t) => `Le prestataire a soumis le produit touristique « ${t} » pour validation.` },
+  PRODUCT_PUBLISHED: { titre: 'Produit publié avec succès',
+    message: (t) => `Votre produit touristique « ${t} » a été validé et publié.` },
+  PRODUCT_REFUSED: { titre: 'Produit refusé',
+    message: (t) => `Votre produit touristique « ${t} » a été refusé par l’administrateur.` },
+  OFFER_SUBMITTED: { titre: 'Nouvelle offre en attente de validation',
+    message: (t) => `Le prestataire a soumis l’offre touristique « ${t} » pour validation.` },
+  OFFER_PUBLISHED: { titre: 'Offre publiée avec succès',
+    message: (t) => `Votre offre touristique « ${t} » a été validée et publiée.` },
+  OFFER_REFUSED: { titre: 'Offre touristique refusée',
+    message: (t) => `Votre offre touristique « ${t} » a été refusée par l’administrateur.` },
+};
+const ressourcesMs2 = { PRODUCT: 'Produit', OFFER: 'Offre' };
+
+async function traiterEvenementMs2(evenement, notifications, flux, administrateurs) {
+  const parRole = evenement.recipientId == null && evenement.recipientRole === 'ADMIN';
+  if (evenement.schemaVersion !== 1 || typeof evenement.eventId !== 'string' || !/^[\w:-]{1,60}$/.test(evenement.eventId)
+    || !Object.hasOwn(modelesMs2, evenement.eventType)
+    || !Object.hasOwn(ressourcesMs2, evenement.resourceType)
+    || !evenement.eventType.startsWith(evenement.resourceType)
+    || !idValide(evenement.resourceId)
+    || !(parRole || idValide(evenement.recipientId))
+    || typeof evenement.timestamp !== 'string' || !Number.isFinite(Date.parse(evenement.timestamp))) {
+    console.warn('Message Kafka ignoré : événement de MS2 invalide.');
+    return;
+  }
+
+  const modele = modelesMs2[evenement.eventType];
+  const titre = evenement.resourceTitle || `${ressourcesMs2[evenement.resourceType]} n°${evenement.resourceId}`;
+  let message = modele.message(titre);
+  if (evenement.refusalReason && evenement.eventType.endsWith('_REFUSED')) message += ` Motif : ${evenement.refusalReason}`;
+
+  // Un destinataire précis, ou une notification individuelle par administrateur configuré.
+  const destinataires = parRole ? await administrateurs.lister() : [evenement.recipientId];
+  if (!destinataires.length) console.warn('Aucun administrateur configuré (MS7_ADMIN_IDS) : notification de MS2 non distribuée.');
+  for (const destinataire of destinataires) {
+    const creee = await notifications.enregistrer({
+      id: parRole ? `${evenement.eventId}:${destinataire}` : evenement.eventId,
+      type: evenement.eventType, titre: modele.titre, message,
+      missionId: null, invitationId: null, destinataire, creeLe: evenement.timestamp,
+      resourceType: evenement.resourceType, resourceId: evenement.resourceId,
+    });
+    if (creee) flux?.publier(destinataire, 'notification', creee);
+  }
+}
+
+export async function traiterMessage(value, notifications, flux, administrateurs) {
   let evenement;
   try {
     evenement = JSON.parse(value?.toString('utf8') ?? '');
@@ -20,6 +69,8 @@ export async function traiterMessage(value, notifications, flux) {
     console.warn('Message Kafka ignoré : JSON invalide.');
     return;
   }
+
+  if (evenement?.source === 'MS2') return traiterEvenementMs2(evenement, notifications, flux, administrateurs);
 
   if (evenement && !Object.hasOwn(evenement, 'eventId') && idValide(evenement.invitationId)) {
     evenement = {
@@ -53,7 +104,7 @@ export async function traiterMessage(value, notifications, flux) {
   if (creee) flux?.publier(evenement.recipientId, 'notification', creee);
 }
 
-export function creerConsommateur(env, notifications, flux) {
+export function creerConsommateur(env, notifications, flux, administrateurs) {
   const kafka = new Kafka({
     clientId: env.KAFKA_CLIENT_ID || 'ms7-notifications',
     brokers: (env.KAFKA_BROKERS || 'localhost:9092').split(',').map((broker) => broker.trim()).filter(Boolean),
@@ -62,9 +113,10 @@ export function creerConsommateur(env, notifications, flux) {
   return {
     async demarrer() {
       await consumer.connect();
-      const topics = [env.KAFKA_MISSION_TOPIC || 'ms4.mission.events', env.KAFKA_LEGACY_TOPIC ?? 'ms4.invitation.creee'];
+      const topics = [env.KAFKA_MISSION_TOPIC || 'ms4.mission.events', env.KAFKA_LEGACY_TOPIC ?? 'ms4.invitation.creee',
+        env.KAFKA_MS2_TOPIC || 'ms2.product.events'];
       await consumer.subscribe({ topics: [...new Set(topics.filter(Boolean))], fromBeginning: true });
-      await consumer.run({ eachMessage: ({ message }) => traiterMessage(message.value, notifications, flux) });
+      await consumer.run({ eachMessage: ({ message }) => traiterMessage(message.value, notifications, flux, administrateurs) });
     },
     arreter: () => consumer.disconnect(),
     surArretInattendu(callback) {

@@ -15,7 +15,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:catalogue;DB_CLOSE_DELAY=-1",
-        "spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false"})
+        "spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false",
+        "ms2.kafka.publication.enabled=false"})
 class CataloguePublicTest {
     @Autowired WebApplicationContext context;
     @Autowired ProduitRepository produits;
