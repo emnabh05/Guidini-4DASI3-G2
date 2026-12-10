@@ -14,6 +14,7 @@ import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
+import { Communaute } from './ms6-posts/communaute/communaute';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -50,6 +51,7 @@ export const routes: Routes = [
   { path: 'admin', component: AdminDashboard },
   { path: 'admin-legacy', component: AdminAccueil },
   { path: 'reservation-test', component: ReservationTest },
+  { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, data: { section: path } })),
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
