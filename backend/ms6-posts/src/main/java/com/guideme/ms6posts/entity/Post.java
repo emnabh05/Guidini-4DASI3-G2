@@ -24,6 +24,14 @@ public class Post {
 
     private LocalDateTime dateCreation;
 
+    private LocalDateTime dateModification;
+
+    private String auteurNom;
+
+    private String auteurPrenom;
+
+    private String auteurRole;
+
     @Enumerated(EnumType.STRING)
     private StatutPost statut;
 
@@ -79,6 +87,38 @@ public class Post {
 
     public void setDateCreation(LocalDateTime dateCreation) {
         this.dateCreation = dateCreation;
+    }
+
+    public LocalDateTime getDateModification() {
+        return dateModification;
+    }
+
+    public void setDateModification(LocalDateTime dateModification) {
+        this.dateModification = dateModification;
+    }
+
+    public String getAuteurNom() {
+        return auteurNom;
+    }
+
+    public void setAuteurNom(String auteurNom) {
+        this.auteurNom = auteurNom;
+    }
+
+    public String getAuteurPrenom() {
+        return auteurPrenom;
+    }
+
+    public void setAuteurPrenom(String auteurPrenom) {
+        this.auteurPrenom = auteurPrenom;
+    }
+
+    public String getAuteurRole() {
+        return auteurRole;
+    }
+
+    public void setAuteurRole(String auteurRole) {
+        this.auteurRole = auteurRole;
     }
 
     public StatutPost getStatut() {

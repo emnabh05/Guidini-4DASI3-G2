@@ -6,6 +6,7 @@ import com.guideme.ms6posts.dto.PostRequest;
 import com.guideme.ms6posts.dto.PostResponse;
 import com.guideme.ms6posts.dto.PostUpdateRequest;
 import com.guideme.ms6posts.dto.StatutRequest;
+import com.guideme.ms6posts.enums.PorteePosts;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.service.CommentaireService;
 import com.guideme.ms6posts.service.PostService;
@@ -34,33 +35,55 @@ public class PostController {
     }
 
     @GetMapping
-    public List<PostResponse> lister(@RequestParam(required = false) StatutPost statut) {
-        return postService.getPosts(statut);
+    public List<PostResponse> lister(
+            @RequestParam(required = false) StatutPost statut,
+            @RequestParam(required = false) Long viewerId,
+            @RequestParam(required = false) PorteePosts portee,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return postService.getPosts(statut, viewerId != null ? viewerId : headerUserId, portee);
     }
 
     @GetMapping("/auteur/{idAuteur}")
-    public List<PostResponse> parAuteur(@PathVariable Long idAuteur) {
-        return postService.getPostsAuteur(idAuteur);
+    public List<PostResponse> parAuteur(
+            @PathVariable Long idAuteur,
+            @RequestParam(required = false) Long viewerId,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return postService.getPostsAuteur(idAuteur, viewerId != null ? viewerId : headerUserId);
     }
 
     @GetMapping("/{id}")
-    public PostResponse parId(@PathVariable Long id) {
-        return postService.getPost(id);
+    public PostResponse parId(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long viewerId,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return postService.getPost(id, viewerId != null ? viewerId : headerUserId);
     }
 
     @PutMapping("/{id}")
-    public PostResponse modifier(@PathVariable Long id, @Valid @RequestBody PostUpdateRequest req) {
-        return postService.modifierPost(id, req);
+    public PostResponse modifier(
+            @PathVariable Long id,
+            @Valid @RequestBody PostUpdateRequest req,
+            @RequestParam(required = false) Long idDemandeur,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return postService.modifierPost(id, req, headerUserId != null ? headerUserId : idDemandeur);
     }
 
     @PatchMapping("/{id}/statut")
-    public PostResponse changerStatut(@PathVariable Long id, @Valid @RequestBody StatutRequest req) {
-        return postService.changerStatut(id, req.statut());
+    public PostResponse changerStatut(
+            @PathVariable Long id,
+            @Valid @RequestBody StatutRequest req,
+            @RequestParam(required = false) Long idDemandeur,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
+        return postService.changerStatut(id, req.statut(), headerUserId != null ? headerUserId : idDemandeur);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
-        postService.supprimerPost(id);
+    public ResponseEntity<Void> supprimer(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long idDemandeur,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole) {
+        postService.supprimerPost(id, headerUserId != null ? headerUserId : idDemandeur, headerUserRole);
         return ResponseEntity.noContent().build();
     }
 
