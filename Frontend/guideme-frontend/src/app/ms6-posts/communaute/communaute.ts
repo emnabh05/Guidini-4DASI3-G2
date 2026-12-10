@@ -205,7 +205,6 @@ export class Communaute implements OnInit {
     this.envoiPost.set(true);
     const meta = this.metadataAuteurCourant();
     this.api.creerPost({
-      idAuteur: id,
       titre: this.nouveau.titre.trim(),
       contenu: this.nouveau.contenu.trim(),
       imageUrl: this.nouveau.imageUrl.trim() || null,
@@ -320,7 +319,6 @@ export class Communaute implements OnInit {
     const parent = this.reponseA()[p.idPost];
     const meta = this.metadataAuteurCourant();
     this.api.commenter(p.idPost, {
-      idAuteur: id,
       contenu: texte,
       idCommentaireParent: parent?.idCommentaire ?? null,
       ...meta,

@@ -3,6 +3,7 @@ package com.guideme.ms6posts.controller;
 import com.guideme.ms6posts.dto.CommentaireResponse;
 import com.guideme.ms6posts.dto.CommentaireUpdateRequest;
 import com.guideme.ms6posts.service.CommentaireService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,18 +34,16 @@ public class CommentaireController {
     public CommentaireResponse modifier(
             @PathVariable Long id,
             @Valid @RequestBody CommentaireUpdateRequest req,
-            @RequestParam(required = false) Long idDemandeur,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        return commentaireService.modifierCommentaire(id, req, headerUserId != null ? headerUserId : idDemandeur);
+            HttpServletRequest request) {
+        return commentaireService.modifierCommentaire(id, req, AccesUtilisateur.identifiant(request));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(
             @PathVariable Long id,
-            @RequestParam(required = false) Long idDemandeur,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole) {
-        commentaireService.supprimerCommentaire(id, headerUserId != null ? headerUserId : idDemandeur, headerUserRole);
+            HttpServletRequest request) {
+        commentaireService.supprimerCommentaire(
+                id, AccesUtilisateur.identifiant(request), AccesUtilisateur.role(request));
         return ResponseEntity.noContent().build();
     }
 }

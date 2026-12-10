@@ -19,7 +19,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -36,10 +38,41 @@ class PostControllerTest {
 
     @BeforeEach
     void setUp() {
-        PostController controller = new PostController(postService, commentaireService);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new PostController(postService, commentaireService),
+                        new AccueilController())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    @Test
+    void accueil_retourneEtatService() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.service").value("ms6-posts"))
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void creer_refuseSansXUserIdEtUtiliseXUserIdSiPresent() throws Exception {
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titre\":\"Djerba\",\"contenu\":\"Super\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        PostResponse created = new PostResponse(
+                10L, 7L, "Ben Ali", "Aziz", "Aziz Ben Ali", "TOURISTE", "AB",
+                "Djerba", "Super", null, LocalDateTime.now(), null, StatutPost.PUBLIE, 0L);
+        when(postService.creerPost(eq(7L), any())).thenReturn(created);
+
+        mockMvc.perform(post("/api/posts")
+                        .header("X-User-Id", "7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titre\":\"Djerba\",\"contenu\":\"Super\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idAuteur").value(7))
+                .andExpect(jsonPath("$.auteurNomComplet").value("Aziz Ben Ali"));
     }
 
     @Test
@@ -73,4 +106,3 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.status").value(403));
     }
 }
-

@@ -1,43 +1,55 @@
 package com.guideme.ms6posts.service;
 
+import com.guideme.ms6posts.client.Ms1UsersClient;
 import com.guideme.ms6posts.dto.AuteurInfo;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.guideme.ms6posts.exception.BadRequestException;
+import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Résout l'identité des auteurs (nom, prénom, rôle) auprès de ms1-users avec mise en cache courte
- * et repli sur les champs enregistrés localement si ms1-users est indisponible.
+ * Résout et vérifie l'identité des auteurs (nom, prénom, rôle) via OpenFeign vers ms1-users,
+ * avec cache court (60 s) et repli local si ms1-users est temporairement indisponible.
  */
 @Service
 public class AuteurService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuteurService.class);
     private static final long CACHE_TTL_SECONDS = 60;
 
-    private final List<RestClient> clients;
+    private final Ms1UsersClient ms1UsersClient;
     private final Map<Long, CachedAuteur> cache = new ConcurrentHashMap<>();
 
-    public AuteurService(
-            @Value("${ms1.url:http://localhost:8081}") String primaryUrl,
-            @Value("${ms1.fallback-url:http://localhost:8080}") String fallbackUrl) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(1200);
-        factory.setReadTimeout(2000);
+    public AuteurService(Ms1UsersClient ms1UsersClient) {
+        this.ms1UsersClient = ms1UsersClient;
+    }
 
-        this.clients = List.of(primaryUrl, fallbackUrl).stream()
-                .filter(u -> u != null && !u.isBlank())
-                .distinct()
-                .map(base -> RestClient.builder().baseUrl(base.trim()).requestFactory(factory).build())
-                .toList();
+    /** Vérifie l'auteur auprès de MS1 (400 si MS1 confirme son absence) et retourne ses informations. */
+    public AuteurInfo verifierEtResoudre(Long idAuteur, String nomLocal, String prenomLocal, String roleLocal) {
+        if (idAuteur == null || idAuteur <= 0) {
+            throw new BadRequestException("Identifiant d'auteur invalide.");
+        }
+        try {
+            Ms1UsersClient.UtilisateurDto user = ms1UsersClient.consulterUtilisateur(idAuteur);
+            if (user != null) {
+                AuteurInfo info = AuteurInfo.of(idAuteur, user.nom(), user.prenom(), user.role());
+                cache.put(idAuteur, new CachedAuteur(info, Instant.now().plusSeconds(CACHE_TTL_SECONDS)));
+                return info;
+            }
+        } catch (FeignException.NotFound ex) {
+            throw new BadRequestException("Utilisateur " + idAuteur + " introuvable dans MS1.");
+        } catch (RuntimeException ex) {
+            log.debug("MS1 indisponible lors de la vérification de l'auteur {} : {}", idAuteur, ex.getMessage());
+        }
+        return repliLocal(idAuteur, nomLocal, prenomLocal, roleLocal);
     }
 
     public AuteurInfo resoudre(Long idAuteur, String nomLocal, String prenomLocal, String roleLocal) {
@@ -48,10 +60,7 @@ public class AuteurService {
         if (remote != null) {
             return remote;
         }
-        if ((nomLocal != null && !nomLocal.isBlank()) || (prenomLocal != null && !prenomLocal.isBlank())) {
-            return AuteurInfo.of(idAuteur, nomLocal, prenomLocal, roleLocal);
-        }
-        return AuteurInfo.fallback(idAuteur);
+        return repliLocal(idAuteur, nomLocal, prenomLocal, roleLocal);
     }
 
     public Map<Long, AuteurInfo> resoudreTous(Collection<Long> ids) {
@@ -72,33 +81,25 @@ public class AuteurService {
         if (entry != null && entry.expiresAt().isAfter(now)) {
             return entry.info();
         }
-        AuteurInfo fetched = fetchFromMs1(id);
-        if (fetched != null) {
-            cache.put(id, new CachedAuteur(fetched, now.plusSeconds(CACHE_TTL_SECONDS)));
-            return fetched;
+        try {
+            Ms1UsersClient.UtilisateurDto user = ms1UsersClient.consulterUtilisateur(id);
+            if (user != null) {
+                AuteurInfo info = AuteurInfo.of(id, user.nom(), user.prenom(), user.role());
+                cache.put(id, new CachedAuteur(info, now.plusSeconds(CACHE_TTL_SECONDS)));
+                return info;
+            }
+        } catch (RuntimeException ex) {
+            log.debug("MS1 indisponible lors de la résolution de l'auteur {} : {}", id, ex.getMessage());
         }
         return entry != null ? entry.info() : null;
     }
 
-    private AuteurInfo fetchFromMs1(Long id) {
-        for (RestClient client : clients) {
-            try {
-                Ms1UserDto user = client.get()
-                        .uri("/api/utilisateurs/{id}", id)
-                        .retrieve()
-                        .body(Ms1UserDto.class);
-                if (user != null) {
-                    return AuteurInfo.of(id, user.nom(), user.prenom(), user.role());
-                }
-            } catch (Exception ignored) {
-                // Essaie l'URL suivante ou utilise le repli local
-            }
+    private static AuteurInfo repliLocal(Long idAuteur, String nomLocal, String prenomLocal, String roleLocal) {
+        if ((nomLocal != null && !nomLocal.isBlank()) || (prenomLocal != null && !prenomLocal.isBlank())) {
+            return AuteurInfo.of(idAuteur, nomLocal, prenomLocal, roleLocal);
         }
-        return null;
+        return AuteurInfo.fallback(idAuteur);
     }
 
     private record CachedAuteur(AuteurInfo info, Instant expiresAt) {}
-
-    private record Ms1UserDto(Long idUtilisateur, String nom, String prenom, String role) {}
 }
-

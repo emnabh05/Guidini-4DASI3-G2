@@ -10,6 +10,7 @@ import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.exception.ConflictException;
 import com.guideme.ms6posts.exception.ForbiddenException;
 import com.guideme.ms6posts.exception.ResourceNotFoundException;
+import com.guideme.ms6posts.exception.UnauthorizedException;
 import com.guideme.ms6posts.repository.CommentaireRepository;
 import com.guideme.ms6posts.repository.PostRepository;
 import org.springframework.stereotype.Service;
@@ -36,10 +37,13 @@ public class PostService {
     }
 
     @Transactional
-    public PostResponse creerPost(PostRequest req) {
-        AuteurInfo auteur = auteurService.resoudre(req.idAuteur(), req.auteurNom(), req.auteurPrenom(), req.auteurRole());
+    public PostResponse creerPost(Long idAuteur, PostRequest req) {
+        if (idAuteur == null || idAuteur <= 0) {
+            throw new UnauthorizedException("Authentification requise.");
+        }
+        AuteurInfo auteur = auteurService.verifierEtResoudre(idAuteur, req.auteurNom(), req.auteurPrenom(), req.auteurRole());
         Post post = new Post();
-        post.setIdAuteur(req.idAuteur());
+        post.setIdAuteur(idAuteur);
         post.setAuteurNom(auteur.nom());
         post.setAuteurPrenom(auteur.prenom());
         post.setAuteurRole(auteur.role());
@@ -96,7 +100,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public PostResponse getPost(Long id, Long viewerId) {
         Post post = trouver(id);
-        if (post.getStatut() != StatutPost.PUBLIE && viewerId != null && !viewerId.equals(post.getIdAuteur())) {
+        if (post.getStatut() != StatutPost.PUBLIE && (viewerId == null || !viewerId.equals(post.getIdAuteur()))) {
             throw new ForbiddenException("Cette publication n'est pas accessible.");
         }
         AuteurInfo auteur = auteurService.resoudre(
@@ -170,7 +174,9 @@ public class PostService {
     }
 
     private static void verifierProprietaire(Long idAuteur, Long demandeurId, boolean autoriserAdmin, String role) {
-        if (demandeurId == null) return;
+        if (demandeurId == null || demandeurId <= 0) {
+            throw new UnauthorizedException("Authentification requise.");
+        }
         if (autoriserAdmin && "ADMIN".equalsIgnoreCase(role)) return;
         if (!demandeurId.equals(idAuteur)) {
             throw new ForbiddenException("Action réservée à l'auteur de cette publication.");

@@ -1,56 +1,54 @@
 # MS6 – Publications & Commentaires (`ms6-posts`)
 
-Microservice de l'espace communautaire de **Guidini** (port `8086`), enregistré dans **Eureka** (`8761`), exposé via l'**API Gateway** (`8080`) et consommé par le frontend Angular (`/communaute`, port `4200`).
+Microservice de l'espace communautaire de **Guidini** (port `8086`), enregistré dans **Eureka** (`8761`), exposé via l'**API Gateway** (`8080`) et intégré au frontend Angular (`/communaute`, port `4200`).
 
 ---
 
 ## Ce qui a été implémenté
 
-### 1. API Gateway & Sécurité (`backend/api-gateway`)
-- **Routage dynamique via Eureka** (`application.properties`, route `ms6-posts`) :
-  - `/api/posts/**` et `/api/commentaires/**` → `lb://ms6-posts`
-- **Règles d'accès centralisées** (`SecurityConfig.java`) :
-  - `GET /api/posts`, `GET /api/posts/**`, `GET /api/commentaires/**` : **publics** (`permitAll`) pour permettre la lecture du fil communautaire.
-  - `POST`, `PUT`, `PATCH`, `DELETE` sur `/api/posts/**` et `/api/commentaires/**` : **authentifiés** (`authenticated()`). `IdentityHeadersWebFilter` valide le JWT MS1 et injecte les en-têtes de confiance `X-User-Id` et `X-User-Role` vers `ms6-posts`.
+### 1. Sécurité par en-têtes Gateway (`X-User-Id` & `X-User-Role`)
+- `PostRequest` et `CommentaireRequest` **n'acceptent plus `idAuteur` dans le corps JSON** : impossible d'usurper l'identité d'un autre membre.
+- `AccesUtilisateur` lit exclusivement l'en-tête `X-User-Id` injecté par l'API Gateway après validation du JWT MS1 :
+  - Toute écriture (`POST`, `PUT`, `PATCH`, `DELETE`) sans `X-User-Id` valide renvoie **`401 Unauthorized`**.
+  - Les modifications, changements de statut et suppressions vérifient que l'utilisateur est bien l'auteur (**`403 Forbidden`** sinon ; le rôle `ADMIN` peut supprimer un contenu pour modération).
+- Sur l'API Gateway (`backend/api-gateway`) :
+  - Routage de `/api/posts/**` et `/api/commentaires/**` vers `lb://ms6-posts`.
+  - Lecture publique (`GET /api/posts`, `GET /api/posts/**`, `GET /api/commentaires/**`), écriture authentifiée (`authenticated()`).
 
-### 2. Backend `ms6-posts` (`backend/ms6-posts`)
-- **Résolution des auteurs auprès de `ms1-users`** (`AuteurService`, `AuteurInfo`) :
-  - Appel de `GET /api/utilisateurs/{id}` sur `ms1.url` (défaut `http://localhost:8081`, repli `http://localhost:8080`) avec cache en mémoire de 60 s et repli sur les métadonnées locales si `ms1-users` est indisponible.
-  - Les réponses `PostResponse` et `CommentaireResponse` incluent désormais : `auteurNom`, `auteurPrenom`, `auteurNomComplet`, `auteurRole`, `auteurInitiales`, ainsi que `dateModification` et `nombreCommentaires` sur les posts.
-- **Visibilité multi-utilisateurs & Portées** (`PorteePosts`, `PostRepository`, `PostService`) :
-  - `portee=TOUS` (défaut) : toutes les publications `PUBLIE` de tous les membres + les publications (`PUBLIE`, `BROUILLON`, `ARCHIVE`) de l'utilisateur courant (`viewerId`).
-  - `portee=MIENS` : uniquement les publications de l'utilisateur courant (tous statuts).
-  - `portee=AUTRES` : uniquement les publications `PUBLIE` des autres utilisateurs.
-  - Les `BROUILLON` et `ARCHIVE` des autres membres ne sont jamais exposés.
-- **Contrôle de propriété & Modération** (`ForbiddenException`, `PostController`, `CommentaireController`) :
-  - À la création (`POST /api/posts` et `POST /api/posts/{idPost}/commentaires`), si `X-User-Id` est fourni par la Gateway, il prévaut pour empêcher l'usurpation d'auteur.
-  - `PUT`, `PATCH /statut` et `DELETE` vérifient que le demandeur (`X-User-Id`) est bien l'auteur (`403 Forbidden` sinon), avec possibilité pour le rôle `ADMIN` de supprimer un contenu à des fins de modération.
-- **Accueil & 404 JSON** (`AccueilController`, `GlobalExceptionHandler`) :
-  - `GET /` retourne un résumé JSON (`service`, `status`, `frontend`, `endpoints`).
-  - Les routes inconnues renvoient un `ErrorResponse` JSON `404` au lieu de la page Whitelabel.
+### 2. Communication inter-services (OpenFeign & Kafka)
+- **OpenFeign vers `ms1-users`** (`Ms1UsersClient`, `@EnableFeignClients`, service `ms1-users` découvert via Eureka ou `MS1_URL`) :
+  - Vérifie l'existence de l'auteur lors de la publication / du commentaire (`400` si `ms1-users` confirme que l'utilisateur n'existe pas).
+  - Enrichit `PostResponse` et `CommentaireResponse` avec `auteurNom`, `auteurPrenom`, `auteurNomComplet`, `auteurRole`, `auteurInitiales` (cache 60 s et repli local si `ms1-users` est temporairement indisponible).
+- **Kafka** (`KafkaConfig`, `CommentaireEvent`, `CommentaireEventProducer`) :
+  - Publie un événement `COMMENT_ADDED` sur le topic `ms6.commentaire.events` (configurable via `ms6.kafka.topic.commentaires`) lorsqu'un membre commente le post d'un autre auteur, afin que `ms7-complaints-notifications` puisse notifier l'auteur.
+  - Envoi non bloquant avec timeouts courts si le broker Kafka n'est pas lancé en local.
 
-### 3. Frontend Angular (`Frontend/guideme-frontend`)
-- **Passerelle & Authentification** :
-  - `post.service.ts` pointe vers l'API Gateway (`http://localhost:8080/api`).
-  - `proxy.conf.cjs` proxifie `/api/posts/**`, `/api/commentaires/**` et `/api/utilisateurs/*` vers `http://localhost:8080`.
-  - `auth.interceptor.ts` ajoute automatiquement `Authorization: Bearer <token>` aux appels `/api/posts/**` et `/api/commentaires/**`.
-  - `session.ts` et `se-connecter.ts` conservent le profil connecté (`id`, `role`, `nom`, `prenom`, `email`).
-- **Page Communauté (`/communaute`)** :
-  - Onglets de portée (**Fil complet**, **Mes publications**, **Autres membres**), filtres par statut (**Tous**, **Publiés**, **Brouillons**, **Archivés**), barre de recherche (titre, contenu, auteur, rôle) et filtre par auteur en cliquant sur son nom.
-  - Affichage du nom complet, rôle (`Touriste`, `Prestataire`, `Guide`, `Chauffeur`, `Administrateur`), initiales, badge `Vous`, date relative, mention `Modifié` et compteur de commentaires avant ouverture.
-  - Boutons Modifier / Publier / Archiver / Republier / Supprimer affichés uniquement pour le propriétaire (et Supprimer pour `ADMIN`).
+### 3. Visibilité multi-utilisateurs & Métadonnées
+- Portées sur `GET /api/posts` (`portee=TOUS | MIENS | AUTRES`) :
+  - `TOUS` : tous les posts `PUBLIE` + les `BROUILLON` et `ARCHIVE` de l'utilisateur connecté (`X-User-Id`).
+  - `MIENS` : uniquement les posts de l'utilisateur connecté (tous statuts).
+  - `AUTRES` : uniquement les posts `PUBLIE` des autres utilisateurs.
+- Comptage batch des commentaires (`nombreCommentaires`) et `dateModification`.
+
+### 4. Swagger, Actuator, Logs & Page d'accueil
+- **Swagger / OpenAPI** (`springdoc-openapi-starter-webmvc-ui`, `OpenApiConfig`) :
+  - Direct : `http://localhost:8086/swagger-ui.html`
+  - Portail unifié Gateway (`ms6-docs` → `/ms6/v3/api-docs`) : `http://localhost:8080/swagger-ui.html`
+- **Actuator** (`spring-boot-starter-actuator`) :
+  - `/actuator/health`, `/actuator/info`, `/actuator/metrics` et `eureka.client.healthcheck.enabled=true`.
+- **Logs SQL maîtrisés** : `spring.jpa.show-sql=false` et `spring.jpa.open-in-view=false`.
+- **Accueil & 404 JSON** (`AccueilController`, `GlobalExceptionHandler`) : `GET /` retourne l'état du service en JSON ; les routes inconnues retournent un `ErrorResponse` JSON `404`.
 
 ---
 
-## Prérequis & Base de données
+## Prérequis & Configuration MySQL
 
-`application.properties` utilise par défaut :
+`src/main/resources/application.properties` :
 - `spring.datasource.url=jdbc:mysql://localhost:3306/guideme_ms6?createDatabaseIfNotExist=true`
 - `spring.datasource.username=${DB_USER:root}`
 - `spring.datasource.password=${DB_PASSWORD:}`
 
-> **Astuce si votre MySQL actif tourne sur un autre port (ex: `3308` avec mot de passe `root`) :**
-> Définissez `SPRING_DATASOURCE_URL` et `DB_PASSWORD` avant de lancer `ms1-users` et `ms6-posts` :
+> **Si votre MySQL tourne sur le port `3308` avec mot de passe `root` :**
 > ```powershell
 > $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3308/guideme_ms6?createDatabaseIfNotExist=true"
 > $env:DB_PASSWORD="root"
@@ -58,89 +56,53 @@ Microservice de l'espace communautaire de **Guidini** (port `8086`), enregistré
 
 ---
 
-## Lancement complet (ordre recommandé)
+## Lancement
 
-Ouvrir un terminal par service depuis la racine du dépôt :
-
-1. **Eureka Server (`8761`)**
-   ```powershell
-   cd backend/eureka-server
-   mvn spring-boot:run
-   ```
-2. **MS1 – Utilisateurs (`8081`)**
-   ```powershell
-   cd backend/ms1-users
-   # Si MySQL est sur 3308 avec mot de passe root :
-   $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3308/guidini?createDatabaseIfNotExist=true"
-   $env:DB_PASSWORD="root"
-   mvn spring-boot:run
-   ```
-3. **MS6 – Publications (`8086`)**
-   ```powershell
-   cd backend/ms6-posts
-   # Si MySQL est sur 3308 avec mot de passe root :
-   $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3308/guideme_ms6?createDatabaseIfNotExist=true"
-   $env:DB_PASSWORD="root"
-   mvn spring-boot:run
-   ```
-4. **API Gateway (`8080`)**
-   ```powershell
-   cd backend/api-gateway
-   mvn spring-boot:run
-   ```
-5. **Frontend Angular (`4200`)**
-   ```powershell
-   cd Frontend/guideme-frontend
-   npm start
-   ```
+1. **Eureka Server (`8761`)** : `cd backend/eureka-server; mvn spring-boot:run`
+2. **MS1 – Users (`8081`)** : `cd backend/ms1-users; mvn spring-boot:run`
+3. **MS6 – Posts (`8086`)** : `cd backend/ms6-posts; mvn spring-boot:run`
+4. **API Gateway (`8080`)** : `cd backend/api-gateway; mvn spring-boot:run`
+5. **Frontend Angular (`4200`)** : `cd Frontend/guideme-frontend; npm start`
 
 ---
 
 ## Comment tester
 
-### 1. Vérifier Eureka & la Gateway
-1. Ouvrir **http://localhost:8761** : vérifier que `API-GATEWAY`, `MS1-USERS` et `MS6-POSTS` sont bien enregistrés avec le statut **UP**.
-2. Ouvrir **http://localhost:8080/api/posts** : la Gateway doit répondre `200 OK` (liste JSON des publications publiées) au lieu d'une 404.
+### 1. Tests automatisés (`ms6-posts`, H2 en mémoire — sans MySQL requis)
+```powershell
+cd backend/ms6-posts
+./mvnw test
+```
+Exécute `Ms6PostsApplicationTests` (chargement du contexte Spring Boot), `PostServiceTest`, `CommentaireServiceTest` et `PostControllerTest`.
 
-### 2. Tests automatisés (sans base de données)
-- **Tests unitaires et MockMvc de `ms6-posts`** :
-  ```powershell
-  cd backend/ms6-posts
-  ./mvnw test "-Dtest=PostServiceTest,PostControllerTest"
-  ```
-- **Compilation de l'API Gateway** :
-  ```powershell
-  cd backend/api-gateway
-  mvn test-compile
-  ```
-- **Build du Frontend Angular** :
-  ```powershell
-  cd Frontend/guideme-frontend
-  npm run build
-  ```
+### 2. Vérifier Eureka, Actuator & Swagger
+- **Eureka** : `http://localhost:8761` → `MS6-POSTS`, `MS1-USERS` et `API-GATEWAY` doivent être **UP**.
+- **Actuator Health** : `http://localhost:8086/actuator/health` → `{"status":"UP", ...}`.
+- **Swagger direct** : `http://localhost:8086/swagger-ui.html`.
+- **Swagger unifié Gateway** : `http://localhost:8080/swagger-ui.html` (sélectionner `ms6-posts`).
 
-### 3. Test API via la Gateway (`8080`) avec PowerShell / `curl`
-1. **Lecture publique (sans token → `200 OK`, uniquement les posts `PUBLIE`)** :
+### 3. Tester la sécurité & la Gateway (`8080`)
+1. **Lecture publique (`200 OK`)** :
    ```powershell
    Invoke-RestMethod -Uri "http://localhost:8080/api/posts" -Method Get
    ```
-2. **Écriture sans token (doit être refusée → `401 Unauthorized`)** :
+2. **Création sans JWT via Gateway (`401`) / appel direct sans `X-User-Id` (`401`)** :
    ```powershell
-   curl.exe -i -X POST http://localhost:8080/api/posts -H "Content-Type: application/json" -d "{\"idAuteur\":1,\"titre\":\"Test\",\"contenu\":\"Sans token\"}"
+   curl.exe -i -X POST http://localhost:8080/api/posts -H "Content-Type: application/json" -d "{\"titre\":\"Test\",\"contenu\":\"Sans token\"}"
+   curl.exe -i -X POST http://localhost:8086/api/posts -H "Content-Type: application/json" -d "{\"titre\":\"Test\",\"contenu\":\"Sans header\"}"
    ```
 3. **Connexion MS1 + Publication authentifiée via Gateway (`201 Created`)** :
    ```powershell
    $login = Invoke-RestMethod -Uri "http://localhost:8080/api/auth/login" -Method Post -ContentType "application/json" -Body '{"email":"admin@guidini.tn","motDePasse":"Admin123!"}'
    $headers = @{ Authorization = "Bearer $($login.token)" }
-   Invoke-RestMethod -Uri "http://localhost:8080/api/posts" -Method Post -Headers $headers -ContentType "application/json" -Body (@{ idAuteur = $login.idUtilisateur; titre = "Bienvenue sur Guidini"; contenu = "Premier post via la Gateway !"; statut = "PUBLIE" } | ConvertTo-Json)
+   Invoke-RestMethod -Uri "http://localhost:8080/api/posts" -Method Post -Headers $headers -ContentType "application/json" -Body '{"titre":"Bienvenue sur Guidini","contenu":"Post sécurisé via Gateway + OpenFeign !","statut":"PUBLIE"}'
+   ```
+4. **Modification interdite par un autre utilisateur (`403 Forbidden`)** :
+   ```powershell
+   curl.exe -i -X PUT http://localhost:8086/api/posts/1 -H "X-User-Id: 999" -H "Content-Type: application/json" -d "{\"titre\":\"Hack\",\"contenu\":\"Refusé\"}"
    ```
 
-### 4. Test complet dans l'interface Web (`http://localhost:4200/communaute`)
-1. Ouvrir **http://localhost:4200/communaute** sans être connecté : les publications `PUBLIE` sont visibles avec le nom complet, le rôle et le nombre de commentaires, et un encart invite à se connecter pour publier/commenter.
-2. Créer deux comptes sur **http://localhost:4200/register** (par ex. un **Touriste** et un **Guide** ou utiliser `admin@guidini.tn` / `Admin123!`), puis se connecter sur **http://localhost:4200/login**.
-3. Avec le **compte A** sur `/communaute` :
-   - Publier un post public et enregistrer un post en **Brouillon**.
-   - Vérifier que votre nom, votre rôle et le badge **Vous** s'affichent, ainsi que les boutons **Modifier**, **Archiver**, **Supprimer**.
-4. Se déconnecter (**Quitter**) puis se connecter avec le **compte B** :
-   - Dans **Fil complet**, vérifier que le post `PUBLIE` du compte A apparaît avec le **nom et rôle du compte A**, **sans** son brouillon privé et **sans** boutons de modification/suppression.
-   - Publier un post avec le compte B, commenter le post du compte A, puis tester les onglets **Mes publications** et **Autres membres**, la recherche, et le clic sur le nom d'un auteur pour filtrer ses posts.
+### 4. Tester dans le navigateur (`http://localhost:4200/communaute`)
+1. Ouvrir **http://localhost:4200/communaute** : les publications `PUBLIE` apparaissent avec nom complet, rôle, date relative et compteur de commentaires.
+2. Se connecter avec un compte A sur **http://localhost:4200/login**, créer un post public et un brouillon sur `/communaute`.
+3. Se déconnecter et se connecter avec un compte B : le post public de A est visible avec le nom et le rôle de A (sans son brouillon et sans boutons Modifier/Supprimer), et B peut publier ses propres posts et commenter ceux de A.

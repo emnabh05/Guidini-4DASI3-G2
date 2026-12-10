@@ -8,6 +8,7 @@ import com.guideme.ms6posts.entity.Post;
 import com.guideme.ms6posts.enums.PorteePosts;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.exception.ForbiddenException;
+import com.guideme.ms6posts.exception.UnauthorizedException;
 import com.guideme.ms6posts.repository.CommentaireRepository;
 import com.guideme.ms6posts.repository.PostRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,22 +46,29 @@ class PostServiceTest {
     }
 
     @Test
-    void creerPost_enrichitAvecNomEtRoleAuteur() {
+    void creerPost_utiliseIdAuteurAuthentifieEtEnrichitDepuisMs1() {
         AuteurInfo auteur = AuteurInfo.of(7L, "Ben Ali", "Aziz", "TOURISTE");
-        when(auteurService.resoudre(7L, null, null, null)).thenReturn(auteur);
+        when(auteurService.verifierEtResoudre(7L, null, null, null)).thenReturn(auteur);
         when(postRepository.save(any(Post.class))).thenAnswer(inv -> {
             Post p = inv.getArgument(0);
             p.setIdPost(10L);
             return p;
         });
 
-        PostResponse res = postService.creerPost(new PostRequest(7L, "Carthage", "Super visite", null, StatutPost.PUBLIE));
+        PostResponse res = postService.creerPost(7L, new PostRequest("Carthage", "Super visite", null, StatutPost.PUBLIE));
 
         assertEquals(10L, res.idPost());
+        assertEquals(7L, res.idAuteur());
         assertEquals("Aziz Ben Ali", res.auteurNomComplet());
         assertEquals("TOURISTE", res.auteurRole());
         assertEquals("AB", res.auteurInitiales());
         assertEquals(0L, res.nombreCommentaires());
+    }
+
+    @Test
+    void creerPost_sansAuthentificationLanceUnauthorized() {
+        assertThrows(UnauthorizedException.class, () ->
+                postService.creerPost(null, new PostRequest("Carthage", "Super visite", null, StatutPost.PUBLIE)));
     }
 
     @Test
@@ -111,6 +119,9 @@ class PostServiceTest {
         Post postAutre = post(5L, 9L, "Titre", StatutPost.PUBLIE);
         when(postRepository.findById(5L)).thenReturn(Optional.of(postAutre));
 
+        assertThrows(UnauthorizedException.class, () ->
+                postService.modifierPost(5L, new PostUpdateRequest("Nouveau", "Texte", null), null));
+
         assertThrows(ForbiddenException.class, () ->
                 postService.modifierPost(5L, new PostUpdateRequest("Nouveau", "Texte", null), 7L));
 
@@ -133,4 +144,3 @@ class PostServiceTest {
         return p;
     }
 }
-
