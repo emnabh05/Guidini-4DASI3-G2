@@ -13,6 +13,8 @@ import { OffreFiche } from './ms2-produit-offreTouristique/visiteur/offre-fiche/
 import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
+import { roleGuard } from './ms1-users/auth.guard';
+import { AdminHistorique } from './ms1-users/admin-historique/admin-historique';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -46,8 +48,9 @@ export const routes: Routes = [
     loadChildren: () => import('./ms4-missions-offers/espace-professionnel/espace-professionnel.routes')
       .then((m) => m.routesProfessionnelles),
   },
-  { path: 'admin', component: AdminDashboard },
-  { path: 'admin-legacy', component: AdminAccueil },
+      { path: 'admin', component: AdminDashboard, canActivate: [roleGuard('ADMIN')] },
+  { path: 'admin/historique', component: AdminHistorique, canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
+  { path: 'admin-legacy', component: AdminAccueil, canActivate: [roleGuard('ADMIN')] },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, data: { section: path } })),
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
