@@ -87,6 +87,10 @@ async function traiterEvenementMs2(evenement, notifications, flux, administrateu
       resourceType: evenement.resourceType, resourceId: evenement.resourceId,
     });
     if (creee) flux?.publier(destinataire, 'notification', creee);
+    // Trace visible dans la console : notification creee, ou doublon ignore (meme eventId deja recu).
+    console.log(creee
+      ? `Notification MS2 recue : ${evenement.eventType} « ${titre} » -> utilisateur ${destinataire}`
+      : `Evenement MS2 deja traite (doublon ignore) : ${evenement.eventType} « ${titre} » -> utilisateur ${destinataire}`);
   }
 }
 
