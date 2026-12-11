@@ -42,16 +42,13 @@
           <small>Prix de l’offre</small>
           <strong>{{ o.prixGlobal }} TND</strong>
           @if (prixSepare()) { <span><s>{{ prixSepare() }} TND</s> séparément</span> }
-          @if (base) {
-            <button type="button" class="btn" disabled title="La réservation arrive bientôt">Réserver (bientôt)</button>
-          } @else {
-            <a routerLink="/register" class="btn">Réserver</a>
-          }
+          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver</button>
           @if (o.prestataire) { <span>Proposée par {{ o.prestataire }}</span> }
         </div>
       </aside>
     </div>
   </article>
+  <app-reservation-dialog #booking [article]="{ id: o.idOffre, type: 'OFFRE', titre: o.titre, lieu: lieu(), image: image(), prixIndicatif: o.prixGlobal }" />
 } @else {
   <div class="absent">
     <h1>Offre introuvable</h1>

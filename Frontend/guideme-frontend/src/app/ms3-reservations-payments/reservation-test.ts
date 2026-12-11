@@ -72,6 +72,7 @@ export class ReservationTest {
       idOffre: this.typeReservation === 'OFFRE' ? this.idOffre : null,
       nombrePlaces: this.nombrePlaces,
       participants: noms,
+      dateExperience: this.dateFuture(),
     }).subscribe({
       next: (reservation) => {
         this.reservation.set(reservation);
@@ -128,5 +129,11 @@ export class ReservationTest {
 
   private messageErreur(error: HttpErrorResponse): string {
     return error.error?.message ?? `Erreur HTTP ${error.status || ''} : vérifie que MS3 est démarré.`;
+  }
+
+  private dateFuture(): string {
+    const date = new Date();
+    date.setDate(date.getDate() + 7);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
   }
 }

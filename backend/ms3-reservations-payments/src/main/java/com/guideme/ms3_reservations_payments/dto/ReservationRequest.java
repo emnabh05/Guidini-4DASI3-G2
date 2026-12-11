@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 public record ReservationRequest(
         @NotNull Long idClient,
@@ -13,6 +14,7 @@ public record ReservationRequest(
         Long idActivite,
         Long idOffre,
         @NotNull @Min(1) Integer nombrePlaces,
-        @NotEmpty List<String> participants
+        @NotEmpty List<String> participants,
+        @NotNull LocalDateTime dateExperience
 ) {
 }

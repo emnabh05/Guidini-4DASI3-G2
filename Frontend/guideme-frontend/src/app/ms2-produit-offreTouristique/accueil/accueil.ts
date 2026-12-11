@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogueStore } from '../admin/catalogue.store';
 import { THEMES, cartesPubliques, correspond, typeLabel } from '../visiteur/catalogue-public';
+import { ReservationDialog } from '../../ms3-reservations-payments/reservation-dialog';
 
 @Component({
   selector: 'app-accueil',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ReservationDialog],
   templateUrl: './accueil.html',
   styleUrl: './accueil.scss',
 })

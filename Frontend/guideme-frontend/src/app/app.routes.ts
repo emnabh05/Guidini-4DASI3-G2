@@ -15,6 +15,7 @@ import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 import { Communaute } from './ms6-posts/communaute/communaute';
+import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -32,6 +33,11 @@ export const routes: Routes = [
       { path: 'produits/:id', component: ProduitFiche, title: 'Produit · Guidini' },
       { path: 'offres/:id', component: OffreFiche, title: 'Offre · Guidini' },
     ],
+  },
+  {
+    path: 'touriste/reservations',
+    component: TouristeShell,
+    children: [{ path: '', component: MesReservations, title: 'Mes réservations · Guidini' }],
   },
   { path: 'login', component: SeConnecter },
   { path: 'register', component: Signup },
