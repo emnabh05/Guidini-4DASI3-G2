@@ -120,6 +120,9 @@
                   @if (p.statut !== 'ARCHIVEE') {
                     <button type="button" class="btn sm icon danger" (click)="archiver(p)" title="Archiver" aria-label="Archiver"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg></button>
                   }
+                  @if (supprimable(p.statut)) {
+                    <button type="button" class="btn sm icon danger" (click)="supprimer(p)" title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
+                  }
                 </div>
               </td>
             </tr>

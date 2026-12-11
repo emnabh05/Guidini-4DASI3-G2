@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Session } from '../../ms1-users/session';
+import { ClocheNotifications } from '../../ms7-complaints-notifications/cloche-notifications';
 
 interface Lien {
   label: string;
@@ -32,7 +33,7 @@ const prestataire: Lien[] = [
 
 @Component({
   selector: 'app-navbar-espace',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, ClocheNotifications],
   templateUrl: './navbar-espace.html',
   styleUrl: './navbar-espace.scss',
 })

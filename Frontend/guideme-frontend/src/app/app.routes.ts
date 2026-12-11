@@ -15,6 +15,9 @@ import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { roleGuard } from './ms1-users/auth.guard';
 import { AdminHistorique } from './ms1-users/admin-historique/admin-historique';
+import { ReservationTest } from './ms3-reservations-payments/reservation-test';
+import { Communaute } from './ms6-posts/communaute/communaute';
+import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -32,6 +35,11 @@ export const routes: Routes = [
       { path: 'produits/:id', component: ProduitFiche, title: 'Produit · Guidini' },
       { path: 'offres/:id', component: OffreFiche, title: 'Offre · Guidini' },
     ],
+  },
+  {
+    path: 'touriste/reservations',
+    component: TouristeShell,
+    children: [{ path: '', component: MesReservations, title: 'Mes réservations · Guidini' }],
   },
   { path: 'login', component: SeConnecter },
   { path: 'register', component: Signup },
@@ -51,6 +59,10 @@ export const routes: Routes = [
       { path: 'admin', component: AdminDashboard, canActivate: [roleGuard('ADMIN')] },
   { path: 'admin/historique', component: AdminHistorique, canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
   { path: 'admin-legacy', component: AdminAccueil, canActivate: [roleGuard('ADMIN')] },
+  { path: 'admin', component: AdminDashboard },
+  { path: 'admin-legacy', component: AdminAccueil },
+  { path: 'reservation-test', component: ReservationTest },
+  { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, data: { section: path } })),
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,

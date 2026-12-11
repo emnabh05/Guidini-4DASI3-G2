@@ -1,0 +1,141 @@
+@if (ouverte()) {
+  <div class="reservation-backdrop" (click)="fermer()" (keydown.escape)="fermer()">
+    <section class="reservation-modal" role="dialog" aria-modal="true" aria-labelledby="reservation-title"
+      (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+      <button type="button" class="close" aria-label="Fermer" [disabled]="envoi()" (click)="fermer()">×</button>
+
+      <header class="modal-heading">
+        <span class="eyebrow">GUIDINI <i></i> RÉSERVATION SÉCURISÉE</span>
+        <h2 id="reservation-title">{{ etape() === 'confirmation' ? 'Votre escapade est réservée' : 'Finalisez votre réservation' }}</h2>
+        <p>{{ etape() === 'confirmation' ? 'Tous les détails de votre expérience sont prêts.' : 'Quelques informations pour confirmer votre expérience en Tunisie.' }}</p>
+      </header>
+
+      <div class="booking-layout">
+        <aside class="experience-card">
+          <div class="experience-image" [style.background-image]="article().image ? 'url(' + article().image + ')' : null">
+            @if (!article().image) { <span class="image-fallback">✦</span> }
+            <span class="experience-tag">{{ article().type === 'OFFRE' ? 'OFFRE EXCLUSIVE' : 'EXPÉRIENCE' }}</span>
+          </div>
+          <div class="experience-copy">
+            <span class="summary-label">VOTRE SÉLECTION</span>
+            <h3>{{ article().titre }}</h3>
+            @if (article().lieu) { <p class="location"><span>⌖</span>{{ article().lieu }}</p> }
+            <div class="summary-divider"></div>
+            <div class="price-line"><span>Prix par voyageur</span><b>{{ (disponibilite()?.prixUnitaire ?? article().prixIndicatif ?? 0) | number:'1.0-2' }} <small>TND</small></b></div>
+            @if (disponibilite(); as d) {
+              <div class="seats"><span></span>{{ d.placesDisponibles }} places disponibles</div>
+            }
+            <div class="secure-summary"><span>✓</span><div><b>Réservation sécurisée</b><small>Vos informations restent protégées</small></div></div>
+          </div>
+        </aside>
+
+        <div class="checkout-panel">
+          @if (etape() === 'confirmation') {
+            <div class="success-state">
+              <div class="success-icon">✓</div>
+              <span class="success-kicker">C’EST CONFIRMÉ</span>
+              <h3>Votre expérience vous attend</h3>
+              @if (mode() === 'ESPECES') {
+                <p>Votre réservation est confirmée. Le paiement de <b>{{ total() | number:'1.0-2' }} TND</b> sera réglé sur place.</p>
+              } @else {
+                <p>Votre paiement de <b>{{ total() | number:'1.0-2' }} TND</b> est confirmé.</p>
+              }
+              <div class="confirmation-details">
+                <div><span>Expérience</span><b>{{ article().titre }}</b></div>
+                <div><span>Voyageurs</span><b>{{ nombre() }} personne{{ nombre() > 1 ? 's' : '' }}</b></div>
+                <div><span>Règlement</span><b>{{ mode() === 'CARTE_BANCAIRE' ? 'Carte bancaire' : mode() === 'PAYPAL' ? 'PayPal' : 'Sur place' }}</b></div>
+              </div>
+              <p class="notice">La confirmation sera également disponible dans vos notifications.</p>
+              <button class="primary" type="button" (click)="fermer()">Terminé</button>
+            </div>
+          } @else if (!touriste()) {
+            <div class="login-state">
+              <div class="login-icon">♙</div>
+              <span class="success-kicker">VOTRE COMPTE GUIDINI</span>
+              <h3>Connectez-vous pour réserver</h3>
+              <p>Votre réservation sera enregistrée dans votre espace voyageur.</p>
+              @if (erreur()) { <p class="form-error" role="alert">{{ erreur() }}</p> }
+              <a class="primary link-button" routerLink="/login" (click)="fermer()">Se connecter</a>
+              <a class="signup-link" routerLink="/register" (click)="fermer()">Créer un compte voyageur</a>
+            </div>
+          } @else {
+            <div class="stepper" aria-label="Étapes de réservation">
+              <div class="step active"><span>1</span><div><b>Voyageurs</b><small>Votre groupe</small></div></div>
+              <div class="step-line"></div>
+              <div class="step" [class.active]="true"><span>2</span><div><b>Paiement</b><small>Finalisation</small></div></div>
+            </div>
+
+            @if (chargement()) {
+              <div class="loading"><span></span><p>Nous vérifions les disponibilités…</p></div>
+            } @else if (!disponibilite() && erreur()) {
+              <div class="form-error" role="alert"><b>Nous n’avons pas pu charger les disponibilités.</b><span>{{ erreur() }}</span></div>
+              <button type="button" class="secondary" (click)="ouvrir()">Réessayer</button>
+            } @else {
+              <section class="form-section">
+                <div class="section-heading"><div><span class="section-kicker">ÉTAPE 1</span><h3>Qui vous accompagne ?</h3></div><span class="section-icon">♧</span></div>
+                <label class="field-label" for="traveler-count">Nombre de voyageurs</label>
+                <div class="count-control">
+                  <button type="button" aria-label="Enlever un voyageur" [disabled]="nombre() <= 1" (click)="mettreAJourNombre(nombre() - 1)">−</button>
+                  <span><b>{{ nombre() }}</b><small>voyageur{{ nombre() > 1 ? 's' : '' }}</small></span>
+                  <button type="button" aria-label="Ajouter un voyageur" [disabled]="nombre() >= (disponibilite()?.placesDisponibles ?? 20)" (click)="mettreAJourNombre(nombre() + 1)">+</button>
+                </div>
+                <div class="participants">
+                  @for (nom of participants(); track $index; let i = $index) {
+                    <label class="field-label" [for]="'participant-' + i">{{ i === 0 ? 'Voyageur principal' : 'Voyageur ' + (i + 1) }}</label>
+                    <input [id]="'participant-' + i" type="text" autocomplete="name" [ngModel]="nom" (ngModelChange)="setParticipant(i, $event)" [placeholder]="i === 0 ? 'Nom et prénom' : 'Nom complet'" />
+                  }
+                </div>
+              </section>
+
+              <section class="form-section payment-section">
+                <div class="section-heading"><div><span class="section-kicker">ÉTAPE 2</span><h3>Comment souhaitez-vous régler ?</h3></div><span class="section-icon">▣</span></div>
+                <div class="payment-options">
+                  <button type="button" [class.selected]="mode() === 'CARTE_BANCAIRE'" (click)="mode.set('CARTE_BANCAIRE')">
+                    <span class="payment-icon">▤</span><span><b>Carte bancaire</b><small>Paiement sécurisé</small></span><i>{{ mode() === 'CARTE_BANCAIRE' ? '✓' : '' }}</i>
+                  </button>
+                  <button type="button" [class.selected]="mode() === 'PAYPAL'" (click)="mode.set('PAYPAL')">
+                    <span class="payment-icon paypal-icon">P</span><span><b>PayPal</b><small>Validation simulée</small></span><i>{{ mode() === 'PAYPAL' ? '✓' : '' }}</i>
+                  </button>
+                  <button type="button" [class.selected]="mode() === 'ESPECES'" (click)="mode.set('ESPECES')">
+                    <span class="payment-icon cash-icon">◉</span><span><b>Sur place</b><small>Règlement à l’activité</small></span><i>{{ mode() === 'ESPECES' ? '✓' : '' }}</i>
+                  </button>
+                </div>
+                @if (mode() === 'CARTE_BANCAIRE') {
+                  <div class="card-form">
+                    <label class="field-label" for="card-holder">Nom sur la carte</label>
+                    <input id="card-holder" type="text" autocomplete="off" [(ngModel)]="carte.titulaire" placeholder="Nom du titulaire" />
+                    <label class="field-label" for="card-number">Numéro de carte</label>
+                    <div class="card-number"><input id="card-number" type="text" inputmode="numeric" autocomplete="off" maxlength="19" [(ngModel)]="carte.numero" placeholder="4242 4242 4242 4242" /><span>VISA · MC</span></div>
+                    <div class="card-fields">
+                      <label>Date d’expiration<input type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="5" [ngModel]="carte.expiration" (ngModelChange)="formaterExpiration($event)" placeholder="10/29" /></label>
+                      <label>Cryptogramme<input type="password" inputmode="numeric" autocomplete="off" maxlength="4" [(ngModel)]="carte.cryptogramme" placeholder="CVC" /></label>
+                    </div>
+                  </div>
+                } @else if (mode() === 'PAYPAL') {
+                  <div class="paypal-note"><span class="paypal-icon">P</span><p>Vous serez prêt à confirmer avec PayPal. Le paiement est simulé dans cette version.</p></div>
+                } @else {
+                  <div class="cash-note"><span>✓</span><p>Votre réservation sera confirmée maintenant. Le règlement se fera directement auprès du prestataire.</p></div>
+                }
+              </section>
+
+              <div class="checkout-footer">
+                <div class="total"><span>Total · {{ nombre() }} voyageur{{ nombre() > 1 ? 's' : '' }}</span><b>{{ total() | number:'1.0-2' }} <small>TND</small></b></div>
+                @if (erreur()) { <div class="form-error" role="alert">{{ erreur() }}</div> }
+                @if (idReservation() !== null) {
+                  <button class="primary" type="button" [disabled]="envoi()" (click)="retenterPaiement()">
+                    @if (envoi()) { Traitement en cours… } @else { Réessayer le paiement · {{ total() | number:'1.0-2' }} TND }
+                  </button>
+                } @else {
+                  <button class="primary" type="button" [disabled]="chargement() || envoi() || !disponibilite() || nombre() > (disponibilite()?.placesDisponibles ?? 0)" (click)="payer()">
+                    @if (envoi()) { Confirmation en cours… } @else { {{ mode() === 'CARTE_BANCAIRE' ? 'Payer' : mode() === 'PAYPAL' ? 'Payer avec PayPal' : 'Confirmer la réservation' }} · {{ total() | number:'1.0-2' }} TND }
+                  </button>
+                }
+                <p class="secure-note"><span>⌑</span> Paiement simulé · Aucune transaction bancaire réelle</p>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+}

@@ -1,5 +1,8 @@
 package com.guidini.ms2.service;
 
+import com.guidini.ms2.messaging.ProductEvent;
+import com.guidini.ms2.messaging.ProductEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.exception.RessourceIntrouvableException;
 import com.guidini.ms2.repository.*;
@@ -16,9 +19,11 @@ import java.util.Objects;
 @Transactional(readOnly = true)
 public class ProduitService {
     private final ProduitRepository repository;
+    private final ApplicationEventPublisher evenements;
 
-    public ProduitService(ProduitRepository repository) {
+    public ProduitService(ProduitRepository repository, ApplicationEventPublisher evenements) {
         this.repository = repository;
+        this.evenements = evenements;
     }
 
     public Produit consulterProduit(Long id) {
@@ -97,6 +102,18 @@ public class ProduitService {
         return repository.save(cible);
     }
 
+    /** Suppression definitive (etapes comprises) : aucun evenement Kafka n'est emis. */
+    @Transactional
+    public void supprimerProduit(Long id) {
+        Produit cible = consulterProduit(id);
+        ValidationMetier.supprimable(cible.getStatut());
+        if (repository.compterOffresIncluant(id) > 0) {
+            throw new IllegalStateException(
+                    "Produit inclus dans une offre : retirez-le de l'offre avant de le supprimer.");
+        }
+        repository.delete(cible);
+    }
+
     @Transactional
     public Produit soumettreValidation(Long id) {
         Produit cible = consulterProduit(id);
@@ -105,7 +122,11 @@ public class ProduitService {
         cible.setStatut(StatutPublication.EN_ATTENTE);
         cible.setValidatedBy(null);
         cible.setMotifRefus(null);
-        return repository.save(cible);
+        Produit enregistre = repository.save(cible);
+        evenements.publishEvent(ProductEvent.soumission(ProductEventType.PRODUCT_SUBMITTED,
+                ProductEvent.RESOURCE_PRODUCT, enregistre.getIdProduit(), enregistre.getTitre(),
+                enregistre.getCategorie(), enregistre.getProprietaireId(), enregistre.getStatut()));
+        return enregistre;
     }
 
     @Transactional
@@ -114,7 +135,11 @@ public class ProduitService {
         Produit cible = consulterProduit(id);
         ValidationMetier.enAttente(cible.getStatut());
         ValidationMetier.produit(cible, true);
-        return publier(cible, administrateurId);
+        Produit publie = publier(cible, administrateurId);
+        evenements.publishEvent(ProductEvent.decision(ProductEventType.PRODUCT_PUBLISHED,
+                ProductEvent.RESOURCE_PRODUCT, publie.getIdProduit(), publie.getTitre(), publie.getCategorie(),
+                administrateurId, publie.getProprietaireId(), publie.getStatut(), null));
+        return publie;
     }
 
     @Transactional
@@ -126,7 +151,11 @@ public class ProduitService {
         cible.setStatut(StatutPublication.REFUSEE);
         cible.setValidatedBy(administrateurId);
         cible.setMotifRefus(motif.trim());
-        return repository.save(cible);
+        Produit refuse = repository.save(cible);
+        evenements.publishEvent(ProductEvent.decision(ProductEventType.PRODUCT_REFUSED,
+                ProductEvent.RESOURCE_PRODUCT, refuse.getIdProduit(), refuse.getTitre(), refuse.getCategorie(),
+                administrateurId, refuse.getProprietaireId(), refuse.getStatut(), refuse.getMotifRefus()));
+        return refuse;
     }
 
     @Transactional

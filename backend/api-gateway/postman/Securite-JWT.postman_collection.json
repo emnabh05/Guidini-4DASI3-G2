@@ -1,0 +1,626 @@
+{
+  "info": {
+    "name": "Guidini - Securite JWT Gateway",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Les jetons sont generes localement avec jwtSecret (variable a aligner sur JWT_SECRET de MS1/Gateway). Ils ne proviennent pas du login MS1."
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "ms2Url",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "jwtSecret",
+      "value": "guidini-dev-secret-key-change-me-0123456789"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Genere un JWT HS256 (meme format que MS1) : pm.collectionVariables 'jwtSecret' = JWT_SECRET de MS1/Gateway",
+          "function b64(s){return CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(s)).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');}",
+          "function jwt(id,role,delta,secret){",
+          "  var h=b64(JSON.stringify({alg:'HS256',typ:'JWT'}));",
+          "  var p={sub:'test@guidini.tn',id:id,role:role,iat:Math.floor(Date.now()/1000)};",
+          "  if(delta!==null)p.exp=Math.floor(Date.now()/1000)+delta;",
+          "  var b=h+'.'+b64(JSON.stringify(p));",
+          "  var s=CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(b,secret)).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+          "  return b+'.'+s;}",
+          "var sec=pm.collectionVariables.get('jwtSecret');",
+          "pm.collectionVariables.set('tokenAdmin',jwt(2,'ADMIN',3600,sec));",
+          "pm.collectionVariables.set('tokenPrestataire',jwt(7,'PRESTATAIRE',3600,sec));",
+          "pm.collectionVariables.set('tokenTouriste',jwt(100,'TOURISTE',3600,sec));",
+          "pm.collectionVariables.set('tokenExpire',jwt(2,'ADMIN',-60,sec));",
+          "pm.collectionVariables.set('tokenMauvaiseSignature',jwt(2,'ADMIN',3600,'une-autre-cle-secrete-de-test-0123456789012345'));",
+          ""
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - Public sans JWT (200)",
+      "item": [
+        {
+          "name": "MS2 catalogue produits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits"
+          }
+        },
+        {
+          "name": "MS2 offres touristiques",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/offresTouristiques"
+          }
+        },
+        {
+          "name": "MS1 professionnels",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/professionnels"
+          }
+        },
+        {
+          "name": "Gateway health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/actuator/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Protege sans JWT (401)",
+      "item": [
+        {
+          "name": "MS1 utilisateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/utilisateurs"
+          }
+        },
+        {
+          "name": "MS2 gestion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "MS3 reservations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reservations"
+          }
+        },
+        {
+          "name": "MS4 missions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/missions"
+          }
+        },
+        {
+          "name": "MS5 centres d'interet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/centres-interet"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 - JWT invalide (401)",
+      "item": [
+        {
+          "name": "Texte quelconque",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer abc"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "Mauvaise signature",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMauvaiseSignature}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "Expire",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenExpire}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - JWT valide, role autorise (200)",
+      "item": [
+        {
+          "name": "ADMIN - MS2 gestion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "PRESTATAIRE - MS2 mes publications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPrestataire}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/mes-publications"
+          }
+        },
+        {
+          "name": "ADMIN - MS1 utilisateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/utilisateurs"
+          }
+        },
+        {
+          "name": "TOURISTE - MS3 reservations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/reservations"
+          }
+        },
+        {
+          "name": "TOURISTE - MS4 missions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/missions"
+          }
+        },
+        {
+          "name": "TOURISTE - MS5 centres d'interet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', function(){ pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/centres-interet"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - JWT valide, role refuse (403)",
+      "item": [
+        {
+          "name": "TOURISTE - MS2 gestion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "PRESTATAIRE - MS2 accepter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPrestataire}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/1/accepter"
+          }
+        },
+        {
+          "name": "TOURISTE - MS1 utilisateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/utilisateurs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 - En-tetes falsifies",
+      "item": [
+        {
+          "name": "Sans JWT + faux ADMIN (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "2"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "JWT TOURISTE + faux ADMIN (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', function(){ pm.expect(pm.response.code).to.be.oneOf([403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTouriste}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "2"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "MS2 direct + faux ADMIN (401, si GUIDINI_GATEWAY_SECRET actif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', function(){ pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "2"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              }
+            ],
+            "url": "{{ms2Url}}/api/produits/gestion"
+          }
+        }
+      ]
+    }
+  ]
+}

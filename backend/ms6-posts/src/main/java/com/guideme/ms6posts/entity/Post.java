@@ -1,6 +1,7 @@
 
 package com.guideme.ms6posts.entity;
 
+import com.guideme.ms6posts.enums.StatutPost;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -23,7 +24,16 @@ public class Post {
 
     private LocalDateTime dateCreation;
 
-    private String statut;
+    private LocalDateTime dateModification;
+
+    private String auteurNom;
+
+    private String auteurPrenom;
+
+    private String auteurRole;
+
+    @Enumerated(EnumType.STRING)
+    private StatutPost statut;
 
     // Constructors
     public Post() {
@@ -79,11 +89,43 @@ public class Post {
         this.dateCreation = dateCreation;
     }
 
-    public String getStatut() {
+    public LocalDateTime getDateModification() {
+        return dateModification;
+    }
+
+    public void setDateModification(LocalDateTime dateModification) {
+        this.dateModification = dateModification;
+    }
+
+    public String getAuteurNom() {
+        return auteurNom;
+    }
+
+    public void setAuteurNom(String auteurNom) {
+        this.auteurNom = auteurNom;
+    }
+
+    public String getAuteurPrenom() {
+        return auteurPrenom;
+    }
+
+    public void setAuteurPrenom(String auteurPrenom) {
+        this.auteurPrenom = auteurPrenom;
+    }
+
+    public String getAuteurRole() {
+        return auteurRole;
+    }
+
+    public void setAuteurRole(String auteurRole) {
+        this.auteurRole = auteurRole;
+    }
+
+    public StatutPost getStatut() {
         return statut;
     }
 
-    public void setStatut(String statut) {
+    public void setStatut(StatutPost statut) {
         this.statut = statut;
     }
 }

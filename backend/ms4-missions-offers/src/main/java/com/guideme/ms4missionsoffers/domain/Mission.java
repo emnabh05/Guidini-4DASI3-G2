@@ -40,13 +40,14 @@ public class Mission {
     @Column(nullable = false)
     private StatutMission statut = StatutMission.BROUILLON;
 
-    private Long activiteId;
     private String langue;
 
     @Enumerated(EnumType.STRING)
     private TypePrestation typePrestation;
 
     private Integer nombreProfessionnels;
+    private Integer nombreGuides;
+    private Integer nombreChauffeurs;
 
     protected Mission() {
     }
@@ -68,19 +69,23 @@ public class Mission {
         this.dateFin = dateFin;
     }
 
-    public void definirBesoins(Mission saisie) {
-        this.activiteId = saisie.activiteId;
-        this.langue = saisie.langue.strip();
-        this.typePrestation = saisie.typePrestation;
-        this.nombreProfessionnels = saisie.nombreProfessionnels;
+    public void definirBesoins(String langue, int guides, int chauffeurs) {
+        this.langue = langue.strip();
+        this.nombreGuides = guides;
+        this.nombreChauffeurs = chauffeurs;
+        this.nombreProfessionnels = guides + chauffeurs;
+        this.typePrestation = guides == 0 ? TypePrestation.CHAUFFEUR
+                : chauffeurs == 0 ? TypePrestation.GUIDE : null;
+    }
+
+    public int placesPour(TypePrestation type) {
+        Integer quota = type == TypePrestation.GUIDE ? nombreGuides : nombreChauffeurs;
+        if (quota != null) return quota;
+        return type == typePrestation && nombreProfessionnels != null ? nombreProfessionnels : 0;
     }
 
     public void changerStatut(StatutMission statut) {
         this.statut = statut;
-    }
-
-    public Long getActiviteId() {
-        return activiteId;
     }
 
     public String getLangue() {

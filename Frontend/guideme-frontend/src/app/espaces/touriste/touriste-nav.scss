@@ -19,8 +19,7 @@ svg { flex: none; }
 .right a.mini { position: absolute; top: 24px; display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; color: #0b2a6f; white-space: nowrap;
   svg { width: 24px; height: 24px; } &:hover { color: var(--orange); }
   &.fav-l { left: 1106px; } &.res-l { left: 1242px; } }
-.bell { position: absolute; left: 1412px; top: 22px; background: none; border: 0; color: #0b2a6f; svg { width: 29px; height: 29px; display: block; }
-  .dot { position: absolute; top: -2px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); border: 2px solid #fff; } }
+app-cloche-notifications.bell { position: absolute; left: 1405px; top: 17px; display: block; width: 42px; height: 42px; color: #0b2a6f; }
 .user { position: absolute; left: 1480px; top: 15px; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: #0b2a6f; text-align: left;
   img { width: 43px; height: 43px; border-radius: 50%; object-fit: cover; }
   span { display: flex; flex-direction: column; line-height: 1.28; b { font-size: 15.5px; font-weight: 700; } small { font-size: 13.5px; font-weight: 500; } }

@@ -7,12 +7,12 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** Autorise l'application Angular a appeler MS2 et sert les photos envoyees. */
+/** Autorise Angular (4200) et le portail Swagger de la Gateway (8080) a appeler MS2, et sert les photos envoyees. */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
     private final String[] origines;
 
-    public CorsConfig(@Value("${guidini.cors.origines:http://localhost:4200}") String[] origines) {
+    public CorsConfig(@Value("${guidini.cors.origines:http://localhost:4200,http://localhost:8080,http://127.0.0.1:8080}") String[] origines) {
         this.origines = origines;
     }
 

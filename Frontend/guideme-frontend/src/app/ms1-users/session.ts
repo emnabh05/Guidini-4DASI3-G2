@@ -1,30 +1,17 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-export type Role = 'TOURISTE' | 'PRESTATAIRE' | 'ADMIN';
+export type Role = 'TOURISTE' | 'PRESTATAIRE' | 'GUIDE' | 'CHAUFFEUR' | 'ADMIN';
 export interface Utilisateur {
   id: number;
   role: Role;
   nom?: string;
+  prenom?: string;
   email?: string;
-  roleReel?: string;
-  statut?: string;
-}
-
-/** Réponse de POST /api/auth/login (MS1). */
-export interface LoginReponse {
-  token: string;
-  type: string;
-  idUtilisateur: number;
-  nom: string;
-  prenom: string;
-  email: string;
-  role: string;
-  statut: string;
 }
 
 /**
- * TEMPORAIRE, tant que personne n'est connecté : l'utilisateur est déduit de l'espace ouvert.
+ * TEMPORAIRE, en attendant la connexion MS1 : l'utilisateur est déduit de l'espace ouvert.
  * Les noms reprennent les identifiants des données de démonstration de MS2.
  */
 export const NOMS: Record<number, string> = {
@@ -32,48 +19,71 @@ export const NOMS: Record<number, string> = {
   5: 'Tunisia Tours', 6: 'Cap Bon Loisirs', 7: 'Blue Way Travel',
 };
 
-/** Gestion de session : connexion réelle via MS1 (JWT), sinon mode démonstration. */
+/** Gestion de session : lit le jeton JWT et les informations utilisateur MS1. */
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly router = inject(Router);
+  readonly token = signal(typeof window === 'undefined' ? null :
+    sessionStorage.getItem('token') ?? localStorage.getItem('token'));
 
   /** `null` : visiteur non connecté. */
-  readonly utilisateur = signal<Utilisateur | null>(this.lireSession());
+  readonly utilisateur = signal<Utilisateur | null>(this.lireSessionInitiale());
 
-  /** Jeton JWT de MS1 (null si personne n'est connecté). */
-  get token(): string | null {
-    try { return localStorage.getItem('token'); } catch { return null; }
-  }
+  connecter(
+    token: string,
+    memoriser: boolean,
+    profil?: { idUtilisateur?: number; nom?: string; prenom?: string; email?: string; role?: Role },
+  ) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
+    const storage = memoriser ? localStorage : sessionStorage;
+    storage.setItem('token', token);
+    this.token.set(token);
 
-  /** Enregistre la connexion réelle (réponse de MS1). */
-  connecter(rep: LoginReponse) {
-    const u: Utilisateur = {
-      id: rep.idUtilisateur,
-      role: this.versRoleSession(rep.role),
-      roleReel: rep.role,
-      nom: `${rep.prenom} ${rep.nom}`.trim(),
-      email: rep.email,
-      statut: rep.statut,
-    };
-    try {
-      localStorage.setItem('token', rep.token);
-      localStorage.setItem('user', JSON.stringify(u));
-    } catch { /* stockage indisponible */ }
-    this.utilisateur.set(u);
-  }
-
-  /** Page d'accueil de chaque rôle après la connexion. */
-  redirectionPour(role: string): string {
-    switch (role) {
-      case 'ADMIN': return '/admin';
-      case 'TOURISTE': return '/touriste';
-      default: return '/prestataire'; // PRESTATAIRE, GUIDE, CHAUFFEUR
+    const jeton = lireJeton(token);
+    if (jeton || profil?.idUtilisateur) {
+      const user: Utilisateur = {
+        id: profil?.idUtilisateur ?? jeton!.id,
+        role: profil?.role ?? jeton!.role,
+        nom: profil?.nom,
+        prenom: profil?.prenom,
+        email: profil?.email,
+      };
+      storage.setItem('user', JSON.stringify(user));
+      this.utilisateur.set(user);
     }
   }
 
-  /** TEMPORAIRE : sans connexion réelle, l'utilisateur est déduit de l'espace ouvert. */
+  /** Met à jour le profil de l'utilisateur connecté (ex: après récupération depuis MS1). */
+  definirProfil(profil: Utilisateur) {
+    this.utilisateur.set(profil);
+    if (typeof window === 'undefined') return;
+    const storage = sessionStorage.getItem('token') ? sessionStorage : localStorage;
+    if (storage.getItem('token')) {
+      storage.setItem('user', JSON.stringify(profil));
+    }
+  }
+
+  /** Utilisateur connecté via le jeton MS1 (même hors d'un espace dédié comme /communaute). */
+  connecte(): Utilisateur | null {
+    const jeton = lireJeton(this.token());
+    if (!jeton) return null;
+    const actuel = this.utilisateur() ?? this.lireUserStocke();
+    if (actuel && actuel.id === jeton.id) {
+      return { ...jeton, nom: actuel.nom, prenom: actuel.prenom, email: actuel.email };
+    }
+    return jeton;
+  }
+
+  /** Identité lue dans le jeton MS1 (claims `id` et `role`) ; sans jeton, repli sur l'espace ouvert (démo). */
   ouvrirEspace(url: string) {
-    if (this.token) return; // connexion réelle : on ne touche pas à l'utilisateur
+    const connecte = this.connecte();
+    if (connecte) {
+      this.utilisateur.set(connecte);
+      return;
+    }
     this.utilisateur.set(
       url.startsWith('/admin') ? { id: 1, role: 'ADMIN' }
         : url.startsWith('/prestataire') ? { id: 2, role: 'PRESTATAIRE' }
@@ -89,19 +99,39 @@ export class Session {
       sessionStorage.clear();
     } catch { /* stockage indisponible */ }
     this.utilisateur.set(null);
+    this.token.set(null);
     this.router.navigateByUrl('/login');
   }
 
-  private versRoleSession(role: string): Role {
-    return role === 'ADMIN' ? 'ADMIN' : role === 'TOURISTE' ? 'TOURISTE' : 'PRESTATAIRE';
+  private lireSessionInitiale(): Utilisateur | null {
+    if (typeof window === 'undefined') return null;
+    const jeton = lireJeton(sessionStorage.getItem('token') ?? localStorage.getItem('token'));
+    if (!jeton) return null;
+    const stocke = this.lireUserStocke();
+    return stocke && stocke.id === jeton.id ? { ...jeton, ...stocke } : jeton;
   }
 
-  private lireSession(): Utilisateur | null {
+  private lireUserStocke(): Utilisateur | null {
     try {
-      const brut = localStorage.getItem('user');
-      return brut && localStorage.getItem('token') ? JSON.parse(brut) : null;
+      const brut = sessionStorage.getItem('user') ?? localStorage.getItem('user');
+      return brut ? JSON.parse(brut) : null;
     } catch {
       return null;
     }
+  }
+}
+
+/** Lit `id` et `role` dans la charge utile du JWT (la signature est vérifiée par la Gateway). */
+export function lireJeton(token: string | null): Utilisateur | null {
+  try {
+    const base64 = token?.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    if (!base64) return null;
+    const claims = JSON.parse(atob(base64));
+    const roles: Role[] = ['TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN'];
+    const expire = typeof claims.exp === 'number' && claims.exp * 1000 < Date.now();
+    return Number.isInteger(claims.id) && roles.includes(claims.role) && !expire
+      ? { id: claims.id, role: claims.role } : null;
+  } catch {
+    return null;
   }
 }

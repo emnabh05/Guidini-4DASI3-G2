@@ -1,10 +1,12 @@
 package com.guideme.ms3_reservations_payments.controller;
 
-import com.guideme.ms3_reservations_payments.dto.AnnulationResponse;
+import com.guideme.ms3_reservations_payments.dto.AnnulationRequest;
+import com.guideme.ms3_reservations_payments.dto.DisponibiliteResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationResponse;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
+import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,14 @@ public class ReservationController {
         return reservationService.getReservationsClient(idClient);
     }
 
+    @GetMapping("/disponibilite")
+    public DisponibiliteResponse disponibilite(
+            @RequestParam TypeReservation typeReservation,
+            @RequestParam(required = false) Long idActivite,
+            @RequestParam(required = false) Long idOffre) {
+        return reservationService.getDisponibilite(typeReservation, idActivite, idOffre);
+    }
+
     @GetMapping("/{id}")
     public ReservationResponse parId(@PathVariable Long id) {
         return reservationService.getReservation(id);
@@ -47,9 +57,11 @@ public class ReservationController {
         return reservationService.modifierParticipants(id, req);
     }
 
-    @PatchMapping("/{id}/annulation")
-    public AnnulationResponse annuler(@PathVariable Long id) {
-        return reservationService.annulerReservation(id);
+    @PatchMapping("/{id}/cancel")
+    public ReservationResponse annuler(@PathVariable Long id,
+                                       @RequestHeader(name = "X-User-Id", required = false) Long utilisateurId,
+                                       @RequestBody(required = false) AnnulationRequest req) {
+        return reservationService.annulerReservation(id, utilisateurId, req == null ? null : req.motif());
     }
 
     @DeleteMapping("/{id}")
