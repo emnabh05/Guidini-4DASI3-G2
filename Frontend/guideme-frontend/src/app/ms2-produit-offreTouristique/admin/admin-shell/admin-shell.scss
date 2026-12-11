@@ -68,11 +68,7 @@
 }
 .adm-fill { flex: 1; }
 .adm-burger { display: none; border: 0; background: none; svg { width: 26px; height: 26px; fill: none; stroke: var(--navy); stroke-width: 2; stroke-linecap: round; } }
-.adm-bell {
-  position: relative; margin-right: 6px;
-  svg { width: 25px; height: 25px; fill: none; stroke: var(--navy); stroke-width: 1.7; stroke-linejoin: round; }
-  i { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff3b30; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
-}
+.adm-bell { margin-right: 6px; color: var(--navy); }
 .adm-user { display: flex; flex-direction: column; line-height: 1.15; b { font-size: 15px; } small { font-size: 12px; color: var(--muted); } }
 .adm-content { padding: 26px 30px 60px; max-width: 1480px; width: 100%; }
 

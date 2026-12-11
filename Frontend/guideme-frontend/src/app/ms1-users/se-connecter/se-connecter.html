@@ -31,10 +31,10 @@
             <label class="check"><input type="checkbox" name="remember" [(ngModel)]="login.remember" /> Se souvenir de moi</label>
             <a href="#" class="link">Mot de passe oublié ?</a>
           </div>
-<button type="submit" class="primary" [disabled]="envoi">Se connecter</button>        </form>
+          <button type="submit" class="primary" [disabled]="connexionEnCours">Se connecter</button>
+        </form>
 
       @if (message) { <p class="ok">{{ message }}</p> }
-      @if (erreur) { <p class="error">{{ erreur }}</p> }
 
       <div class="or"><span>Ou continuer avec</span></div>
       <div class="social">

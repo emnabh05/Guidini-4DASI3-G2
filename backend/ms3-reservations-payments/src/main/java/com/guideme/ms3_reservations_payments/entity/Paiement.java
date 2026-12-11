@@ -4,6 +4,8 @@ import com.guideme.ms3_reservations_payments.enums.ModePaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -27,11 +29,13 @@ public class Paiement {
     private BigDecimal montant;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private ModePaiement mode;
 
     private LocalDateTime datePaiement;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private StatutPaiement statut;
 
     @PrePersist

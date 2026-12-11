@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 import { dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore } from '../../admin/catalogue.store';
 import { offreVisible, produitVisible, espace } from '../catalogue-public';
+import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 
 /** /catalogue/offres/:id : fiche publique d'une offre publiée et non expirée. */
 @Component({
   selector: 'app-offre-fiche',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, ReservationDialog],
   templateUrl: './offre-fiche.html',
   styleUrl: '../produit-fiche/fiche.scss',
 })
@@ -25,6 +26,7 @@ export class OffreFiche {
 
   readonly produits = computed(() => this.store.produits().filter((p) => produitVisible(p) && this.o()?.produitIds.includes(p.idProduit)));
   readonly image = computed(() => this.produits().find((p) => p.imagePrincipale)?.imagePrincipale);
+  readonly lieu = computed(() => [...new Set(this.produits().map((p) => p.destination).filter(Boolean))].join(' · '));
 
   /** Prix des produits achetés séparément, affiché seulement si l'offre est plus avantageuse. */
   readonly prixSepare = computed(() => {

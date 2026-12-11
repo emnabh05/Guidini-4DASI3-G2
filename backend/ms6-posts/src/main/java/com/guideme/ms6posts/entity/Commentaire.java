@@ -21,6 +21,12 @@ public class Commentaire {
 
     private LocalDateTime dateCreation;
 
+    private String auteurNom;
+
+    private String auteurPrenom;
+
+    private String auteurRole;
+
     private Long idCommentaireParent;
 
     // Constructeur vide
@@ -67,6 +73,30 @@ public class Commentaire {
 
     public void setDateCreation(LocalDateTime dateCreation) {
         this.dateCreation = dateCreation;
+    }
+
+    public String getAuteurNom() {
+        return auteurNom;
+    }
+
+    public void setAuteurNom(String auteurNom) {
+        this.auteurNom = auteurNom;
+    }
+
+    public String getAuteurPrenom() {
+        return auteurPrenom;
+    }
+
+    public void setAuteurPrenom(String auteurPrenom) {
+        this.auteurPrenom = auteurPrenom;
+    }
+
+    public String getAuteurRole() {
+        return auteurRole;
+    }
+
+    public void setAuteurRole(String auteurRole) {
+        this.auteurRole = auteurRole;
     }
 
     public Long getIdCommentaireParent() {

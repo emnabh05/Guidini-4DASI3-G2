@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:controleurs;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.open-in-view=false",
-        "eureka.client.enabled=false"
+        "eureka.client.enabled=false",
+        "ms2.kafka.publication.enabled=false"
 })
 class ControleursTest {
     @Autowired WebApplicationContext context;
@@ -92,11 +93,7 @@ class ControleursTest {
     }
 
     private RequestPostProcessor acteur(long id, String role) {
-        return request -> {
-            request.setUserPrincipal(() -> Long.toString(id));
-            request.addUserRole(role);
-            return request;
-        };
+        return request -> { request.addHeader("X-User-Id", Long.toString(id)); request.addHeader("X-User-Role", role); return request; };
     }
 
     private Produit produit(StatutPublication statut) {
@@ -176,7 +173,7 @@ class ControleursTest {
     @Test
     void offreChargeProduitsEtEtapesSansSessionOuvertePendantJson() throws Exception {
         Produit p = produit(StatutPublication.PUBLIEE);
-        mvc.perform(post("/api/offres").with(acteur(1, "PRESTATAIRE"))
+        mvc.perform(post("/api/offresTouristiques").with(acteur(1, "PRESTATAIRE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Pack\",\"produits\":[{\"idProduit\":" + p.getIdProduit() + "}]}"))
                 .andExpect(status().isCreated())

@@ -1,11 +1,8 @@
 import { Component, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { LoginReponse, Session } from '../session';
-
-/** Adresse de l'API Gateway (point d'entrée unique). */
-const API_URL = 'http://localhost:8080/api';
+import { Session } from '../session';
 
 @Component({
   selector: 'app-se-connecter',
@@ -15,41 +12,42 @@ const API_URL = 'http://localhost:8080/api';
 })
 export class SeConnecter {
   private router = inject(Router);
-  private http = inject(HttpClient);
-  private session = inject(Session);
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(Session);
 
   showPassword = false;
   submitted = false;
-  envoi = false;
   message = '';
-  erreur = '';
+  connexionEnCours = false;
 
   login = { email: '', password: '', remember: false };
 
   onSubmit(form: NgForm) {
     this.submitted = true;
+    if (form.invalid || this.connexionEnCours) return;
+    this.connexionEnCours = true;
     this.message = '';
-    this.erreur = '';
-    if (form.invalid) return;
-
-    this.envoi = true;
-    this.http.post<LoginReponse>(`${API_URL}/auth/login`, {
-      email: this.login.email.trim(),
-      motDePasse: this.login.password,
-    }).subscribe({
-      next: (rep) => {
-        this.envoi = false;
-        this.session.connecter(rep);
-        this.message = 'Connexion réussie ✓';
-        this.router.navigateByUrl(this.session.redirectionPour(rep.role));
+    const { email, password, remember } = this.login;
+    this.http.post<{
+      token: string;
+      idUtilisateur: number;
+      nom: string;
+      prenom: string;
+      email: string;
+      role: 'TOURISTE' | 'PRESTATAIRE' | 'GUIDE' | 'CHAUFFEUR' | 'ADMIN';
+    }>('/api/auth/login', { email, motDePasse: password }).subscribe({
+      next: (res) => {
+        this.session.connecter(res.token, remember, res);
+        this.connexionEnCours = false;
+        void this.router.navigateByUrl(res.role === 'GUIDE' || res.role === 'CHAUFFEUR' ? '/professionnel'
+          : res.role === 'PRESTATAIRE' ? '/prestataire' : res.role === 'ADMIN' ? '/admin'
+            : res.role === 'TOURISTE' ? '/touriste' : '/');
       },
-      error: (e) => {
-        this.envoi = false;
-        this.erreur = e.status === 0
-          ? 'Serveur indisponible (la Gateway et MS1 sont-ils lancés ?)'
-          : e.status === 401
-            ? 'Email ou mot de passe incorrect.'
-            : (e.error?.message ?? 'Erreur lors de la connexion.');
+      error: (erreur) => {
+        this.connexionEnCours = false;
+        this.message = erreur.status === 401 || erreur.status === 403
+          ? 'Adresse e-mail ou mot de passe incorrect.'
+          : 'Le service de connexion est indisponible.';
       },
     });
   }

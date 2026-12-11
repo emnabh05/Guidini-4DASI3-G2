@@ -3,11 +3,12 @@ import { Router, RouterOutlet } from '@angular/router';
 import { Navbar } from './core/navbar/navbar';
 import { Footer } from './core/footer/footer';
 import { Dialogue } from './core/dialogue/dialogue';
+import { NotificationsOverlay } from './ms7-complaints-notifications/notifications-overlay';
 
 @Component({
-  imports: [RouterOutlet, Navbar, Footer, Dialogue],
+  imports: [RouterOutlet, Navbar, Footer, Dialogue, NotificationsOverlay],
   selector: 'app-root',
-  template: `@if (!hideChrome) { <app-navbar /> }<router-outlet />@if (!hideChrome) { <app-footer /> }<app-dialogue />`,
+  template: `@if (!hideChrome) { <app-navbar /> }<router-outlet />@if (!hideChrome) { <app-footer /> }<app-dialogue /><app-notifications-overlay />`,
 })
 export class App {
   private readonly router = inject(Router);
