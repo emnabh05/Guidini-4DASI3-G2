@@ -71,11 +71,7 @@
           <strong>{{ p.prixAdulte }} TND</strong>
           <span>par adulte</span>
           @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
-          @if (base) {
-            <button type="button" class="btn" disabled title="La réservation arrive bientôt">Réserver (bientôt)</button>
-          } @else {
-            <a routerLink="/register" class="btn">Réserver</a>
-          }
+          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver</button>
           @if (p.prestataire) { <span>Proposé par {{ p.prestataire }}</span> }
         </div>
 
@@ -90,6 +86,7 @@
       </aside>
     </div>
   </article>
+  <app-reservation-dialog #booking [article]="{ id: p.idProduit, type: 'ACTIVITE', titre: p.titre, lieu: p.destination, image: p.imagePrincipale, prixIndicatif: p.prixAdulte }" />
 } @else {
   <div class="absent">
     <h1>Produit introuvable</h1>

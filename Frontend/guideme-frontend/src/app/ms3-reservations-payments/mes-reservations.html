@@ -1,0 +1,124 @@
+<main class="reservations-page">
+  @if (resultatAnnulation(); as resultat) {
+    <aside class="cancel-toast" [class.refund-toast]="resultat.remboursement" role="status" aria-live="polite">
+      <span class="toast-icon">{{ resultat.remboursement ? '↻' : '✓' }}</span>
+      <div><b>{{ resultat.titre }}</b><p>{{ resultat.message }}</p></div>
+      <button type="button" class="toast-close" aria-label="Fermer le message" (click)="fermerResultatAnnulation()">×</button>
+    </aside>
+  }
+
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">VOTRE ESPACE VOYAGEUR</span>
+      <h1>Mes réservations</h1>
+      <p>Retrouve ici tes expériences réservées et leur statut.</p>
+    </div>
+    <a routerLink="/touriste/catalogue" class="explorer">Découvrir le catalogue <span>→</span></a>
+  </div>
+
+  @if (chargement()) {
+    <div class="state"><span class="spinner"></span><p>Chargement de tes réservations…</p></div>
+  } @else if (erreur()) {
+    <div class="state state-error" role="alert"><span class="state-icon">!</span><h2>Nous n’avons pas pu charger la liste</h2><p>{{ erreur() }}</p><button type="button" (click)="charger()">Réessayer</button></div>
+  } @else if (!reservations().length) {
+    <div class="state state-empty"><span class="empty-icon">✦</span><h2>Ton prochain souvenir commence ici</h2><p>Tu n’as pas encore de réservation. Parcours nos activités, circuits et offres en Tunisie.</p><a routerLink="/touriste/catalogue" class="cta">Explorer les expériences</a></div>
+  } @else {
+    <div class="list-intro"><b>{{ reservations().length }} réservation{{ reservations().length > 1 ? 's' : '' }}</b><span>La plus récente apparaît en premier</span></div>
+    @if (actionMessage()) { <p class="action-error" role="alert">{{ actionMessage() }}</p> }
+    <section class="reservation-list" aria-label="Historique des réservations">
+      @for (r of reservations(); track r.idReservation) {
+        <article class="reservation-card" [class.cancelled-card]="r.statut === 'ANNULEE'" [class.print-target]="impressionId() === r.idReservation">
+          <div class="card-mark" aria-hidden="true">{{ r.typeReservation === 'OFFRE' ? '◇' : '✦' }}</div>
+          <div class="card-main">
+            <div class="card-top">
+              <span class="kind">{{ libelleType(r) }}</span>
+              <span class="status"
+                [class.confirmed]="r.statut === 'CONFIRMEE' && !estTerminee(r)"
+                [class.pending]="r.statut === 'EN_ATTENTE_PAIEMENT'"
+                [class.cancelled]="r.statut === 'ANNULEE'"
+                [class.expired]="r.statut === 'EXPIREE' || estTerminee(r)">{{ libelleStatut(r) }}</span>
+            </div>
+            <h2>{{ r.typeReservation === 'OFFRE' ? 'Votre escapade en offre' : 'Votre activité en Tunisie' }}</h2>
+            <p class="date">Expérience le {{ r.dateExperience ? (r.dateExperience | date:'dd/MM/yyyy à HH:mm') : 'Date à confirmer' }}</p>
+            <p class="date">Réservée le {{ r.dateReservation | date:'dd/MM/yyyy à HH:mm' }}</p>
+            @if (r.statut === 'ANNULEE') {
+              <p class="date">Annulée le {{ r.dateAnnulation | date:'dd/MM/yyyy à HH:mm' }}</p>
+              <p class="refund-status">{{ r.statutPaiement === 'REMBOURSE' ? 'Paiement remboursé' : r.statutPaiement === 'VALIDE' ? 'Remboursement en attente' : 'Aucun paiement à rembourser' }}</p>
+            }
+            <p class="guests"><span>Voyageurs</span><b>{{ r.nombrePlaces }}</b><span class="separator">·</span>{{ r.participants.join(', ') }}</p>
+            @if (detailsOuverts() === r.idReservation) {
+              <div class="details">
+                <span>Référence</span><b>{{ r.numeroReservation }}</b>
+                <span>Expérience</span><b>{{ r.typeReservation === 'OFFRE' ? 'Offre touristique' : 'Activité ou circuit' }}</b>
+                <span>Paiement</span><b>{{ r.statutPaiement || 'En attente' }}</b>
+                @if (r.motifAnnulation) { <span>Motif d’annulation</span><b>{{ r.motifAnnulation }}</b> }
+              </div>
+            }
+            <div class="card-actions">
+              @if (r.statut === 'EN_ATTENTE_PAIEMENT') {
+                <button type="button" class="action-primary" [disabled]="actionEnCours() === r.idReservation" (click)="finaliserPaiement(r)">
+                  {{ actionEnCours() === r.idReservation ? 'Traitement…' : 'Finaliser le paiement' }}
+                </button>
+                @if (peutAnnuler(r)) {
+                  <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
+                } @else {
+                  <p class="cancel-deadline">Le délai d’annulation de 10 h après la réservation est dépassé.</p>
+                }
+              }
+              @if (r.statut === 'CONFIRMEE' && !estTerminee(r)) {
+                <button type="button" class="action-secondary" (click)="basculerDetails(r.idReservation)">Voir le détail</button>
+                @if (peutAnnuler(r)) {
+                  <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
+                } @else {
+                  <p class="cancel-deadline">Le délai d’annulation de 10 h après la réservation est dépassé.</p>
+                }
+                <button type="button" class="action-secondary" (click)="imprimerRecu(r)">Reçu</button>
+              }
+              @if (estTerminee(r)) {
+                <a class="action-secondary" routerLink="/communaute">Laisser un avis</a>
+                <button type="button" class="action-secondary" (click)="imprimerRecu(r)">Reçu</button>
+              }
+              @if (r.statut === 'ANNULEE' || r.statut === 'EXPIREE') {
+                <a class="action-secondary" routerLink="/touriste/catalogue">Réserver à nouveau</a>
+                @if (r.statut === 'ANNULEE') { <button type="button" class="action-secondary" (click)="basculerDetails(r.idReservation)">Voir le détail</button> }
+              }
+            </div>
+          </div>
+          <div class="card-total"><span>Montant total</span><b>{{ r.montantTotal | number:'1.0-2' }} TND</b></div>
+        </article>
+      }
+    </section>
+  }
+
+  @if (annulationDemandee(); as reservation) {
+    <div class="cancel-backdrop" (click)="fermerConfirmationAnnulation()">
+      <section class="cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-title" (click)="$event.stopPropagation()">
+        <button type="button" class="dialog-close" aria-label="Fermer" [disabled]="actionEnCours() === reservation.idReservation" (click)="fermerConfirmationAnnulation()">×</button>
+        <div class="dialog-symbol">!</div>
+        <span class="dialog-eyebrow">VOTRE ESPACE GUIDINI</span>
+        <h2 id="cancel-title">Annuler cette réservation ?</h2>
+        <p class="dialog-description">Vous êtes sur le point d’annuler cette expérience. Cette action ne pourra pas être annulée.</p>
+
+        <div class="cancel-summary">
+          <div><span>Expérience</span><b>{{ libelleType(reservation) }}</b></div>
+          <div><span>Date prévue</span><b>{{ reservation.dateExperience ? (reservation.dateExperience | date:'dd/MM/yyyy à HH:mm') : 'Date à confirmer' }}</b></div>
+          <div><span>Montant</span><b>{{ reservation.montantTotal | number:'1.0-2' }} TND</b></div>
+        </div>
+
+        @if (reservation.statutPaiement === 'VALIDE') {
+          <div class="refund-preview"><span>↻</span><p>Un remboursement de <b>{{ reservation.montantTotal | number:'1.0-2' }} TND</b> sera enregistré. En mode démonstration, aucun transfert bancaire réel n’est lancé.</p></div>
+        }
+
+        <label class="reason-label" for="cancel-reason">Motif d’annulation <span>(facultatif)</span></label>
+        <textarea id="cancel-reason" rows="3" maxlength="500" [ngModel]="motifAnnulation()" (ngModelChange)="motifAnnulation.set($event)" placeholder="Vous pouvez nous préciser la raison…"></textarea>
+
+        <div class="dialog-actions">
+          <button type="button" class="keep-booking" [disabled]="actionEnCours() === reservation.idReservation" (click)="fermerConfirmationAnnulation()">Garder ma réservation</button>
+          <button type="button" class="confirm-cancel" [disabled]="actionEnCours() === reservation.idReservation" (click)="confirmerAnnulation()">
+            {{ actionEnCours() === reservation.idReservation ? 'Annulation…' : 'Confirmer l’annulation' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</main>
