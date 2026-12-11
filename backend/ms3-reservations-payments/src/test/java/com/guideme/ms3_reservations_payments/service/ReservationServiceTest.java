@@ -2,17 +2,19 @@ package com.guideme.ms3_reservations_payments.service;
 
 import com.guideme.ms3_reservations_payments.client.Ms2CatalogueClient;
 import com.guideme.ms3_reservations_payments.client.dto.ProduitCatalogueResponse;
-import com.guideme.ms3_reservations_payments.dto.AnnulationResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationResponse;
 import com.guideme.ms3_reservations_payments.entity.Reservation;
+import com.guideme.ms3_reservations_payments.entity.Paiement;
+import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
 import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.exception.BadRequestException;
 import com.guideme.ms3_reservations_payments.exception.ConflictException;
 import com.guideme.ms3_reservations_payments.repository.PaiementRepository;
 import com.guideme.ms3_reservations_payments.repository.ReservationRepository;
+import com.guideme.ms3_reservations_payments.messaging.ReservationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,12 +47,15 @@ class ReservationServiceTest {
     @Mock
     private Ms2CatalogueClient ms2CatalogueClient;
 
+    @Mock
+    private ReservationEventPublisher eventPublisher;
+
     @InjectMocks
     private ReservationService service;
 
     @BeforeEach
     void init() {
-        ReflectionTestUtils.setField(service, "expirationMinutes", 15L);
+        ReflectionTestUtils.setField(service, "expirationMinutes", 30L);
         when(ms2CatalogueClient.getProduitPublie(10L))
                 .thenReturn(new ProduitCatalogueResponse(10L, new BigDecimal("50"), 20));
     }
@@ -65,6 +70,7 @@ class ReservationServiceTest {
                 .participants(new ArrayList<>(List.of("Emna", "Sami", "Yasmine")))
                 .montantTotal(new BigDecimal("150"))
                 .dateReservation(date)
+                .dateExperience(LocalDateTime.now().plusDays(5))
                 .statut(statut)
                 .build();
     }
@@ -76,9 +82,13 @@ class ReservationServiceTest {
 
     @Test
     void creerReservation_valide_montant150EtEnAttentePaiement() {
-        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> {
+            Reservation reservation = i.getArgument(0);
+            if (reservation.getIdReservation() == null) reservation.setIdReservation(1L);
+            return reservation;
+        });
         ReservationRequest req = new ReservationRequest(1L, TypeReservation.ACTIVITE, 10L, null, 3,
-                List.of("Emna", "Sami", "Yasmine"));
+                List.of("Emna", "Sami", "Yasmine"), LocalDateTime.now().plusDays(5));
 
         ReservationResponse rep = service.creerReservation(req);
 
@@ -89,7 +99,7 @@ class ReservationServiceTest {
     @Test
     void creerReservation_3PlacesMais2Noms_Refusee() {
         ReservationRequest req = new ReservationRequest(1L, TypeReservation.ACTIVITE, 10L, null, 3,
-                List.of("Emna", "Sami"));
+                List.of("Emna", "Sami"), LocalDateTime.now().plusDays(5));
 
         assertThatThrownBy(() -> service.creerReservation(req))
                 .isInstanceOf(BadRequestException.class)
@@ -99,7 +109,7 @@ class ReservationServiceTest {
     @Test
     void creerReservation_activiteSansIdActivite_Refusee() {
         ReservationRequest req = new ReservationRequest(1L, TypeReservation.ACTIVITE, null, null, 1,
-                List.of("Emna"));
+                List.of("Emna"), LocalDateTime.now().plusDays(5));
 
         assertThatThrownBy(() -> service.creerReservation(req))
                 .isInstanceOf(BadRequestException.class)
@@ -107,45 +117,53 @@ class ReservationServiceTest {
     }
 
     @Test
-    void annuler_payeeDansLes24h_Rembourse100Pour100() {
+    void annuler_paiementValide_rembourseEtMetAJourStatuts() {
         Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(10));
+        Paiement paiement = Paiement.builder().idReservation(1L).montant(new BigDecimal("150"))
+                .statut(StatutPaiement.VALIDE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
-        AnnulationResponse rep = service.annulerReservation(1L);
+        ReservationResponse rep = service.annulerReservation(1L, 1L, "Changement de programme");
 
-        assertThat(rep.pourcentageRembourse()).isEqualTo(100);
-        assertThat(rep.montantRembourse()).isEqualByComparingTo("150");
         assertThat(rep.statut()).isEqualTo(StatutReservation.ANNULEE);
+        assertThat(rep.statutPaiement()).isEqualTo(StatutPaiement.REMBOURSE);
+        assertThat(rep.motifAnnulation()).isEqualTo("Changement de programme");
     }
-
     @Test
-    void annuler_payeeApres24h_Rembourse50Pour100() {
+    void annuler_paiementEnAttente_neCreePasDeRemboursement() {
         Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(30));
+        Paiement paiement = Paiement.builder().idReservation(1L).montant(new BigDecimal("150"))
+                .statut(StatutPaiement.EN_ATTENTE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
-        AnnulationResponse rep = service.annulerReservation(1L);
+        ReservationResponse rep = service.annulerReservation(1L, 1L, null);
 
-        assertThat(rep.pourcentageRembourse()).isEqualTo(50);
-        assertThat(rep.montantRembourse()).isEqualByComparingTo("75");
+        assertThat(rep.statut()).isEqualTo(StatutReservation.ANNULEE);
+        assertThat(rep.statutPaiement()).isEqualTo(StatutPaiement.EN_ATTENTE);
     }
-
     @Test
-    void annuler_nonPayee_RembourseZero() {
+    void annuler_nonPayee_neCreeAucunRemboursement() {
         Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT, LocalDateTime.now());
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
 
-        AnnulationResponse rep = service.annulerReservation(1L);
+        ReservationResponse rep = service.annulerReservation(1L, 1L, null);
 
-        assertThat(rep.pourcentageRembourse()).isZero();
-        assertThat(rep.montantRembourse()).isEqualByComparingTo("0");
+        assertThat(rep.statut()).isEqualTo(StatutReservation.ANNULEE);
+        assertThat(rep.statutPaiement()).isNull();
     }
-
     @Test
     void annuler_dejaAnnulee_Conflit() {
         Reservation r = reservation(StatutReservation.ANNULEE, LocalDateTime.now());
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
 
-        assertThatThrownBy(() -> service.annulerReservation(1L)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.annulerReservation(1L, 1L, null)).isInstanceOf(ConflictException.class);
     }
 
     @Test
@@ -159,7 +177,7 @@ class ReservationServiceTest {
 
     @Test
     void expirer_reservationNonPayeeDepuisPlusDe15Min_PasseAExpiree() {
-        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT, LocalDateTime.now().minusMinutes(20));
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT, LocalDateTime.now().minusMinutes(40));
         when(reservationRepository.findByStatutAndDateReservationBefore(
                 eq(StatutReservation.EN_ATTENTE_PAIEMENT), any(LocalDateTime.class))).thenReturn(List.of(r));
 

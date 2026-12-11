@@ -25,6 +25,9 @@ public class Reservation {
 
     private Long idClient;
 
+    @Column(unique = true, length = 20)
+    private String numeroReservation;
+
     @Enumerated(EnumType.STRING)
     private TypeReservation typeReservation;
 
@@ -45,6 +48,13 @@ public class Reservation {
 
     private LocalDateTime dateReservation;
 
+    private LocalDateTime dateExperience;
+
+    private LocalDateTime dateAnnulation;
+
+    @Column(length = 500)
+    private String motifAnnulation;
+
     @Enumerated(EnumType.STRING)
     private StatutReservation statut;
 
@@ -54,6 +64,7 @@ public class Reservation {
 
     public void annuler() {
         this.statut = StatutReservation.ANNULEE;
+        this.dateAnnulation = LocalDateTime.now();
     }
 
     public void expirer() {
@@ -69,4 +80,5 @@ public class Reservation {
             statut = StatutReservation.EN_ATTENTE_PAIEMENT;
         }
     }
+
 }

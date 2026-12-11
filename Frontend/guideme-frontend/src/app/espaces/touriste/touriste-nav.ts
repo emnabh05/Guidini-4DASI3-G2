@@ -1,11 +1,12 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { Session } from '../../ms1-users/session';
+import { ClocheNotifications } from '../../ms7-complaints-notifications/cloche-notifications';
 
 /** En-tête commun à toutes les pages de l'espace touriste. */
 @Component({
   selector: 'app-touriste-nav',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, ClocheNotifications],
   templateUrl: './touriste-nav.html',
   styleUrl: './touriste-nav.scss',
 })

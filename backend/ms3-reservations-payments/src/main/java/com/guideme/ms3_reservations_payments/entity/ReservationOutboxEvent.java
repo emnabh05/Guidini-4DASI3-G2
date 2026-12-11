@@ -1,6 +1,7 @@
 package com.guideme.ms3_reservations_payments.entity;
 
 import com.guideme.ms3_reservations_payments.messaging.ReservationConfirmeeEvent;
+import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,8 +48,17 @@ public class ReservationOutboxEvent {
     @Column(nullable = false)
     private LocalDateTime dateConfirmation;
 
+    @Column(length = 20)
+    private String statutPaiement;
+
+    @Column(nullable = false)
+    private boolean remboursementEffectue;
+
+    @Column(length = 500)
+    private String motifAnnulation;
+
     @Column(nullable = false, length = 80)
-    private String typeEvenement = "RESERVATION_CONFIRME";
+    private String typeEvenement = "RESERVATION_CONFIRMED";
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -70,13 +80,32 @@ public class ReservationOutboxEvent {
 
     public static ReservationOutboxEvent reservationConfirmee(
             Long idReservation, Long idClient, Integer nombrePlaces,
-            BigDecimal montantTotal, LocalDateTime dateConfirmation) {
+            BigDecimal montantTotal, LocalDateTime dateConfirmation, StatutPaiement statutPaiement) {
         ReservationOutboxEvent event = new ReservationOutboxEvent();
         event.idReservation = idReservation;
         event.idClient = idClient;
         event.nombrePlaces = nombrePlaces;
         event.montantTotal = montantTotal;
         event.dateConfirmation = dateConfirmation;
+        event.typeEvenement = "RESERVATION_CONFIRMED";
+        event.statutPaiement = statutPaiement.name();
+        return event;
+    }
+
+    public static ReservationOutboxEvent reservationAnnulee(
+            Long idReservation, Long idClient, Integer nombrePlaces, BigDecimal montantTotal,
+            LocalDateTime dateAnnulation, StatutPaiement statutPaiement,
+            boolean remboursementEffectue, String motifAnnulation) {
+        ReservationOutboxEvent event = new ReservationOutboxEvent();
+        event.idReservation = idReservation;
+        event.idClient = idClient;
+        event.nombrePlaces = nombrePlaces;
+        event.montantTotal = montantTotal;
+        event.dateConfirmation = dateAnnulation;
+        event.typeEvenement = "RESERVATION_CANCELLED";
+        event.statutPaiement = statutPaiement == null ? null : statutPaiement.name();
+        event.remboursementEffectue = remboursementEffectue;
+        event.motifAnnulation = motifAnnulation;
         return event;
     }
 
@@ -88,8 +117,10 @@ public class ReservationOutboxEvent {
     }
 
     public ReservationConfirmeeEvent versEvenement() {
-        return new ReservationConfirmeeEvent(idReservation, idClient, nombrePlaces,
-                montantTotal, dateConfirmation);
+        return new ReservationConfirmeeEvent("MS3", typeEvenement, idReservation, idClient, nombrePlaces,
+                montantTotal, dateConfirmation,
+                statutPaiement == null ? null : StatutPaiement.valueOf(statutPaiement),
+                remboursementEffectue, motifAnnulation);
     }
 
     public void marquerPublie(LocalDateTime datePublication) {

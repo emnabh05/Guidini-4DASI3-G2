@@ -36,11 +36,13 @@
           </div>
         </div>
         </a>
-        <a class="reserver" routerLink="/register">Réserver</a>
+        <button class="reserver" type="button" (click)="booking.ouvrir()">Réserver</button>
+        <app-reservation-dialog #booking [article]="{ id: e.id, type: e.type === 'OFFRE' ? 'OFFRE' : 'ACTIVITE', titre: e.titre, lieu: e.lieu, image: e.image, prixIndicatif: e.prix }" />
       </article>
     }
   </div>
 </section>
+
 
 <section class="trust">
   @for (t of trust; track t.label) {
