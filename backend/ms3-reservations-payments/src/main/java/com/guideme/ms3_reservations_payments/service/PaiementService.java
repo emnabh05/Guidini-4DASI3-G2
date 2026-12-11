@@ -40,17 +40,30 @@ public class PaiementService {
             throw new ConflictException("Cette réservation est déjà payée");
         }
 
-        Paiement paiement = Paiement.builder()
-                .idReservation(reservation.getIdReservation())
-                .montant(reservation.getMontantTotal())
-                .mode(req.mode())
-                .statut(StatutPaiement.VALIDE)
-                .build();
+        Paiement paiement = paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(
+                        reservation.getIdReservation())
+                .orElseGet(() -> Paiement.builder()
+                        .idReservation(reservation.getIdReservation())
+                        .montant(reservation.getMontantTotal())
+                        .statut(StatutPaiement.EN_ATTENTE)
+                        .build());
+        if (paiement.getStatut() == StatutPaiement.REMBOURSE) {
+            throw new ConflictException("Paiement deja rembourse.");
+        }
+        paiement.setMode(req.mode());
+        paiement.setMontant(reservation.getMontantTotal());
+        // Un paiement sur place confirme la reservation, mais reste a regler.
+        if (req.simulationEchec()) {
+            paiement.setStatut(StatutPaiement.ECHOUE);
+            return PaiementResponse.from(paiementRepository.save(paiement));
+        }
+        paiement.setStatut(req.mode() == com.guideme.ms3_reservations_payments.enums.ModePaiement.ESPECES
+                ? StatutPaiement.EN_ATTENTE : StatutPaiement.VALIDE);
         paiement = paiementRepository.save(paiement);
 
         reservation.confirmer();
         reservationRepository.save(reservation);
-        eventPublisher.publierReservationConfirmee(reservation);
+        eventPublisher.publierReservationConfirmee(reservation, paiement.getStatut());
 
         return PaiementResponse.from(paiement);
     }

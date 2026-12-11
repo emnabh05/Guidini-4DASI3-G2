@@ -1,6 +1,6 @@
 package com.guideme.ms3_reservations_payments.controller;
 
-import com.guideme.ms3_reservations_payments.dto.AnnulationResponse;
+import com.guideme.ms3_reservations_payments.dto.AnnulationRequest;
 import com.guideme.ms3_reservations_payments.dto.DisponibiliteResponse;
 import com.guideme.ms3_reservations_payments.dto.ParticipantsRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
@@ -57,9 +57,11 @@ public class ReservationController {
         return reservationService.modifierParticipants(id, req);
     }
 
-    @PatchMapping("/{id}/annulation")
-    public AnnulationResponse annuler(@PathVariable Long id) {
-        return reservationService.annulerReservation(id);
+    @PatchMapping("/{id}/cancel")
+    public ReservationResponse annuler(@PathVariable Long id,
+                                       @RequestHeader(name = "X-User-Id", required = false) Long utilisateurId,
+                                       @RequestBody(required = false) AnnulationRequest req) {
+        return reservationService.annulerReservation(id, utilisateurId, req == null ? null : req.motif());
     }
 
     @DeleteMapping("/{id}")

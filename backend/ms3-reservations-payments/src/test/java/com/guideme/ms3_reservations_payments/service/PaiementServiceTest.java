@@ -73,7 +73,7 @@ class PaiementServiceTest {
         assertThat(rep.montant()).isEqualByComparingTo("150");
         assertThat(rep.statut()).isEqualTo(StatutPaiement.VALIDE);
         assertThat(r.getStatut()).isEqualTo(StatutReservation.CONFIRMEE);
-        verify(eventPublisher).publierReservationConfirmee(r);
+        verify(eventPublisher).publierReservationConfirmee(r, StatutPaiement.VALIDE);
     }
 
     @Test
@@ -90,7 +90,7 @@ class PaiementServiceTest {
 
         assertThatThrownBy(() -> service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.ESPECES)))
                 .isInstanceOf(ConflictException.class);
-        verify(eventPublisher, never()).publierReservationConfirmee(any());
+        verify(eventPublisher, never()).publierReservationConfirmee(any(), any());
     }
 
     @Test

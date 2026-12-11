@@ -3,11 +3,12 @@ import { Router, RouterLink } from '@angular/router';
 import { EtapeCircuit, dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore, trierEtapes } from '../../admin/catalogue.store';
 import { offreVisible, produitVisible, espace } from '../catalogue-public';
+import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 
 /** /catalogue/produits/:id : fiche publique (produits publiés seulement). */
 @Component({
   selector: 'app-produit-fiche',
-  imports: [RouterLink],
+  imports: [RouterLink, ReservationDialog],
   templateUrl: './produit-fiche.html',
   styleUrl: './fiche.scss',
 })

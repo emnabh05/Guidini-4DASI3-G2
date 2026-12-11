@@ -5,6 +5,10 @@ import jakarta.validation.constraints.NotNull;
 
 public record PaiementRequest(
         @NotNull Long idReservation,
-        @NotNull ModePaiement mode
+        @NotNull ModePaiement mode,
+        boolean simulationEchec
 ) {
+    public PaiementRequest(Long idReservation, ModePaiement mode) {
+        this(idReservation, mode, false);
+    }
 }
