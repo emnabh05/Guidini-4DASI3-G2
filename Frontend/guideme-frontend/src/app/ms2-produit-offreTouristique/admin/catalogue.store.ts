@@ -7,8 +7,8 @@ import { MS2_URL } from '../api';
 import { CategorieProduit, EtapeCircuit, OffreProduit, Produit } from './catalogue.model';
 
 /** Réponses de MS2 : les champs vides valent null et une offre contient ses produits. */
-type ProduitApi = Produit & { proprietaireId?: number };
-type OffreApi = Omit<OffreProduit, 'produitIds'> & { proprietaireId?: number; produits: ProduitApi[] };
+export type ProduitApi = Produit & { proprietaireId?: number };
+export type OffreApi = Omit<OffreProduit, 'produitIds'> & { proprietaireId?: number; produits: ProduitApi[] };
 
 /** Catalogue relié au microservice MS2 (/api/produits, /api/offresTouristiques). */
 @Injectable({ providedIn: 'root' })
@@ -99,7 +99,7 @@ export class CatalogueStore {
     validerProduit(p, soumettre);
     const corps = corpsProduit(p);
     if (p.idProduit) {
-      await this.envoyer('put', `/produits/${p.idProduit}/complet`, corps);
+      await this.modifierProduit(p, corps);
     } else {
       // L'id est gardé tout de suite : si la soumission échoue, un second essai modifie au lieu de recréer.
       p.idProduit = (await this.envoyer<ProduitApi>('post', '/produits', corps)).idProduit;
@@ -110,6 +110,71 @@ export class CatalogueStore {
       await this.charger();
     }
     return p.idProduit;
+  }
+
+  /**
+   * Modification d'un produit existant : les champs partent dans `PUT /produits/{id}` et, pour un circuit,
+   * les étapes sont synchronisées une à une (ajout, modification, déplacement, suppression).
+   */
+  private async modifierProduit(p: Produit, corps: ReturnType<typeof corpsProduit>) {
+    const { etapes: _, ...champs } = corps;
+    if (p.categorie !== 'CIRCUIT') {
+      await this.envoyer('put', `/produits/${p.idProduit}`, champs);
+      return;
+    }
+    const ancien = this.produit(p.idProduit);
+    // Si la durée diminue, les étapes en trop doivent disparaître avant la modification des champs.
+    const dureeBaisse = (p.dureeJours ?? 0) < (ancien?.dureeJours ?? 0);
+    if (!dureeBaisse) await this.envoyer('put', `/produits/${p.idProduit}`, champs);
+    await this.synchroniserEtapes(p.idProduit, ancien?.etapes ?? [], p.etapes);
+    if (dureeBaisse) await this.envoyer('put', `/produits/${p.idProduit}`, champs);
+  }
+
+  // ---------- Étapes d'un circuit (routes dédiées de MS2) ----------
+
+  ajouterEtape(idProduit: number, e: EtapeCircuit) {
+    return this.envoyer<EtapeCircuit>('post', `/produits/${idProduit}/etapes`, corpsEtape(e));
+  }
+  modifierEtape(e: EtapeCircuit) {
+    return this.envoyer<EtapeCircuit>('put', `/etapes/${e.idEtape}`, corpsEtape(e));
+  }
+  /** Change seulement la position (jour et rang) d'une étape. */
+  deplacerEtape(idEtape: number, numeroJour: number, ordre: number) {
+    return this.envoyer<EtapeCircuit>('patch', `/etapes/${idEtape}/ordre?numeroJour=${numeroJour}&ordre=${ordre}`);
+  }
+  supprimerEtape(idEtape: number) {
+    return this.envoyer('delete', `/etapes/${idEtape}`);
+  }
+
+  /** Applique la différence entre les étapes enregistrées (`avant`) et celles du formulaire (`apres`). */
+  private async synchroniserEtapes(idProduit: number, avant: EtapeCircuit[], apres: EtapeCircuit[]) {
+    const connues = new Map(avant.map((e) => [e.idEtape, e]));
+    const gardees = new Set(apres.map((e) => e.idEtape).filter((id) => id != null && connues.has(id)));
+    const existantes = apres.filter((e) => e.idEtape != null && connues.has(e.idEtape));
+    const nouvelles = apres.filter((e) => e.idEtape == null || !connues.has(e.idEtape));
+    const deplacees = existantes.filter((e) => {
+      const a = connues.get(e.idEtape)!;
+      return a.numeroJour !== e.numeroJour || a.ordre !== e.ordre;
+    });
+    const contenuModifie = (e: EtapeCircuit) => {
+      const { numeroJour: _j, ordre: _o, ...nouveau } = corpsEtape(e);
+      const { numeroJour: _j2, ordre: _o2, ...ancien } = corpsEtape(connues.get(e.idEtape)!);
+      return JSON.stringify(nouveau) !== JSON.stringify(ancien);
+    };
+
+    for (const e of avant) if (!gardees.has(e.idEtape)) await this.supprimerEtape(e.idEtape!);
+
+    // Plusieurs étapes qui changent de place peuvent se gêner (échange, décalage) : on les parque d'abord sur un rang libre.
+    if (deplacees.length > 1) {
+      let i = 0;
+      for (const e of deplacees) await this.deplacerEtape(e.idEtape!, connues.get(e.idEtape)!.numeroJour, 1000 + i++);
+    }
+    for (const e of deplacees) {
+      if (contenuModifie(e)) await this.modifierEtape(e);
+      else await this.deplacerEtape(e.idEtape!, e.numeroJour, e.ordre);
+    }
+    for (const e of existantes) if (!deplacees.includes(e) && contenuModifie(e)) await this.modifierEtape(e);
+    for (const e of nouvelles) await this.ajouterEtape(idProduit, e);
   }
 
   soumettreProduit(id: number) { return this.action('post', `/produits/${id}/soumettre`); }
@@ -214,7 +279,7 @@ const nomDe = nomProprietaire;
 
 const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
 
-function versProduit(p: ProduitApi): Produit {
+export function versProduit(p: ProduitApi): Produit {
   const vide = {
     titre: '', description: '', destination: '', sousCategorie: '', adresse: '', pointRendezVous: '', lieuDepart: '', lieuArrivee: '',
     transport: '', niveauDifficulte: '', langues: '', inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
@@ -227,7 +292,7 @@ function versProduit(p: ProduitApi): Produit {
   };
 }
 
-function versOffre(o: OffreApi): OffreProduit {
+export function versOffre(o: OffreApi): OffreProduit {
   const { produits, ...reste } = o;
   const vide = { titre: '', description: '', prixGlobal: null, dateDebut: '', dateFin: '', inclus: '', nonInclus: '', conditions: '' };
   return { ...vide, ...(sansNull(reste) as OffreProduit), prestataire: nomDe(o.proprietaireId), produitIds: produits.map((p) => p.idProduit) };
@@ -247,8 +312,16 @@ function corpsProduit(p: Produit) {
   };
 }
 
+/** Corps d'une étape pour les routes /produits/{id}/etapes et /etapes/{id}. */
+function corpsEtape(e: EtapeCircuit) {
+  return {
+    numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu.trim(), heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
+    distanceKm: e.distanceKm ?? null, description: e.description || null,
+  };
+}
+
 /** Message lisible à partir d'une erreur HTTP (MS2 répond avec un « detail »). */
-function message(e: unknown): string {
+export function message(e: unknown): string {
   if (!(e instanceof HttpErrorResponse)) return (e as Error).message;
   if (e.status === 0) return 'Le service MS2 est injoignable : vérifiez qu’il est démarré (port 8082).';
   if (e.status === 401) return 'Connexion requise : MS2 n’a pas reçu d’utilisateur authentifié.';

@@ -50,6 +50,10 @@ export function creerDepotNotifications(pool) {
       );
       return rowCount > 0;
     },
+    async toutSupprimer(destinataire) {
+      const { rowCount } = await pool.query('DELETE FROM notifications_invitation WHERE professionnel_id = $1', [destinataire]);
+      return rowCount;
+    },
     async toutMarquerLu(destinataire) {
       await pool.query(
         'UPDATE notifications_invitation SET lue_le = CURRENT_TIMESTAMP WHERE professionnel_id = $1 AND lue_le IS NULL',

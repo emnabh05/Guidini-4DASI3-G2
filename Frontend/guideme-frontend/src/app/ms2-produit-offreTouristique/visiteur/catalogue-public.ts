@@ -10,6 +10,7 @@ export interface Carte {
   titre: string;
   lieu: string;
   info: string;
+  description?: string;
   image?: string;
   prix: number | null;
   lien: (string | number)[];
@@ -61,7 +62,7 @@ const langues = (p: Produit) => (p.langues ?? '').split(',').map((l) => l.trim()
 
 export function carteProduit(p: Produit): Carte {
   return {
-    type: p.categorie, id: p.idProduit, titre: p.titre, lieu: p.destination, info: dureeLabel(p), image: p.imagePrincipale,
+    type: p.categorie, id: p.idProduit, titre: p.titre, lieu: p.destination, info: dureeLabel(p), description: p.description, image: p.imagePrincipale,
     prix: p.prixAdulte ?? null, lien: ['/catalogue/produits', p.idProduit], creeLe: p.createdAt,
     recherche: normaliser([p.titre, p.destination, p.adresse, p.sousCategorie, p.lieuDepart, p.lieuArrivee].join(' ')),
     themes: normaliser([p.titre, p.sousCategorie].join(' ')),
@@ -77,7 +78,7 @@ export function carteOffre(o: OffreProduit, tous: Produit[]): Carte {
   return {
     type: 'OFFRE', id: o.idOffre, titre: o.titre,
     lieu: [...new Set(inclus.map((p) => p.destination))].join(' · '),
-    info: `${inclus.length} produit${inclus.length > 1 ? 's' : ''}`,
+    info: `${inclus.length} produit${inclus.length > 1 ? 's' : ''}`, description: o.description,
     image: inclus.find((p) => p.imagePrincipale)?.imagePrincipale,
     prix: o.prixGlobal ?? null, lien: ['/catalogue/offres', o.idOffre], creeLe: o.createdAt,
     recherche: normaliser([o.titre, o.description, ...inclus.map((p) => `${p.titre} ${p.destination}`)].join(' ')),

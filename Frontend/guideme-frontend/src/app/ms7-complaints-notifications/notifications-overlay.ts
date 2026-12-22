@@ -24,12 +24,19 @@ const DUREE_TOAST_MS = 7000;
           <button type="button" class="fermer" aria-label="Fermer le panneau" (click)="etat.panneau.set(false)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
-          @if (etat.nonLues()) {
+          @if (etat.liste().length) {
             <div class="barre">
               <span>Les plus récentes en premier</span>
-              <button type="button" class="lien" (click)="etat.lire()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12.5l4 4L14 8M10 16.5l1 1L22 7" /></svg>Tout marquer comme lu
-              </button>
+              <span class="actions">
+                @if (etat.nonLues()) {
+                  <button type="button" class="lien" (click)="etat.lire()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12.5l4 4L14 8M10 16.5l1 1L22 7" /></svg>Tout marquer comme lu
+                  </button>
+                }
+                <button type="button" class="lien danger" (click)="toutSupprimer()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>Tout supprimer
+                </button>
+              </span>
             </div>
           }
         </header>
@@ -69,6 +76,33 @@ const DUREE_TOAST_MS = 7000;
           </footer>
         }
       </aside>
+    }
+
+    @if (confirmation(); as etape) {
+      <div class="voile" (click)="fermerConfirmation()">
+        <div class="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="modal-titre" (click)="$event.stopPropagation()">
+          @if (etape === 'demande') {
+            <span class="m-icone danger" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+            </span>
+            <h3 id="modal-titre">Supprimer toutes les notifications ?</h3>
+            <p>Vous allez supprimer {{ etat.liste().length }} notification{{ etat.liste().length > 1 ? 's' : '' }}. Cette action est définitive.</p>
+            <div class="m-actions">
+              <button type="button" class="m-annuler" (click)="fermerConfirmation()">Annuler</button>
+              <button type="button" class="m-supprimer" (click)="confirmerSuppression()">Oui, tout supprimer</button>
+            </div>
+          } @else if (etape === 'en-cours') {
+            <span class="m-icone" aria-hidden="true"><span class="spinner"></span></span>
+            <h3 id="modal-titre">Suppression en cours…</h3>
+          } @else {
+            <span class="m-icone succes" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+            <h3 id="modal-titre">Notifications supprimées</h3>
+            <p>Votre liste de notifications est maintenant vide.</p>
+          }
+        </div>
+      </div>
     }
 
     @if (etat.toast(); as toast) {
@@ -111,6 +145,9 @@ const DUREE_TOAST_MS = 7000;
     header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 16px 14px 10px 18px; border-bottom: 1px solid var(--bord); }
     .barre { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gris); }
     .barre .lien { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: -4px; }
+    .barre .actions { display: inline-flex; align-items: center; gap: 4px; }
+    .lien.danger { color: #c62828; }
+    .lien.danger:hover:not(:disabled) { background: #fdecec; }
     .barre .lien svg { width: 15px; height: 15px; }
     .titre { display: flex; align-items: center; gap: 8px; min-width: 0; }
     h2 { margin: 0; white-space: nowrap; font-size: 17px; font-weight: 800; color: var(--bleu); }
@@ -121,6 +158,31 @@ const DUREE_TOAST_MS = 7000;
     .fermer { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--gris); }
     .fermer:hover { background: #f1f5fb; color: var(--bleu); }
     .fermer svg { width: 18px; height: 18px; }
+
+    .barre { flex-wrap: wrap; }
+    .barre > span:first-child { white-space: nowrap; }
+
+    /* ---------- Fenêtre de confirmation ---------- */
+    .voile { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px;
+      background: rgba(11, 42, 111, .38); backdrop-filter: blur(3px); animation: fondu .18s ease; }
+    .modal-confirm { width: min(400px, 100%); text-align: center; padding: 30px 28px 24px; background: #fff; border-radius: 22px;
+      box-shadow: 0 30px 70px rgba(11, 42, 111, .3); animation: saut .22s cubic-bezier(.2, .9, .3, 1.2); }
+    .m-icone { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; background: #eef4ff; color: var(--bleu); }
+    .m-icone svg { width: 30px; height: 30px; }
+    .m-icone.danger { background: #fdecec; color: #c62828; }
+    .m-icone.succes { background: #e6f7ee; color: #1a9a5b; animation: saut .3s ease; }
+    .modal-confirm h3 { margin: 0 0 8px; font-size: 19px; font-weight: 800; color: var(--bleu); }
+    .modal-confirm p { margin: 0; color: var(--gris); line-height: 1.5; font-size: 14.5px; }
+    .m-actions { display: flex; gap: 10px; margin-top: 22px; }
+    .m-actions button { flex: 1; padding: 12px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; border: 1.5px solid transparent; transition: .15s; }
+    .m-annuler { background: #fff; border-color: #d6dff0 !important; color: var(--bleu); }
+    .m-annuler:hover { background: #f1f5fb; }
+    .m-supprimer { background: #d93636; color: #fff; box-shadow: 0 8px 18px rgba(217, 54, 54, .32); }
+    .m-supprimer:hover { background: #c22a2a; }
+    .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #cfdaf3; border-top-color: var(--bleu); animation: tourne .7s linear infinite; }
+    @keyframes fondu { from { opacity: 0; } }
+    @keyframes saut { from { opacity: 0; transform: scale(.85) translateY(10px); } }
+    @keyframes tourne { to { transform: rotate(360deg); } }
 
     .liste { overflow-y: auto; padding: 8px; display: grid; gap: 4px; }
     .notif {
@@ -210,6 +272,28 @@ export class NotificationsOverlay {
   }
 
   /** Un clic sur une notification non lue la marque comme lue. */
+  /** Étapes de la fenêtre « Tout supprimer » : demande, suppression en cours, succès. */
+  readonly confirmation = signal<'demande' | 'en-cours' | 'fait' | null>(null);
+
+  toutSupprimer(): void {
+    this.confirmation.set('demande');
+  }
+
+  fermerConfirmation(): void {
+    if (this.confirmation() !== 'en-cours') this.confirmation.set(null);
+  }
+
+  async confirmerSuppression(): Promise<void> {
+    this.confirmation.set('en-cours');
+    await this.etat.supprimerTout();
+    if (this.etat.erreur()) {
+      this.confirmation.set(null);
+      return;
+    }
+    this.confirmation.set('fait');
+    setTimeout(() => { if (this.confirmation() === 'fait') this.confirmation.set(null); }, 1800);
+  }
+
   ouvrirNotification(n: Notification): void {
     if (!n.lueLe) void this.etat.lire(n.id);
   }
@@ -230,12 +314,13 @@ export class NotificationsOverlay {
   clicDocument(e: MouseEvent) {
     if (!this.etat.panneau()) return;
     const cible = e.target as Element | null;
-    if (cible?.closest('#panneau-notifications, [data-cloche], app-cloche-notifications')) return;
+    if (cible?.closest('#panneau-notifications, [data-cloche], app-cloche-notifications, .voile')) return;
     this.etat.panneau.set(false);
   }
 
   @HostListener('document:keydown.escape')
   echap() {
+    if (this.confirmation()) return this.fermerConfirmation();
     this.etat.panneau.set(false);
   }
 

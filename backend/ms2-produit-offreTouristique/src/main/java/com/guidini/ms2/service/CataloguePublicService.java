@@ -39,7 +39,7 @@ public class CataloguePublicService {
         Specification<Produit> specification = (r, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             p.add(cb.equal(r.get("statut"), StatutPublication.PUBLIEE));
-            if (present(f.q())) p.add(cb.or(contient(cb, r.get("titre"), f.q()), contient(cb, r.get("destination"), f.q())));
+            termes(p, cb, f.q(), r.get("titre"), r.get("destination"));
             criteresProduit(p, r, cb, f);
             bornes(p, cb, r.get("prixAdulte"), f.prixMin(), f.prixMax());
             if (f.sort() != null && f.sort().startsWith("duree,") && query.getResultType() != Long.class) {
@@ -55,10 +55,15 @@ public class CataloguePublicService {
         var page = f.pagination(true);
         Specification<OffreProduit> filtres = (r, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
-            if (present(f.q())) p.add(contient(cb, r.get("titre"), f.q()));
+            termes(p, cb, f.q(), r.get("titre"));
             bornes(p, cb, r.get("prixGlobal"), f.prixMin(), f.prixMax());
+            if (f.date() != null) {
+                p.add(cb.lessThanOrEqualTo(r.get("dateDebut"), f.date()));
+                p.add(cb.greaterThanOrEqualTo(r.get("dateFin"), f.date()));
+            }
             if (present(f.destination()) || present(f.sousCategorie()) || f.categorie() != null
-                    || f.dureeMin() != null || f.dureeMax() != null) {
+                    || f.dureeMin() != null || f.dureeMax() != null || present(f.difficulte())
+                    || present(f.langue()) || f.voyageurs() != null || !mots(f.mots()).isEmpty()) {
                 var sous = query.subquery(Long.class);
                 var produit = sous.correlate(r).join("produits");
                 List<Predicate> conditions = new ArrayList<>();
@@ -76,6 +81,25 @@ public class CataloguePublicService {
         if (present(f.sousCategorie())) p.add(cb.equal(cb.lower(r.get("sousCategorie")), f.sousCategorie().trim().toLowerCase(Locale.ROOT)));
         if (f.categorie() != null) p.add(cb.equal(r.get("categorie"), f.categorie()));
         bornes(p, cb, duree(r, cb), f.dureeMin(), f.dureeMax());
+        if (present(f.difficulte())) p.add(cb.equal(cb.lower(r.get("niveauDifficulte")), f.difficulte().trim().toLowerCase(Locale.ROOT)));
+        if (present(f.langue())) p.add(contient(cb, r.get("langues"), f.langue()));
+        if (f.voyageurs() != null) p.add(cb.or(cb.isNull(r.get("capaciteMax")), cb.greaterThanOrEqualTo(r.<Integer>get("capaciteMax"), f.voyageurs())));
+        var mots = mots(f.mots());
+        if (!mots.isEmpty()) {
+            p.add(cb.or(mots.stream().flatMap(m -> java.util.stream.Stream.of(
+                    contient(cb, r.get("titre"), m), contient(cb, r.get("sousCategorie"), m))).toArray(Predicate[]::new)));
+        }
+    }
+    /** « Tunis & Carthage » : l'un OU l'autre, dans l'un des champs donnes. */
+    @SafeVarargs
+    private static void termes(List<Predicate> p, CriteriaBuilder cb, String q, Expression<String>... champs) {
+        if (!present(q)) return;
+        var termes = Arrays.stream(q.split("&")).filter(CataloguePublicService::present).toList();
+        if (termes.isEmpty()) return;
+        p.add(cb.or(termes.stream().flatMap(t -> Arrays.stream(champs).map(c -> contient(cb, c, t))).toArray(Predicate[]::new)));
+    }
+    private static List<String> mots(String liste) {
+        return !present(liste) ? List.of() : Arrays.stream(liste.split(",")).map(String::trim).filter(m -> !m.isEmpty()).toList();
     }
     private static Expression<Integer> duree(From<?, ?> r, CriteriaBuilder cb) {
         return cb.<Integer>selectCase()

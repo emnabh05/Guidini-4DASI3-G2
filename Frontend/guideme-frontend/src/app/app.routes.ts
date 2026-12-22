@@ -11,7 +11,7 @@ import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogu
 import { ProduitFiche } from './ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche';
 import { OffreFiche } from './ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche';
 import { TouristeShell } from './espaces/touriste/touriste-shell';
-import { chargerCatalogue } from './ms2-produit-offreTouristique/admin/catalogue.guard';
+import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 import { Communaute } from './ms6-posts/communaute/communaute';
@@ -20,14 +20,14 @@ import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
   // Catalogue public (visiteur / touriste).
-  { path: 'catalogue', component: CatalogueListe, canActivate: [chargerCatalogue], title: 'Catalogue · Guidini' },
+  { path: 'catalogue', component: CatalogueListe, canActivate: [chargerCatalogueSaufListe], title: 'Catalogue · Guidini' },
   { path: 'catalogue/produits/:id', component: ProduitFiche, canActivate: [chargerCatalogue], title: 'Produit · Guidini' },
   { path: 'catalogue/offres/:id', component: OffreFiche, canActivate: [chargerCatalogue], title: 'Offre · Guidini' },
   // Même catalogue, vu depuis l'espace touriste (en-tête touriste conservé).
   {
     path: 'touriste/catalogue',
     component: TouristeShell,
-    canActivateChild: [chargerCatalogue],
+    canActivateChild: [chargerCatalogueSaufListe],
     children: [
       { path: '', component: CatalogueListe, title: 'Catalogue · Guidini' },
       { path: 'produits/:id', component: ProduitFiche, title: 'Produit · Guidini' },
@@ -58,7 +58,7 @@ export const routes: Routes = [
   { path: 'admin-legacy', component: AdminAccueil },
   { path: 'reservation-test', component: ReservationTest },
   { path: 'communaute', component: Communaute },
-  ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, data: { section: path } })),
+  ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
   { path: '**', redirectTo: '' },
