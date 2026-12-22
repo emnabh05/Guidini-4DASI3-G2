@@ -1,0 +1,216 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-guidini-dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  postgres-ms7:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: guidini_ms7
+      POSTGRES_USER: ${MS7_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${MS7_DB_PASSWORD:-guidini-dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-ms7-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka: { condition: service_healthy }
+    entrypoint: ["/bin/bash", "-c"]
+    command: |
+      set -e
+      for topic in ms4.mission.events ms4.invitation.creee ms2.product.events reservation.confirmee ms5.notification.offre; do
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+      done
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
+
+  eureka:
+    build: ./backend/eureka-server
+    ports:
+      - "8761:8761"
+
+  ms1-users:
+    build: ./backend/ms1-users
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/guidini?createDatabaseIfNotExist=true
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
+      EUREKA_URL: http://eureka:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-guidini-dev-secret-key-change-me-0123456789}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka: { condition: service_started }
+    ports:
+      - "8081:8081"
+
+  ms2-produit-offre-touristique:
+    build: ./backend/ms2-produit-offreTouristique
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    volumes:
+      - ms2-data:/app/data
+    ports:
+      - "8082:8082"
+
+  ms3-reservations-payments:
+    build: ./backend/ms3-reservations-payments
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ms3_db
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
+      EUREKA_URL: http://eureka:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms3-reservations-payments
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MS2_URL: http://ms2-produit-offre-touristique:8082
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+      ms2-produit-offre-touristique: { condition: service_started }
+    ports:
+      - "8083:8083"
+
+  ms4-missions-offers:
+    build: ./backend/ms4-missions-offers
+    environment:
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-guidini-dev-secret-key-change-me-0123456789}
+    depends_on:
+      eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    volumes:
+      - ms4-data:/app/data
+    ports:
+      - "8084:8084"
+
+  ms5-ai-recommendations:
+    build: ./backend/ms5-ai-recommendations
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    volumes:
+      - ms5-data:/app/data
+    ports:
+      - "8095:8095"
+
+  ms6-posts:
+    build: ./backend/ms6-posts
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/guideme_ms6?createDatabaseIfNotExist=true
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
+      EUREKA_URL: http://eureka:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    ports:
+      - "8086:8086"
+
+  ms7-complaints-notifications:
+    build: ./backend/ms7-complaints-notifications
+    environment:
+      PORT: 8087
+      MS7_DB_URL: postgresql://postgres-ms7:5432/guidini_ms7
+      MS7_DB_USER: ${MS7_DB_USER:-postgres}
+      MS7_DB_PASSWORD: ${MS7_DB_PASSWORD:-guidini-dev}
+      JWT_SECRET: ${JWT_SECRET:-guidini-dev-secret-key-change-me-0123456789}
+      MS1_URL: http://ms1-users:8081
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      MS7_ADVERTISED_HOST: ms7-complaints-notifications
+    depends_on:
+      postgres-ms7: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+      eureka: { condition: service_started }
+      ms1-users: { condition: service_started }
+    ports:
+      - "8087:8087"
+
+  api-gateway:
+    build: ./backend/api-gateway
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-guidini-dev-secret-key-change-me-0123456789}
+      GATEWAY_CORS_ORIGINS: http://localhost:4200,http://localhost:8080,http://127.0.0.1:8080
+    depends_on:
+      eureka: { condition: service_started }
+      ms1-users: { condition: service_started }
+      ms7-complaints-notifications: { condition: service_started }
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./Frontend/guideme-frontend
+    depends_on:
+      api-gateway: { condition: service_started }
+    ports:
+      - "4200:80"
+
+volumes:
+  mysql-data:
+  postgres-ms7-data:
+  ms2-data:
+  ms4-data:
+  ms5-data:
