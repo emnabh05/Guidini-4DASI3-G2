@@ -73,6 +73,12 @@ export function creerApplication(notifications, secret, flux = creerFluxNotifica
     res.sendStatus(204);
   });
 
+  app.delete('/api/notifications', async (_req, res) => {
+    await notifications.toutSupprimer(res.locals.utilisateurId);
+    flux.publier(res.locals.utilisateurId, 'lecture', {});
+    res.sendStatus(204);
+  });
+
   app.patch('/api/notifications/:id/read', async (req, res) => {
     const lue = await notifications.marquerLue(req.params.id, res.locals.utilisateurId);
     if (lue) flux.publier(res.locals.utilisateurId, 'lecture', {});

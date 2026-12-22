@@ -102,6 +102,33 @@ class CataloguePublicTest {
         mvc.perform(get("/api/offresTouristiques/recherche")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test void nouveauxFiltresDifficulteLangueVoyageursMotsEtTermesMultiples() throws Exception {
+        Produit quad = produit("Quad dans les dunes", StatutPublication.PUBLIEE, 60);
+        quad.setNiveauDifficulte("Moyen"); quad.setLangues("Fran\u00e7ais, Anglais"); quad.setCapaciteMax(8);
+        quad.setSousCategorie("Aventure"); produits.save(quad);
+        Produit musee = produit("Visite du mus\u00e9e", StatutPublication.PUBLIEE, 15);
+        musee.setNiveauDifficulte("Facile"); musee.setLangues("Fran\u00e7ais"); musee.setCapaciteMax(30);
+        produits.save(musee);
+        String base = "/api/produits/recherche?";
+        mvc.perform(get(base + "difficulte=moyen")).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].titre").value("Quad dans les dunes"));
+        mvc.perform(get(base + "langue=anglais")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "voyageurs=10")).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].titre").value("Visite du mus\u00e9e"));
+        mvc.perform(get(base + "mots=quad,plage")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "mots=aventure")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "q={q}", "quad & mus\u00e9e")).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get(base + "q={q}", "inconnu & absent")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(base + "voyageurs=0")).andExpect(status().isBadRequest());
+        LocalDate jour = LocalDate.now();
+        offre(quad, jour, jour.plusDays(2));
+        String offres = "/api/offresTouristiques/recherche?";
+        mvc.perform(get(offres + "date=" + jour.plusDays(1))).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(offres + "date=" + jour.plusDays(5))).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(offres + "difficulte=moyen")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(offres + "difficulte=facile")).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     @Test void dureesNormaliseesEtEtapesOrdonneesPourTouriste() throws Exception {
         produit("Activite courte", StatutPublication.PUBLIEE, 10);
         Produit circuit = new Produit(); circuit.setTitre("Circuit deux jours");

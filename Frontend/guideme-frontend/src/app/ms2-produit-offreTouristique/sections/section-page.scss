@@ -35,3 +35,18 @@
   .hero { padding: 60px 20px; }
   .cta { padding: 32px 24px; }
 }
+
+.activites { max-width: 1160px; margin: 0 auto; padding: 60px 24px 0;
+  h2 { font-size: clamp(26px, 3vw, 36px); margin-bottom: 28px; letter-spacing: -.6px; }
+  .vide { color: #44546f; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px; }
+  .carte { display: flex; flex-direction: column; background: #fffdf8; border: 1px solid #eee5d6; border-radius: 6px; overflow: hidden; color: inherit; transition: .2s;
+    &:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(11,42,111,.16); } }
+  .img { height: 200px; background-size: cover; background-position: center; }
+  .corps { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1;
+    h3 { font-size: 20px; line-height: 1.25; color: #1f1a14; }
+    small { color: #6b5f50; }
+    p { color: #5f564a; line-height: 1.55; font-size: 14.5px; flex: 1; } }
+  .pied { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px;
+    .prix b { color: var(--orange); }
+    .voir { font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #5b4f40; } } }
