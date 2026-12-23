@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 /** Appel synchrone vers MS1, trouve par son nom dans Eureka (aucune adresse en dur). */
-@FeignClient(name = "ms1-users")
+@FeignClient(name = "ms1-users", configuration = com.guidini.ms2.config.TransmissionJeton.class)
 public interface Ms1Client {
 
     @GetMapping("/api/utilisateurs/{id}")

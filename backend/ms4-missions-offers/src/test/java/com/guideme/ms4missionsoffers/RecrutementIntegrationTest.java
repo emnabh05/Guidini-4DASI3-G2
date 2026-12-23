@@ -4,8 +4,6 @@ import com.guideme.ms4missionsoffers.repository.OffrePrestationRepository;
 
 import com.jayway.jsonpath.JsonPath;
 import com.guideme.ms4missionsoffers.client.Ms1ProfessionnelsClient;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
@@ -35,7 +33,48 @@ import static org.mockito.ArgumentMatchers.anyLong;
         "eureka.client.enabled=false",
         "ms4.kafka.publication.enabled=false"
 })
+@org.springframework.context.annotation.Import(RecrutementIntegrationTest.CleTest.class)
 class RecrutementIntegrationTest {
+    static final java.security.KeyPair CLES = genererCles();
+
+    static java.security.KeyPair genererCles() {
+        try {
+            var g = java.security.KeyPairGenerator.getInstance("RSA");
+            g.initialize(2048);
+            return g.generateKeyPair();
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Decodeur de test : meme validation (RS256, issuer, audience) mais avec une cle locale a la place du JWKS Keycloak. */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class CleTest {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoderDeTest() {
+            var d = org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+                    .withPublicKey((java.security.interfaces.RSAPublicKey) CLES.getPublic()).build();
+            d.setJwtValidator(com.guideme.ms4missionsoffers.config.KeycloakSecurity.validateurs(
+                    "http://localhost:8180/realms/Guidini", "guidini-api"));
+            return d;
+        }
+    }
+
+    static String jeton(long id, String role) {
+        try {
+            var claims = new com.nimbusds.jwt.JWTClaimsSet.Builder().issuer("http://localhost:8180/realms/Guidini")
+                    .subject("kc-" + id).audience("guidini-api").claim("guidini_id", id)
+                    .claim("realm_access", java.util.Map.of("roles", java.util.List.of(role)))
+                    .expirationTime(Date.from(Instant.now().plusSeconds(60))).build();
+            var jwt = new com.nimbusds.jwt.SignedJWT(new com.nimbusds.jose.JWSHeader(com.nimbusds.jose.JWSAlgorithm.RS256), claims);
+            jwt.sign(new com.nimbusds.jose.crypto.RSASSASigner(CLES.getPrivate()));
+            return jwt.serialize();
+        } catch (com.nimbusds.jose.JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @LocalServerPort
     private int port;
 
@@ -53,7 +92,21 @@ class RecrutementIntegrationTest {
     @BeforeEach
     void comptesProfessionnels() {
         offres.deleteAll();
+        when(professionnels.moi()).thenAnswer(i -> new com.guideme.ms4missionsoffers.config.ComptesActifsFilter.Compte(
+                com.guideme.ms4missionsoffers.config.KeycloakSecurity.idMetier(), "PRESTATAIRE", "ACTIF"));
         when(professionnels.consulterCompte(anyLong())).thenReturn(new Ms1ProfessionnelsClient.Compte("GUIDE", "ACTIF"));
+    }
+
+    @Test
+    void accesSansJetonOuAvecJetonInvalideRefuse() throws Exception {
+        HttpRequest sans = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/missions")).GET().build();
+        assertThat(client.send(sans, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        HttpRequest forge = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/missions"))
+                .header("Authorization", "Bearer " + jeton(1, "PRESTATAIRE").replaceAll(".$", "x")).GET().build();
+        assertThat(client.send(forge, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        HttpRequest enTetes = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/missions"))
+                .header("X-User-Id", "1").header("X-User-Role", "ADMIN").GET().build();
+        assertThat(client.send(enTetes, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -265,9 +318,7 @@ class RecrutementIntegrationTest {
         HttpRequest requete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + chemin))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + Jwts.builder().claim("id", id).claim("role", role)
-                        .expiration(Date.from(Instant.now().plusSeconds(60))).signWith(Keys.hmacShaKeyFor(
-                                "guidini-dev-secret-key-change-me-0123456789".getBytes(StandardCharsets.UTF_8))).compact())
+                .header("Authorization", "Bearer " + jeton(id, role))
                 .method(methode, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return client.send(requete, HttpResponse.BodyHandlers.ofString());

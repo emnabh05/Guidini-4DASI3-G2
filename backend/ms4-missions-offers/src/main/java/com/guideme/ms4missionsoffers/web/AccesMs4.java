@@ -1,38 +1,25 @@
 package com.guideme.ms4missionsoffers.web;
 
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.JwtParser;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
+import com.guideme.ms4missionsoffers.config.KeycloakSecurity;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
+/**
+ * Identite de l'appelant lue dans le jeton Keycloak deja valide par Spring Security (signature, issuer, audience,
+ * expiration) : claim guidini_id et realm role. Le role n'est plus lu dans un jeton signe par MS1.
+ */
 @Component
 public class AccesMs4 {
-    private final JwtParser parser;
-    private final HttpServletRequest requete;
-
-    public AccesMs4(HttpServletRequest requete, @Value("${jwt.secret}") String secret) {
-        this.requete = requete;
-        this.parser = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8))).build();
-    }
+    private static final java.util.List<String> PRIORITE = java.util.List.of("ADMIN", "PRESTATAIRE", "GUIDE", "CHAUFFEUR", "TOURISTE");
 
     public Identite identite() {
-        String entete = requete.getHeader("Authorization");
-        if (entete != null && entete.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            try {
-                var claims = parser.parseSignedClaims(entete.substring(7).trim()).getPayload();
-                long id = new java.math.BigDecimal(String.valueOf(claims.get("id"))).longValueExact();
-                String role = claims.get("role", String.class);
-                if (id > 0 && role != null && claims.getExpiration() != null) return new Identite(id, role);
-            } catch (JwtException | IllegalArgumentException | ArithmeticException ignore) {
-                // Le jeton n’est pas utilisable.
+        Long id = KeycloakSecurity.idMetier();
+        if (id != null) {
+            for (String role : PRIORITE) {
+                if (KeycloakSecurity.aRole(role)) return new Identite(id, role);
             }
         }
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

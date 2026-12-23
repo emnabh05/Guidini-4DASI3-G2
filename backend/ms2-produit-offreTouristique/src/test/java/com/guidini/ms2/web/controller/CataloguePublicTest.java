@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -23,17 +25,20 @@ class CataloguePublicTest {
     @Autowired OffreProduitRepository offres;
     MockMvc mvc;
     @BeforeEach void preparer() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         offres.deleteAll(); produits.deleteAll();
     }
-    /** Identite deja validee en amont (gateway) : MS2 la lit dans les en-tetes. */
+    /** Identite portee par le jeton Keycloak (claim guidini_id + realm role). */
     org.springframework.test.web.servlet.request.RequestPostProcessor acteur(String role) {
-        return request -> { request.addHeader("X-User-Id", "12"); request.addHeader("X-User-Role", role); return request; };
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject("kc-"+12L).claim("guidini_id", (long) 12L)).authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
     }
-    @Test void identiteInvalideRefusee() throws Exception {
-        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "abc").header("X-User-Role", "PRESTATAIRE"))
+    @Test void sansJetonOuAvecEnTetesForgesRefuse() throws Exception {
+        mvc.perform(get("/api/produits/mes-publications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "12").header("X-User-Role", "ADMIN"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "-4").header("X-User-Role", "PRESTATAIRE"))
+        // jeton valide mais sans guidini_id exploitable
+        mvc.perform(get("/api/produits/mes-publications").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_PRESTATAIRE"))))
                 .andExpect(status().isUnauthorized());
     }
     Produit produit(String titre, StatutPublication statut, int prix) {

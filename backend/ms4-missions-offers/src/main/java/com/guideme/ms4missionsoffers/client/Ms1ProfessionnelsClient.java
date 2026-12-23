@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
-@FeignClient(name = "ms1-users")
+@FeignClient(name = "ms1-users", configuration = com.guideme.ms4missionsoffers.config.TransmissionJeton.class)
 public interface Ms1ProfessionnelsClient {
     @GetMapping("/api/professionnels")
     List<Professionnel> rechercher(
@@ -20,6 +20,9 @@ public interface Ms1ProfessionnelsClient {
     record Professionnel(Long idUtilisateur, String nom, String prenom, String typeProfessionnel,
                           String description, String disponibilite, String langues, Integer experienceAns) {
     }
+
+    @GetMapping("/api/utilisateurs/me")
+    com.guideme.ms4missionsoffers.config.ComptesActifsFilter.Compte moi();
 
     @GetMapping("/api/utilisateurs/{id}")
     Compte consulterCompte(@PathVariable("id") Long id);
