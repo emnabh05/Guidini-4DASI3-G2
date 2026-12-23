@@ -9,5 +9,5 @@ public record UtilisateurRequest(
         @NotBlank(message = "L'email est obligatoire") @Email(message = "Email invalide") String email,
         @Pattern(regexp = "^[0-9+ ]{8,15}$", message = "Téléphone invalide") String telephone,
         @NotNull(message = "Le rôle est obligatoire") Role role,
-        @Size(min = 6, max = 100, message = "Le mot de passe doit contenir au moins 6 caractères") String motDePasse
+        @Size(min = 8, max = 100, message = "Le mot de passe doit contenir au moins 8 caractères") String motDePasse
 ) {}

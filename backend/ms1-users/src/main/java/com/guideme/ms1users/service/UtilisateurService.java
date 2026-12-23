@@ -6,33 +6,46 @@ import com.guideme.ms1users.entity.Role;
 import com.guideme.ms1users.entity.StatutUtilisateur;
 import com.guideme.ms1users.entity.Utilisateur;
 import com.guideme.ms1users.exception.EmailAlreadyUsedException;
+import com.guideme.ms1users.exception.InvalidOperationException;
 import com.guideme.ms1users.exception.ResourceNotFoundException;
+import com.guideme.ms1users.keycloak.KeycloakAdminClient;
+import com.guideme.ms1users.keycloak.KeycloakException;
 import com.guideme.ms1users.repository.UtilisateurRepository;
+import com.guideme.ms1users.security.AccesUtilisateur;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * MySQL garde le profil et le statut ; Keycloak gere l'authentification (mot de passe, jetons, role d'authentification).
+ * Les deux sont synchronises ici, avec compensation : si la creation reussit dans Keycloak mais que MySQL echoue
+ * (ou l'inverse), aucun compte orphelin ne subsiste.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class UtilisateurService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(UtilisateurService.class);
+
     private final UtilisateurRepository repository;
-    private final PasswordEncoder passwordEncoder;
+    private final KeycloakAdminClient keycloak;
+    private final AccesUtilisateur acces;
 
     public UtilisateurResponse create(UtilisateurRequest req) {
         if (req.motDePasse() == null || req.motDePasse().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Le mot de passe est obligatoire (6 caractères minimum)");
+                    "Le mot de passe est obligatoire (8 caractères minimum)");
         }
-        if (req.role() == Role.ADMIN && !isAdmin()) {
+        if (req.role() == Role.ADMIN && !acces.estAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Seul un administrateur peut créer un compte ADMIN");
         }
@@ -44,47 +57,113 @@ public class UtilisateurService {
                 .prenom(req.prenom())
                 .email(req.email())
                 .telephone(req.telephone())
-                .motDePasse(passwordEncoder.encode(req.motDePasse()))
                 .role(req.role())
                 .statut(statutInitial(req.role()))
                 .build();
-        return toResponse(repository.save(u));
+        // 1) MySQL d'abord (identifiant numerique necessaire au claim guidini_id), sans valider la transaction.
+        u = repository.saveAndFlush(u);
+
+        // 2) Keycloak ; un echec leve une exception => la transaction MySQL est annulee.
+        String keycloakId;
+        try {
+            keycloakId = keycloak.creer(new KeycloakAdminClient.Compte(u.getEmail(), u.getPrenom(), u.getNom(),
+                    u.getRole(), u.getIdUtilisateur(), true, req.motDePasse(), false));
+        } catch (KeycloakException ex) {
+            if (ex.getType() == KeycloakException.Type.CONFLIT) {
+                throw new EmailAlreadyUsedException(req.email());
+            }
+            throw ex;
+        }
+        compenserSiEchecMysql(keycloakId);
+
+        // 3) Lien definitif avec le compte Keycloak.
+        u.setKeycloakId(keycloakId);
+        return toResponse(repository.save(u), true);
     }
 
     @Transactional(readOnly = true)
     public UtilisateurResponse getById(Long id) {
-        return toResponse(findOrThrow(id));
+        Utilisateur u = findOrThrow(id);
+        return toResponse(u, acces.proprietaireOuAdmin(id));
+    }
+
+    @Transactional(readOnly = true)
+    public UtilisateurResponse moi() {
+        Utilisateur u = acces.courant();
+        if (u == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Aucun compte Guidini associé à ce jeton.");
+        }
+        return toResponse(findOrThrow(u.getIdUtilisateur()), true);
     }
 
     @Transactional(readOnly = true)
     public List<UtilisateurResponse> getAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+        return repository.findAll().stream().map(u -> toResponse(u, true)).toList();
     }
 
     public UtilisateurResponse update(Long id, UtilisateurRequest req) {
         Utilisateur u = findOrThrow(id);
-        if (!isAdmin() && !u.getEmail().equals(currentEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez modifier que votre compte");
-        }
-        if (!isAdmin() && req.role() != u.getRole()) {
+        boolean admin = acces.estAdmin();
+        if (!admin && req.role() != u.getRole()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez pas changer le rôle");
+        }
+        if (req.role() == Role.ADMIN && u.getRole() != Role.ADMIN && !admin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul un administrateur peut attribuer le rôle ADMIN");
         }
         if (repository.existsByEmailAndIdUtilisateurNot(req.email(), id)) {
             throw new EmailAlreadyUsedException(req.email());
         }
+        boolean roleChange = req.role() != u.getRole();
+        boolean profilChange = !req.email().equals(u.getEmail()) || !req.nom().equals(u.getNom())
+                || !req.prenom().equals(u.getPrenom());
         u.setNom(req.nom());
         u.setPrenom(req.prenom());
         u.setEmail(req.email());
         u.setTelephone(req.telephone());
         u.setRole(req.role());
-        if (req.motDePasse() != null && !req.motDePasse().isBlank()) {
-            u.setMotDePasse(passwordEncoder.encode(req.motDePasse()));
+        Utilisateur sauve = repository.saveAndFlush(u);
+
+        if (u.getKeycloakId() != null) {
+            if (profilChange) {
+                keycloak.mettreAJourProfil(u.getKeycloakId(), u.getEmail(), u.getPrenom(), u.getNom(), id);
+            }
+            if (roleChange) {
+                keycloak.changerRole(u.getKeycloakId(), u.getRole());
+            }
+            // Le mot de passe n'est plus stocke ici : il est transmis a Keycloak.
+            if (req.motDePasse() != null && !req.motDePasse().isBlank()) {
+                keycloak.reinitialiserMotDePasse(u.getKeycloakId(), req.motDePasse(), false);
+            }
         }
-        return toResponse(repository.save(u));
+        return toResponse(sauve, true);
     }
 
     public void delete(Long id) {
-        repository.delete(findOrThrow(id));
+        Utilisateur u = findOrThrow(id);
+        String keycloakId = u.getKeycloakId();
+        repository.delete(u);
+        if (keycloakId != null) {
+            apresValidation(() -> keycloak.supprimerSilencieux(keycloakId));
+        }
+    }
+
+    /** Suspension, desactivation ou reactivation par un administrateur ; Keycloak est synchronise immediatement. */
+    public UtilisateurResponse changerStatut(Long id, StatutUtilisateur nouveau) {
+        Utilisateur u = findOrThrow(id);
+        if (nouveau != StatutUtilisateur.ACTIF && nouveau != StatutUtilisateur.SUSPENDU
+                && nouveau != StatutUtilisateur.DESACTIVE) {
+            throw new InvalidOperationException(
+                    "Statut modifiable ici : ACTIF, SUSPENDU ou DESACTIVE (la validation passe par les documents).");
+        }
+        if (id.equals(acces.idCourant())) {
+            throw new InvalidOperationException("Un administrateur ne peut pas modifier son propre statut.");
+        }
+        u.setStatut(nouveau);
+        Utilisateur sauve = repository.saveAndFlush(u);
+        if (u.getKeycloakId() != null) {
+            keycloak.definirActif(u.getKeycloakId(), nouveau == StatutUtilisateur.ACTIF);
+        }
+        return toResponse(sauve, true);
     }
 
     // Touriste / Admin : actif direct. Guide / Chauffeur / Prestataire : validation des documents d'abord.
@@ -94,15 +173,32 @@ public class UtilisateurService {
                 : StatutUtilisateur.EN_ATTENTE_VALIDATION;
     }
 
-    private boolean isAdmin() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        return a != null && a.getAuthorities().stream()
-                .anyMatch(g -> g.getAuthority().equals("ROLE_ADMIN"));
+    /** Si la transaction MySQL ne se termine pas par un commit, le compte Keycloak cree est supprime. */
+    private void compenserSiEchecMysql(String keycloakId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        LOG.warn("Transaction MySQL annulee : suppression du compte Keycloak cree (compensation).");
+                        keycloak.supprimerSilencieux(keycloakId);
+                    }
+                }
+            });
+        }
     }
 
-    private String currentEmail() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        return a == null ? null : a.getName();
+    private void apresValidation(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     private Utilisateur findOrThrow(Long id) {
@@ -110,8 +206,10 @@ public class UtilisateurService {
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : " + id));
     }
 
-    private UtilisateurResponse toResponse(Utilisateur u) {
-        return new UtilisateurResponse(u.getIdUtilisateur(), u.getNom(), u.getPrenom(), u.getEmail(),
-                u.getTelephone(), u.getRole(), u.getStatut(), u.getDateCreation(), u.getDateMaj());
+    /** Email et telephone ne sont visibles que par le proprietaire du compte et par un administrateur. */
+    private UtilisateurResponse toResponse(Utilisateur u, boolean complet) {
+        return new UtilisateurResponse(u.getIdUtilisateur(), u.getNom(), u.getPrenom(),
+                complet ? u.getEmail() : null, complet ? u.getTelephone() : null,
+                u.getRole(), u.getStatut(), u.getDateCreation(), u.getDateMaj());
     }
 }
