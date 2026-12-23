@@ -1,0 +1,1007 @@
+{
+  "info": {
+    "name": "Guidini - Keycloak (Sprint 8)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Prerequis : Keycloak (8180), Eureka, MS1..MS7, Gateway (8080). Les jetons s'obtiennent avec \"Authorization > OAuth 2.0 > Get New Access Token\" : Grant type Authorization Code (With PKCE), Code challenge S256, Auth URL {{kc}}/realms/Guidini/protocol/openid-connect/auth, Access Token URL .../token, Client ID guidini-postman-dev (public, pas de secret), Callback https://oauth.pstmn.io/v1/callback. Copier le token dans la variable d'environnement correspondante (token_touriste, token_prestataire, token_admin, token_suspendu...). Les comptes se creent par POST /api/utilisateurs (MS1 cree aussi le compte Keycloak)."
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "kc",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "id_touriste",
+      "value": "0"
+    },
+    {
+      "key": "id_autre",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Inscription",
+      "item": [
+        {
+          "name": "Inscription touriste (publique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 201 ou 409', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/utilisateurs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Touriste\",\n  \"email\": \"touriste.postman@guidini.tn\",\n  \"motDePasse\": \"MotDePasse-Test-1\",\n  \"role\": \"TOURISTE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Inscription ADMIN anonyme interdite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/utilisateurs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Pirate\",\n  \"prenom\": \"X\",\n  \"email\": \"pirate@guidini.tn\",\n  \"motDePasse\": \"MotDePasse-Test-1\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Mot de passe trop court refuse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/utilisateurs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Court\",\n  \"prenom\": \"X\",\n  \"email\": \"court@guidini.tn\",\n  \"motDePasse\": \"123\",\n  \"role\": \"TOURISTE\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Sans jeton / jeton invalide",
+      "item": [
+        {
+          "name": "GET /api/utilisateurs/me sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/utilisateurs/me"
+          }
+        },
+        {
+          "name": "Jeton falsifie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer eyJhbGciOiJSUzI1NiJ9.e30.signature-invalide"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/utilisateurs/me"
+          }
+        },
+        {
+          "name": "Catalogue public sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/produits"
+          }
+        },
+        {
+          "name": "Reservations sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/reservations/client/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Identite et en-tetes forges",
+      "item": [
+        {
+          "name": "Mon profil (touriste)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.environment.set('id_touriste', pm.response.json().idUtilisateur);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs/me"
+          }
+        },
+        {
+          "name": "En-tetes X-User-* forges ignores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{id_autre}}"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations/client/{{id_autre}}"
+          }
+        },
+        {
+          "name": "En-tetes forges sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "1"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/reservations/client/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Roles",
+      "item": [
+        {
+          "name": "Touriste : liste de tous les utilisateurs interdite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs"
+          }
+        },
+        {
+          "name": "Admin : liste des utilisateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs"
+          }
+        },
+        {
+          "name": "Touriste : gestion catalogue interdite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/produits/gestion"
+          }
+        },
+        {
+          "name": "Touriste : creation de produit interdite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/produits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categorie\": \"ACTIVITE\",\n  \"titre\": \"X\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Touriste : toutes les reservations interdit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations"
+          }
+        },
+        {
+          "name": "Admin : toutes les reservations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Propriete (acces direct aux ressources d'autrui)",
+      "item": [
+        {
+          "name": "Touriste lit les reservations d'un autre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations/client/{{id_autre}}"
+          }
+        },
+        {
+          "name": "Touriste lit le profil touriste d'un autre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs/{{id_autre}}/profil-touriste"
+          }
+        },
+        {
+          "name": "Touriste lit le fil d'un autre (MS5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/touristes/{{id_autre}}/interets"
+          }
+        },
+        {
+          "name": "Touriste modifie un autre utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs/{{id_autre}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"X\",\n  \"prenom\": \"Y\",\n  \"email\": \"x@y.tn\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Touriste reserve pour un autre client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idClient\": \"{{id_autre}}\",\n  \"typeReservation\": \"ACTIVITE\",\n  \"idActivite\": 1,\n  \"nombrePlaces\": 1,\n  \"participants\": [\n    \"A\"\n  ],\n  \"dateExperience\": \"2030-01-01T10:00:00\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Compte suspendu avec ancien jeton encore valide",
+      "item": [
+        {
+          "name": "Admin suspend le compte (id_suspendu)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/admin/utilisateurs/{{id_suspendu}}/statut",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"SUSPENDU\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Ancien jeton : MS1 refuse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_suspendu}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/utilisateurs/me"
+          }
+        },
+        {
+          "name": "Ancien jeton : ecriture MS3 refusee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_suspendu}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idClient\": \"{{id_suspendu}}\",\n  \"typeReservation\": \"ACTIVITE\",\n  \"idActivite\": 1,\n  \"nombrePlaces\": 1,\n  \"participants\": [\n    \"A\"\n  ],\n  \"dateExperience\": \"2030-01-01T10:00:00\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Ancien jeton : ecriture MS6 refusee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_suspendu}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/posts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"Test\",\n  \"contenu\": \"Test\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin ne peut pas se suspendre lui-meme",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/admin/utilisateurs/{{id_admin}}/statut",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"SUSPENDU\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Direct Access Grants desactive",
+      "item": [
+        {
+          "name": "Password grant refuse sur guidini-frontend",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 400 ou 401', () => pm.expect([400,401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{kc}}/realms/Guidini/protocol/openid-connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "guidini-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "x"
+                },
+                {
+                  "key": "password",
+                  "value": "y"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. MS7",
+      "item": [
+        {
+          "name": "Notifications sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/notifications"
+          }
+        },
+        {
+          "name": "Notifications avec jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/notifications"
+          }
+        },
+        {
+          "name": "Reclamations : mes reclamations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('statut attendu 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_touriste}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{gateway}}/api/reclamations/mes-reclamations"
+          }
+        }
+      ]
+    }
+  ]
+}

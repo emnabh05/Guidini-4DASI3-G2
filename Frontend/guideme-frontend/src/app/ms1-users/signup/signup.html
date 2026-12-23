@@ -65,7 +65,7 @@
           </div>
           <div class="field" [class.err]="submitted && pw.invalid">
             <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
-            <input name="password" aria-label="Mot de passe" autocomplete="new-password" [type]="showPassword ? 'text' : 'password'" placeholder="Mot de passe *" [(ngModel)]="form.password" #pw="ngModel" required minlength="6" />
+            <input name="password" aria-label="Mot de passe" autocomplete="new-password" [type]="showPassword ? 'text' : 'password'" placeholder="Mot de passe *" [(ngModel)]="form.password" #pw="ngModel" required minlength="8" />
             <button type="button" class="eye" (click)="showPassword = !showPassword" aria-label="Afficher">
               <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />@if (showPassword) {<path d="M4 4l16 16" />}</svg>
             </button>
@@ -85,7 +85,7 @@
         </label>
 
         @if (submitted && (fn.invalid || ln.invalid || em.invalid || pw.invalid || !form.terms)) {
-          <p class="error" role="alert">Merci de compléter correctement les champs obligatoires (mot de passe : 6 caractères min.).</p>
+          <p class="error" role="alert">Merci de compléter correctement les champs obligatoires (mot de passe : 8 caractères min.).</p>
         } @else if (submitted && !passwordsMatch) {
           <p class="error" role="alert">Les mots de passe ne correspondent pas.</p>
         }

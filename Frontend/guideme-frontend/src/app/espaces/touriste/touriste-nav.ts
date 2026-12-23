@@ -18,7 +18,12 @@ export class TouristeNav {
     if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);
   }
 
-  user = { name: 'Sarra B.', role: 'Touriste', avatar: '/touriste/avatar.jpg' };
+  /** Identité du compte connecté (jeton Keycloak). */
+  get user() {
+    const u = this.session.utilisateur();
+    const nom = [u?.prenom, u?.nom].filter(Boolean).join(' ');
+    return { name: nom || 'Mon compte', role: 'Touriste', avatar: '/touriste/avatar.jpg' };
+  }
 
   readonly options: IsActiveMatchOptions = { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' };
 
