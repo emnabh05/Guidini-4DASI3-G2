@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Session } from '../session';
 
 /** Adresse de l'API Gateway (point d'entrée unique). */
-const API_URL = 'http://localhost:8080/api';
+const API_URL = '/api';
 
 interface Reservation {
   idReservation: number;
@@ -65,8 +65,7 @@ export class AdminHistorique implements OnInit {
   charger() {
     this.chargement.set(true);
     this.erreur.set('');
-    const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token ?? ''}` });
-    this.http.get<HistoriqueAdmin>(`${API_URL}/admin/historique`, { headers }).subscribe({
+const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token() ?? ''}` });    this.http.get<HistoriqueAdmin>(`${API_URL}/admin/historique`, { headers }).subscribe({
       next: (rep) => {
         this.donnees.set(rep);
         this.chargement.set(false);
