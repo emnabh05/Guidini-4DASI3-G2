@@ -47,7 +47,7 @@ Le visiteur non connecté n'a aucun rôle. Les rôles se lisent dans `realm_acce
 **`guidini-ms1-admin`**
 - Rôles du compte de service (client `realm-management`) : `manage-users`, `view-users`, `query-users`, `view-realm`. Rien d'autre.
 - Scope par défaut `kc-admin-api` : Keycloak 26.8 le **exige** pour appeler l'API d'administration (sans lui : 401 « Expected audience not available »).
-- Le secret n'est pas dans le fichier d'export : Keycloak en génère un à l'import. Console → Clients → `guidini-ms1-admin` → *Credentials* → *Client secret*. MS1 le lira dans la variable d'environnement `KEYCLOAK_ADMIN_CLIENT_SECRET` (phase MS1). Ne le placez ni dans Angular ni dans un fichier suivi par git.
+- En développement local, le secret du client est `guidini-local-dev-secret` afin que Docker Compose puisse configurer MS1 automatiquement. Cette valeur publique est réservée au développement : définissez un secret distinct hors du dépôt pour tout autre environnement.
 
 ### Contenu des access tokens du frontend
 
@@ -174,10 +174,11 @@ MS1..MS6 (Spring) et MS7 (Node/jose) : chacun REVALIDE le jeton (aucune confianc
 
 ## 10. Ordre de démarrage
 
-1. Keycloak : `keycloak/start-keycloak.ps1` (voir §1) ; récupérer le secret de `guidini-ms1-admin` (console → Clients → Credentials) et l'exporter dans `KEYCLOAK_ADMIN_CLIENT_SECRET`.
-2. Eureka, MySQL, (Kafka/PostgreSQL pour MS7).
-3. MS1, puis MS2…MS6, MS7, Gateway : `./mvnw spring-boot:run` dans chaque dossier ; MS7 : `npm start`.
-4. Angular : `npm start` dans `Frontend/guideme-frontend` (proxy vers la Gateway) puis http://localhost:4200.
+1. Depuis la racine du dépôt, copier `.env.example` vers `.env` si vous souhaitez personnaliser les valeurs de développement.
+2. Démarrer toute la plateforme, Keycloak compris, avec `docker compose up --build`.
+3. Ouvrir Guidini sur `http://localhost:4200` et la console d'administration Keycloak sur `http://localhost:8180/admin/` (admin/admin par défaut).
+
+Keycloak importe le realm `Guidini` au premier démarrage et conserve ses données dans le volume Docker `keycloak-data`. Les variables `KEYCLOAK_ISSUER_URI` et `KEYCLOAK_JWK_SET_URI` distinguent l'adresse publique du jeton (`localhost`) de l'adresse interne utilisée par les conteneurs (`keycloak`).
 
 ## 11. Migration des comptes existants (mots de passe)
 
@@ -219,7 +220,7 @@ Le compte administrateur initial (`admin@guidini.tn`) n'a plus de mot de passe c
 - MS7 contre Keycloak réel (nécessite PostgreSQL/Kafka, non démarrés) ; MS4 : écritures métier réelles (agence/professionnel) non rejouées en bout en bout.
 - Parcours navigateur Angular ↔ Keycloak (login, retour, refresh, logout, SSE avec renouvellement du jeton).
 - Exécution de la collection Postman.
-- `docker-compose.yml` non modifié (aucun Docker sans votre validation) : il transmet encore `JWT_SECRET` et ne contient pas Keycloak.
+- Docker Compose inclut Keycloak et configure les services pour valider les jetons via son JWKS interne.
 
 **Corrections de tests existants (hors sécurité)** : MS3 `ReservationServiceTest` échouait déjà avant ce sprint (stub Mockito strict inutilisé ; deux cas de test à 10 h/30 h de la règle d'annulation de 10 h) : stub passé en `lenient()` et délais ramenés à 9 h, sans modifier la règle métier.
 

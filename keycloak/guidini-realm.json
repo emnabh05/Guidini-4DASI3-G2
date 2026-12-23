@@ -154,6 +154,7 @@
     },
     {
       "clientId": "guidini-ms1-admin",
+      "secret": "guidini-local-dev-secret",
       "name": "MS1 - administration des comptes",
       "protocol": "openid-connect",
       "enabled": true,
