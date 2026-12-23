@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import jwt from 'jsonwebtoken';
+import { creerEmetteur } from './emetteur.js';
 import { creerApplication } from '../src/http.js';
 
-const secret = 'ms7-test-secret-key-not-for-production';
 
 function depotEnMemoire() {
   const lignes = new Map();
@@ -34,14 +33,17 @@ function depotEnMemoire() {
 }
 
 test('cycle complet d’une réclamation : création, suivi, traitement et notifications', async () => {
+  const emetteur = await creerEmetteur();
   const recues = [];
   const notifications = { async enregistrer(n) { recues.push(n); return n; } };
-  const serveur = creerApplication(notifications, secret, undefined, {
+  const serveur = creerApplication(notifications, emetteur.verificateur, undefined, {
     reclamations: depotEnMemoire(), administrateurs: { async lister() { return [2]; } },
   }).listen(0);
   await once(serveur, 'listening');
   const base = `http://127.0.0.1:${serveur.address().port}/api/reclamations`;
-  const jeton = (id, role) => jwt.sign({ id, role }, secret, { expiresIn: '2m' });
+  const jetons = new Map();
+  for (const [id, role] of [[5, 'TOURISTE'], [6, 'TOURISTE'], [2, 'ADMIN']]) jetons.set(`${id}:${role}`, await emetteur.jeton({ id, role }));
+  const jeton = (id, role) => jetons.get(`${id}:${role}`) ?? 'jeton-inconnu';
   const appeler = (chemin, { id, role, method = 'GET', body } = {}) => fetch(base + chemin, {
     method,
     headers: { ...(id ? { Authorization: `Bearer ${jeton(id, role)}` } : {}), 'Content-Type': 'application/json' },

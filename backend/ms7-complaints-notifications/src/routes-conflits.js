@@ -59,7 +59,7 @@ export function creerRoutesConflits(conflits, { existeUtilisateur, notifications
     }
     if (defendeurId === utilisateur.id) return erreur(res, 400, 'Vous ne pouvez pas vous désigner comme partie adverse.');
     try {
-      if (!await existeUtilisateur(defendeurId)) return erreur(res, 400, 'Partie adverse introuvable');
+      if (!await existeUtilisateur(defendeurId, req.get('Authorization'))) return erreur(res, 400, 'Partie adverse introuvable');
     } catch {
       return erreur(res, 503, 'MS1 est indisponible. Impossible de vérifier la partie adverse.');
     }
