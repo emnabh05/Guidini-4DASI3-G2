@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import jwt from 'jsonwebtoken';
+import { creerEmetteur } from './emetteur.js';
 import { traiterMessage } from '../src/consumer.js';
 import { creerApplication } from '../src/http.js';
 import { creerDepotNotifications } from '../src/notifications.js';
@@ -32,7 +32,7 @@ test('valide le contrat, enregistre la notification et propage les échecs d’�
 });
 
 test('diffuse après persistance aux seuls onglets du destinataire et conserve le statut', { timeout: 8000 }, async () => {
-  const secret = 'ms7-test-secret-key-not-for-production';
+  const emetteur = await creerEmetteur();
   const stockage = new Map();
   const liste = (id) => [...stockage.values()].filter((n) => n.destinataire === id);
   const depot = {
@@ -55,10 +55,12 @@ test('diffuse après persistance aux seuls onglets du destinataire et conserve l
     },
   };
   const flux = creerFluxNotifications();
-  const serveur = creerApplication(depot, secret, flux).listen(0);
+  const serveur = creerApplication(depot, emetteur.verificateur, flux).listen(0);
   await once(serveur, 'listening');
   const base = `http://127.0.0.1:${serveur.address().port}/api/notifications`;
-  const headers = (id) => ({ Authorization: `Bearer ${jwt.sign({ id }, secret, { expiresIn: '2m' })}` });
+  const jetons = {};
+  for (const id of [24, 25, 72, 7, 8, 9]) jetons[id] = await emetteur.jeton({ id, role: 'TOURISTE' });
+  const headers = (id) => ({ Authorization: `Bearer ${jetons[id] ?? 'jeton-inconnu'}` });
   const appeler = (path, id, method = 'GET') => fetch(base + path, { headers: headers(id), method });
   const compteur = async (id) => (await (await appeler('/unread-count', id)).json()).total;
   const ouvrir = async (id) => {

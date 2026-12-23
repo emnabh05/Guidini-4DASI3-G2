@@ -6,15 +6,15 @@ import { creerConsommateur } from './consumer.js';
 import { creerClientUtilisateursMs1, creerDepotConflits } from './conflits.js';
 import { enregistrerDansEureka } from './eureka.js';
 import { creerApplication } from './http.js';
+import { creerControleStatut, verificateurDepuisEnv } from './jetons.js';
 import { creerDepotNotifications } from './notifications.js';
 import { creerDepotReclamations } from './reclamations.js';
 import { creerFluxNotifications } from './sse.js';
 
 const env = process.env;
-const secret = env.JWT_SECRET || '';
-if (Buffer.byteLength(secret, 'utf8') < 32) {
-  throw new Error('Définissez JWT_SECRET avec la même clé que MS1 (32 octets minimum).');
-}
+// Sprint 8 : plus de JWT_SECRET partagé ; les tokens Keycloak sont vérifiés par signature (JWKS), issuer et audience.
+const verificateur = verificateurDepuisEnv(env);
+const statutCompte = creerControleStatut(env.MS1_URL || 'http://localhost:8081');
 
 // Champs passés séparément : avec connectionString, pg ignorait MS7_DB_PASSWORD quand l'URL n'en contenait pas.
 const urlBase = new URL(env.MS7_DB_URL || 'postgresql://localhost:5432/guidini_ms7');
@@ -62,7 +62,7 @@ consumer.surArretInattendu((erreur) => {
 try {
   await pool.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await consumer.demarrer();
-  serveur = creerApplication(notifications, secret, flux, { reclamations, conflits, existeUtilisateur, administrateurs })
+  serveur = creerApplication(notifications, verificateur, flux, { reclamations, conflits, existeUtilisateur, statutCompte, administrateurs })
     .listen(Number(env.PORT || 8087));
   await once(serveur, 'listening');
   quitterEureka = enregistrerDansEureka(env, serveur.address().port);

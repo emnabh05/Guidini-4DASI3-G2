@@ -34,8 +34,10 @@ export function verifierAction(conflit, acteur, action, demande = {}) {
 
 export function creerClientUtilisateursMs1(url = 'http://localhost:8081') {
   const base = new URL(url);
-  return async (id) => {
+  // Le token de l'utilisateur est relayé : MS1 le revalide (aucun secret de service n'est partagé).
+  return async (id, autorisation) => {
     const reponse = await fetch(new URL(`/api/utilisateurs/${id}`, base), {
+      headers: autorisation ? { Authorization: autorisation } : {},
       signal: AbortSignal.timeout(3000), redirect: 'error',
     });
     if (reponse.status === 404) return false;
