@@ -1,7 +1,8 @@
 package com.guideme.gateway.config;
 
+import com.guideme.gateway.security.AudienceValidator;
 import com.guideme.gateway.security.IdentityHeadersWebFilter;
-import com.guideme.gateway.security.JwtVerifier;
+import com.guideme.gateway.security.KeycloakJwtAuthenticationConverter;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -24,8 +32,9 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * Securite centralisee de l'API Gateway : la Gateway valide le JWT de MS1, pose l'identite pour les
- * microservices et applique les regles d'acces par route. Les regles metier restent dans chaque service.
+ * Securite centralisee de l'API Gateway (OAuth2 Resource Server reactif) : validation des access tokens Keycloak
+ * (signature via JWKS, issuer, expiration, audience guidini-api), roles lus dans realm_access.roles, regles d'acces
+ * par route. Les regles metier fines (propriete, statut du compte) restent dans chaque service, qui revalide le jeton.
  * Premiere regle correspondante gagnante : les routes les plus precises sont donc declarees en premier.
  */
 @Configuration
@@ -33,7 +42,7 @@ import reactor.core.publisher.Mono;
 public class SecurityConfig {
 
     @Bean
-    SecurityWebFilterChain securite(ServerHttpSecurity http, JwtVerifier verifier,
+    SecurityWebFilterChain securite(ServerHttpSecurity http,
             @Value("${gateway.internal-secret:}") String secretInterne,
             CorsConfigurationSource cors) {
         http.csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -46,7 +55,12 @@ public class SecurityConfig {
                         .authenticationEntryPoint((ex, cause) -> erreur(ex, HttpStatus.UNAUTHORIZED,
                                 "Authentification requise ou jeton invalide ou expire."))
                         .accessDeniedHandler((ex, cause) -> erreur(ex, HttpStatus.FORBIDDEN, "Acces interdit.")))
-                .addFilterAt(new IdentityHeadersWebFilter(verifier, secretInterne), SecurityWebFiltersOrder.AUTHENTICATION)
+                .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(
+                        new ReactiveJwtAuthenticationConverterAdapter(new KeycloakJwtAuthenticationConverter())))
+                        .authenticationEntryPoint((ex, cause) -> erreur(ex, HttpStatus.UNAUTHORIZED,
+                                "Authentification requise ou jeton invalide ou expire."))
+                        .accessDeniedHandler((ex, cause) -> erreur(ex, HttpStatus.FORBIDDEN, "Acces interdit.")))
+                .addFilterAfter(new IdentityHeadersWebFilter(secretInterne), SecurityWebFiltersOrder.AUTHENTICATION)
                 .authorizeExchange(a -> a
                         // --- Infrastructure ---
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -54,11 +68,9 @@ public class SecurityConfig {
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                                 "/ms?/v3/api-docs").permitAll()
                         .pathMatchers("/actuator/**").hasRole("ADMIN")
-                        // --- MS1 : routes publiques (memes regles que MS1) ---
-                        .pathMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
+                        // --- MS1 : routes publiques (inscription et recherche de professionnels uniquement) ---
                         .pathMatchers(HttpMethod.POST, "/api/utilisateurs").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/utilisateurs/*", "/api/utilisateurs/*/prestataire",
-                                "/api/professionnels").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/professionnels").permitAll()
                         // --- MS1 : administration ---
                         .pathMatchers("/api/admin/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/utilisateurs").hasRole("ADMIN")
@@ -92,6 +104,23 @@ public class SecurityConfig {
                         .pathMatchers("/api/posts/**", "/api/commentaires/**").authenticated()
                         .anyExchange().authenticated());
         return http.build();
+    }
+
+    /** Cles publiques lues sur le JWKS (mises en cache) : Keycloak n'a pas besoin d'etre demarre avant la Gateway. */
+    @Bean
+    ReactiveJwtDecoder jwtDecoder(@Value("${guidini.security.jwk-set-uri}") String jwkSetUri,
+            @Value("${guidini.security.issuer}") String issuer,
+            @Value("${guidini.security.audience}") String audience) {
+        NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri)
+                .jwsAlgorithm(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256).build();
+        decoder.setJwtValidator(validateurs(issuer, audience));
+        return decoder;
+    }
+
+    /** Signature deja verifiee par le decodeur ; ici : expiration, issuer et audience. */
+    public static OAuth2TokenValidator<Jwt> validateurs(String issuer, String audience) {
+        return new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuer), new AudienceValidator(audience));
     }
 
     /** Pas de connexion par formulaire ni utilisateur par defaut : evite le mot de passe genere au demarrage. */

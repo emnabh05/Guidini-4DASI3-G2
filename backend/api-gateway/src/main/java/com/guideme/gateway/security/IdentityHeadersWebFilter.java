@@ -1,67 +1,65 @@
 package com.guideme.gateway.security;
 
-import io.jsonwebtoken.JwtException;
 import java.util.List;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * Contrat d'identite commun a tous les microservices :
+ * Contrat d'identite de transition pour les microservices qui lisent encore X-User-Id / X-User-Role :
  * 1. supprime TOUJOURS les en-tetes d'identite envoyes par le client (anti-falsification) ;
- * 2. si un JWT MS1 valide est present, pose X-User-Id et X-User-Role et authentifie la requete ;
- * 3. sinon la requete reste anonyme : les regles de SecurityConfig repondent 401 sur les routes protegees
- *    (un jeton invalide ou expire sur une route publique n'empeche donc pas la consultation).
- * Si une cle interne est configuree, elle est ajoutee pour que les services refusent les acces directs.
+ * 2. si la requete porte un JWT Keycloak VALIDE (signature, issuer, audience, expiration verifies en amont par
+ *    Spring Security), reconstruit X-User-Id (claim guidini_id) et X-User-Role (role metier) ;
+ * 3. ajoute X-Gateway-Secret si une cle interne est configuree (les services refusent alors les acces directs).
+ * Le JWT original est transmis tel quel (Authorization) : les services le revalident eux-memes.
+ * Ces en-tetes disparaissent a la fin de la migration, quand tous les services lisent les claims du jeton.
  */
 public class IdentityHeadersWebFilter implements WebFilter {
 
     public static final String HEADER_ID = "X-User-Id";
     public static final String HEADER_ROLE = "X-User-Role";
     public static final String HEADER_SECRET = "X-Gateway-Secret";
+    /** Priorite en cas de plusieurs roles metier sur un meme compte. */
+    private static final List<String> PRIORITE = List.of("ADMIN", "PRESTATAIRE", "GUIDE", "CHAUFFEUR", "TOURISTE");
 
-    private final JwtVerifier verifier;
     private final String secretInterne;
 
-    public IdentityHeadersWebFilter(JwtVerifier verifier, String secretInterne) {
-        this.verifier = verifier;
+    public IdentityHeadersWebFilter(String secretInterne) {
         this.secretInterne = secretInterne;
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        ServerHttpRequest.Builder requete = exchange.getRequest().mutate().headers(h -> {
-            h.remove(HEADER_ID);
-            h.remove(HEADER_ROLE);
-            h.remove(HEADER_SECRET);
-        });
+        return ReactiveSecurityContextHolder.getContext()
+                .flatMap(ctx -> Mono.justOrEmpty(ctx.getAuthentication()))
+                .filter(JwtAuthenticationToken.class::isInstance).map(JwtAuthenticationToken.class::cast)
+                .map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty())
+                .flatMap(auth -> chain.filter(exchange.mutate().request(exchange.getRequest().mutate().headers(h -> {
+                    h.remove(HEADER_ID);
+                    h.remove(HEADER_ROLE);
+                    h.remove(HEADER_SECRET);
+                    auth.ifPresent(a -> {
+                        Jwt jwt = a.getToken();
+                        Object id = jwt.getClaim("guidini_id");
+                        if (id instanceof Number n && n.longValue() > 0) {
+                            h.set(HEADER_ID, Long.toString(n.longValue()));
+                        }
+                        roleMetier(a).ifPresent(r -> h.set(HEADER_ROLE, r));
+                    });
+                    if (secretInterne != null && !secretInterne.isBlank()) {
+                        h.set(HEADER_SECRET, secretInterne);
+                    }
+                }).build()).build()));
+    }
 
-        UsernamePasswordAuthenticationToken authentification = null;
-        String autorisation = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (autorisation != null && autorisation.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            try {
-                JwtVerifier.Identite identite = verifier.verifier(autorisation.substring(7).trim());
-                requete.header(HEADER_ID, Long.toString(identite.id()));
-                requete.header(HEADER_ROLE, identite.role());
-                authentification = UsernamePasswordAuthenticationToken.authenticated(
-                        Long.toString(identite.id()), null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + identite.role())));
-            } catch (JwtException | IllegalArgumentException ex) {
-                // jeton invalide ou expire : requete anonyme, sans rien journaliser du jeton
-            }
-        }
-        if (secretInterne != null && !secretInterne.isBlank()) {
-            requete.header(HEADER_SECRET, secretInterne);
-        }
-
-        Mono<Void> suite = chain.filter(exchange.mutate().request(requete.build()).build());
-        return authentification == null ? suite
-                : suite.contextWrite(ReactiveSecurityContextHolder.withAuthentication(authentification));
+    static java.util.Optional<String> roleMetier(JwtAuthenticationToken a) {
+        List<String> roles = a.getAuthorities().stream().map(GrantedAuthority::getAuthority)
+                .map(s -> s.startsWith("ROLE_") ? s.substring(5) : s).toList();
+        return PRIORITE.stream().filter(roles::contains).findFirst();
     }
 }
