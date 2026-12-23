@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "guidini.legacy-login.enabled", havingValue = "true")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

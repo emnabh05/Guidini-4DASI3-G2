@@ -74,6 +74,9 @@ public class DocumentProfessionnelService {
         }
 
         Utilisateur u = d.getUtilisateur();
+        if (u.getStatut() == StatutUtilisateur.SUSPENDU || u.getStatut() == StatutUtilisateur.DESACTIVE) {
+            throw new InvalidOperationException("Compte suspendu ou désactivé : réactivez-le d'abord.");
+        }
         d.setDateVerification(LocalDateTime.now());
 
         if (req.decision() == StatutVerification.VALIDE) {

@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,6 +17,7 @@ public class ProfilProfessionnelController {
 
     private final ProfilProfessionnelService service;
 
+    @PreAuthorize("@acces.proprietaireOuAdmin(#idUtilisateur)")
     @PostMapping
     public ResponseEntity<ProfilProfessionnelResponse> create(@PathVariable Long idUtilisateur,
                                                               @Valid @RequestBody ProfilProfessionnelRequest req) {
@@ -27,12 +29,14 @@ public class ProfilProfessionnelController {
         return service.get(idUtilisateur);
     }
 
+    @PreAuthorize("@acces.proprietaireOuAdmin(#idUtilisateur)")
     @PutMapping
     public ProfilProfessionnelResponse update(@PathVariable Long idUtilisateur,
                                               @Valid @RequestBody ProfilProfessionnelRequest req) {
         return service.update(idUtilisateur, req);
     }
 
+    @PreAuthorize("@acces.proprietaireOuAdmin(#idUtilisateur)")
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long idUtilisateur) {
