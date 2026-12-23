@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
  * signature HMAC, expiration obligatoire, claims `id` et `role` coherents.
  * Aucun jeton ni secret n'est jamais journalise.
  */
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "guidini.legacy-jwt.enabled", havingValue = "true")
 @Component
 public class JwtVerifier {
 
