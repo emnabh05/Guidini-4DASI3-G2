@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(name = "ms1-users", url = "${services.ms1.url:}", configuration = TransmissionJeton.class)
 public interface ProfilTouristeClient {
 
+    @GetMapping("/api/utilisateurs/me")
+    com.guideme.ms5airecommendations.config.ComptesActifsFilter.Compte moi();
+
     @GetMapping("/api/utilisateurs/{idUtilisateur}/profil-touriste")
     ProfilTouristeDto profil(@PathVariable("idUtilisateur") Long idUtilisateur);
 }

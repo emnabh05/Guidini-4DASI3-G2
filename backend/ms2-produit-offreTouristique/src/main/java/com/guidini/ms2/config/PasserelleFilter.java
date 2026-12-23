@@ -13,7 +13,6 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -22,7 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * (elle devient anonyme : 401 sur la gestion) ; un acces direct ne peut donc pas usurper une identite.
  * Sans cle configuree (developpement), le filtre est inactif.
  */
-@Component
+// Sprint 8 : plus utilise (l'identite vient du jeton Keycloak). Conserve jusqu'a la validation finale de la migration.
 public class PasserelleFilter extends OncePerRequestFilter {
     static final String ENTETE_SECRET = "X-Gateway-Secret";
     private static final Set<String> IDENTITE = Set.of("x-user-id", "x-user-role");

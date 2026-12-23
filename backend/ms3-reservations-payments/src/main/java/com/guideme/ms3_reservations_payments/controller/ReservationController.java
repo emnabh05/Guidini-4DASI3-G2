@@ -12,6 +12,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import com.guideme.ms3_reservations_payments.config.KeycloakSecurity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +26,7 @@ public class ReservationController {
     private final ReservationService reservationService;
 
     @PostMapping
+    @PreAuthorize("hasRole('TOURISTE') and @acces.estLeClient(#req.idClient())")
     public ResponseEntity<ReservationResponse> creer(@Valid @RequestBody ReservationRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.creerReservation(req));
     }
@@ -34,6 +37,7 @@ public class ReservationController {
     }
 
     @GetMapping("/client/{idClient}")
+    @PreAuthorize("@acces.clientOuAdmin(#idClient)")
     public List<ReservationResponse> parClient(@PathVariable Long idClient) {
         return reservationService.getReservationsClient(idClient);
     }
@@ -47,21 +51,23 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@acces.reservationDuClientOuAdmin(#id)")
     public ReservationResponse parId(@PathVariable Long id) {
         return reservationService.getReservation(id);
     }
 
     @PutMapping("/{id}/participants")
+    @PreAuthorize("@acces.reservationDuClient(#id)")
     public ReservationResponse modifierParticipants(@PathVariable Long id,
                                                     @Valid @RequestBody ParticipantsRequest req) {
         return reservationService.modifierParticipants(id, req);
     }
 
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("@acces.reservationDuClient(#id)")
     public ReservationResponse annuler(@PathVariable Long id,
-                                       @RequestHeader(name = "X-User-Id", required = false) Long utilisateurId,
                                        @RequestBody(required = false) AnnulationRequest req) {
-        return reservationService.annulerReservation(id, utilisateurId, req == null ? null : req.motif());
+        return reservationService.annulerReservation(id, KeycloakSecurity.idMetier(), req == null ? null : req.motif());
     }
 
     @DeleteMapping("/{id}")

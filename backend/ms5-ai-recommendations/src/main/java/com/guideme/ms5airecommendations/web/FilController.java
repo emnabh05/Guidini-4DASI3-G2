@@ -1,5 +1,6 @@
 package com.guideme.ms5airecommendations.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.guideme.ms5airecommendations.domain.Recommandation;
 import com.guideme.ms5airecommendations.service.FilService;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/touristes/{idTouriste}")
+@PreAuthorize("@acces.touristeOuAdmin(#idTouriste)")
 public class FilController {
 
     private final FilService service;
