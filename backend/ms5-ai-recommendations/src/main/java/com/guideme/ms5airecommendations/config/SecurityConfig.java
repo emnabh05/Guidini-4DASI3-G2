@@ -52,6 +52,9 @@ public class SecurityConfig {
                 // Catalogue des centres d'interet : lecture pour tout compte connecte, gestion par l'administrateur
                 .requestMatchers(HttpMethod.GET, "/api/centres-interet", "/api/centres-interet/*").authenticated()
                 .requestMatchers("/api/centres-interet/**").hasRole("ADMIN")
+                // Promotions : lecture pour tout compte connecte, gestion par l'administrateur
+                .requestMatchers(HttpMethod.GET, "/api/promotions").authenticated()
+                .requestMatchers("/api/promotions/**").hasRole("ADMIN")
                 .anyRequest().authenticated());
         return http.build();
     }
