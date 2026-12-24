@@ -14,6 +14,9 @@ export class Recommandations {
   /** Augmente quand les intérêts changent : les pages affichées rechargent alors leur fil. */
   readonly version = signal(0);
 
+  /** Augmente quand le touriste demande à revoir le choix de ses intérêts. */
+  readonly demandeChoix = signal(0);
+
   fil(idTouriste: number) {
     return this.http.post<{ resultats: Ligne[] }>(`${API}/touristes/${idTouriste}/fil?limite=10`, null).pipe(
       map((r) => r.resultats),
