@@ -130,6 +130,11 @@
           </div>
         }
         <div class="field c6">
+          <label for="date">{{ estCircuit ? 'Date de départ' : 'Date' }}</label>
+          <input id="date" class="input" type="date" [(ngModel)]="p.datePrevue" name="datePrevue" />
+          <span class="hint">Affichée dans le calendrier.</span>
+        </div>
+        <div class="field c6">
           <label for="diff">Niveau de difficulté</label>
           <select id="diff" class="input" [(ngModel)]="p.niveauDifficulte" name="diff">
             @for (d of difficultes; track d) { <option [value]="d">{{ d }}</option> }
@@ -339,7 +344,11 @@
             {{ erreur() }}
           </div>
         }
-        @if (prestataire) {
+        @if (publie) {
+          <button type="button" class="btn primary" (click)="enregistrer(false)">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer les modifications
+          </button>
+        } @else if (prestataire) {
           <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
             <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
           </button>
@@ -348,9 +357,11 @@
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
           </button>
         }
-        <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
-          <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
-        </button>
+        @if (!publie) {
+          <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
+          </button>
+        }
         <a class="btn" [routerLink]="annuler">Annuler</a>
         <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour {{ prestataire ? 'la soumission' : 'la publication' }}. Un brouillon peut rester incomplet.
           @if (prestataire) { Après soumission, l’administrateur valide votre produit avant qu’il soit visible par les touristes. }</p>

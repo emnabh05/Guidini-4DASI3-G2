@@ -34,3 +34,46 @@ aside { display: grid; gap: 20px; position: sticky; top: 88px; }
 @media (max-width: 860px) { .corps { grid-template-columns: 1fr; } aside { position: static; } .visuel { min-height: 240px; padding: 20px; } }
 
 button.btn:disabled { border: 0; font: inherit; font-weight: 700; opacity: .6; cursor: not-allowed; }
+
+/* Présentation éditoriale et panneau de réservation. */
+:host { background: #faf8f3; color: #1b2b25; }
+.fiche { max-width: 1240px; padding: 26px 24px 80px; }
+.fil { display: flex; flex-wrap: wrap; gap: 8px; color: #65756c; margin-bottom: 32px; font-size: 12px; }
+.fil a { color: #213b30; font-weight: 600; }
+.fil b { font-weight: 400; }
+.visuel { min-height: 430px; border-radius: 30px; padding: 54px 60px; justify-content: center; gap: 20px; background-color: #344d41; }
+.visuel::before { background: linear-gradient(90deg, #0e201bd9, #0e201b60); }
+.visuel h1 { max-width: 800px; font-size: clamp(30px, 4vw, 54px); letter-spacing: -1.5px; color: #fff; line-height: 1.15; }
+.visuel .badge { background: #f7edca; color: #805e18; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.hero-facts { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; line-height: 1.8; }
+.hero-facts strong { color: #f7d47b; }
+.hero-description { max-width: 720px; font-size: 16px; line-height: 1.8; color: #f4f5f2; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.corps { grid-template-columns: minmax(0, 1fr) 350px; gap: 48px; margin-top: 42px; }
+.contenu { gap: 36px; }
+.contenu section { background: none; border-radius: 0; box-shadow: none; padding: 0; }
+.contenu h2 { font-size: 25px; letter-spacing: -.8px; margin-bottom: 18px; color: #1b2b25; }
+.contenu h3 { color: #977129; margin-top: 24px; }
+.contenu p { color: #4c6155; line-height: 1.9; white-space: pre-line; }
+.contenu section p + p { margin-top: 16px; }
+.highlights { display: flex; flex-wrap: wrap; gap: 10px; }
+.highlights span { background: #e8f1ec; border: 1px solid #d1dfd6; border-radius: 999px; padding: 9px 14px; color: #284739; font-size: 12px; }
+dl { gap: 0 24px; }
+dl > div { padding: 14px 0; border-bottom: 1px solid #e4dfd5; }
+dl dt { color: #65756c; margin-bottom: 4px; }
+dl dd { color: #243f31; }
+.etapes { border-color: #cbdacf; gap: 20px; padding-left: 22px; }
+aside { top: 88px; }
+.prix, .lies { border: 1px solid #e5dfd5; border-radius: 24px; box-shadow: 0 15px 36px #302a1912; }
+.prix { text-align: left; padding: 28px; gap: 10px; color: #617268; }
+.prix .reservation-label { text-transform: uppercase; letter-spacing: .15em; color: #ac7b27; font-size: 10px; font-weight: 700; margin-bottom: 4px; }
+.prix h2 { font-size: 23px; line-height: 1.35; letter-spacing: -.7px; color: #1b2b25; margin-bottom: 12px; }
+.prix strong { color: #213b30; font-size: 30px; }
+.booking-facts { display: grid; gap: 8px; margin: 14px 0; font-size: 12px; }
+.booking-included { background: #e8f1ec; padding: 18px; border-radius: 16px; line-height: 1.8; font-size: 12px; color: #345341; }
+.booking-included b { display: block; text-transform: uppercase; letter-spacing: .05em; font-size: 10px; margin-bottom: 8px; }
+.booking-included p { white-space: pre-line; }
+.btn { border: 0; text-align: center; background: #213b30; font: inherit; font-weight: 600; font-size: 13px; }
+.btn:hover { background: #355b46; }
+a:focus-visible, button:focus-visible { outline: 3px solid #ac7b27; outline-offset: 4px; }
+@media (max-width: 1000px) { .corps { gap: 28px; grid-template-columns: minmax(0, 1fr) 310px; } .visuel { padding: 40px; } .prix { padding: 24px; } }
+@media (max-width: 860px) { .corps { grid-template-columns: 1fr; } aside { position: static; } .visuel { min-height: 330px; padding: 30px 24px; border-radius: 22px; } .fiche { padding-inline: 18px; } .hero-description { font-size: 14px; } .fil { margin-bottom: 22px; } }

@@ -20,7 +20,13 @@
           @if (catalogueOuvert()) {
             <ul class="adm-sub">
               @for (s of n.sub; track s.link) {
-                <li><a [routerLink]="s.link" routerLinkActive="on">{{ s.label }}</a></li>
+                <li>
+                  @if (s.externe) {
+                    <a [href]="s.externe" target="_blank" rel="noopener">{{ s.label }} ↗</a>
+                  } @else {
+                    <a [routerLink]="s.link" routerLinkActive="on">{{ s.label }}</a>
+                  }
+                </li>
               }
             </ul>
           }
@@ -47,7 +53,7 @@
       <span class="adm-fill"></span>
       <app-cloche-notifications class="adm-bell" />
       <img src="/admin/avatar.jpg" alt="" />
-      <span class="adm-user"><b>Admin</b><small>Administrateur</small></span>
+      <span class="adm-user"><b>{{ nomAdmin() }}</b><small>Administrateur</small></span>
     </header>
     <main class="adm-content">
       <router-outlet />

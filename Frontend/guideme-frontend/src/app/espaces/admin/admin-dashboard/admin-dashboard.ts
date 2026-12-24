@@ -1,11 +1,33 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { catchError, expand, firstValueFrom, of, EMPTY, reduce } from 'rxjs';
+import { MS2_URL } from '../../../ms2-produit-offreTouristique/api';
+import { Router, RouterLink } from '@angular/router';
 import { Session } from '../../../ms1-users/session';
 import { ClocheNotifications } from '../../../ms7-complaints-notifications/cloche-notifications';
 
+interface Compte { role: string; statut: string; dateCreation?: string }
+interface Publication {
+  idProduit?: number;
+  idOffre?: number;
+  titre: string;
+  categorie?: 'ACTIVITE' | 'CIRCUIT';
+  statut: string;
+}
+interface Reservation {
+  typeReservation: 'ACTIVITE' | 'OFFRE';
+  idActivite?: number;
+  idOffre?: number;
+  montantTotal: number;
+  dateReservation: string;
+  statut: 'EN_ATTENTE_PAIEMENT' | 'CONFIRMEE' | 'ANNULEE' | 'EXPIREE';
+  statutPaiement?: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE' | 'REMBOURSE';
+}
+interface Decision { niveau: 'urgent' | 'important' | 'conseil'; titre: string; detail: string; lien?: string; action?: string }
+
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [ClocheNotifications],
+  imports: [ClocheNotifications, RouterLink],
   templateUrl: './admin-dashboard.html',
   styleUrl: './admin-dashboard.scss',
 })
@@ -71,51 +93,185 @@ export class AdminDashboard {
     { label: 'Paramètres', y: 562, tx: 95, paths: ['M12 15a3 3 0 100-6 3 3 0 000 6z', 'M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z'] },
   ];
 
-  kpis = [
-    { x: 301, w: 326, icon: 14, val: 115, badge: 238, value: '2 840', label: 'Utilisateurs', trend: '+12%', cls: 'blue' },
-    { x: 643, w: 323, icon: 13, val: 114, badge: 235, value: '356', label: 'Produits & Activités', trend: '+8%', cls: 'orange' },
-    { x: 982, w: 324, icon: 13, val: 112, badge: 234, value: '1 245', label: 'Réservations', trend: '+15%', cls: 'purple' },
-    { x: 1322, w: 336, icon: 15, val: 115, badge: 237, value: '52', label: 'Missions', trend: '+20%', cls: 'green' },
-  ];
+  /* ===== Données réelles des microservices ; `null` = en cours de chargement ou service indisponible. ===== */
+  private readonly http = inject(HttpClient);
+  private readonly utilisateurs = signal<Compte[] | null>(null);
+  private readonly produits = signal<Publication[] | null>(null);
+  private readonly offres = signal<Publication[] | null>(null);
+  private readonly reservations = signal<Reservation[] | null>(null);
+  private readonly reclamations = signal<number | null>(null);
+  readonly chargement = signal(true);
 
-  /* Graphique : coordonnées locales à la carte (578 × 266) */
-  yTicks = [['1 250', 76], ['1 000', 109], ['750', 141], ['500', 171], ['250', 200], ['0', 228]] as [string, number][];
-  months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin'];
-  points = [[114, 197], [199, 169], [284, 173], [369, 144], [453, 142], [542, 111]];
-  get linePath() { return this.smooth(this.points); }
-  get areaPath() { return `${this.linePath} L542 228 L114 228 Z`; }
-  private smooth(p: number[][]) {
-    let d = `M${p[0][0]} ${p[0][1]}`;
-    for (let i = 0; i < p.length - 1; i++) {
-      const p0 = p[i - 1] ?? p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] ?? p2;
-      d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]} ${p2[1]}`;
-    }
-    return d;
+  readonly nomAdmin = computed(() => [this.session.utilisateur()?.prenom, this.session.utilisateur()?.nom].filter(Boolean).join(' ') || 'Admin');
+  readonly prenom = computed(() => this.session.utilisateur()?.prenom || 'Admin');
+  readonly aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  /** Période analysée, en mois (mois en cours inclus). */
+  readonly periode = signal(6);
+  readonly periodes = [3, 6, 12];
+
+  constructor() { void this.actualiser(); }
+
+  async actualiser() {
+    this.chargement.set(true);
+    await Promise.all([
+      this.charger(`${MS2_URL}/utilisateurs`, this.utilisateurs),
+      this.charger(`${MS2_URL}/produits/gestion`, this.produits),
+      this.charger(`${MS2_URL}/offresTouristiques/gestion`, this.offres),
+      this.charger(`${MS2_URL}/reservations`, this.reservations),
+      this.compterReclamations(),
+    ]);
+    this.chargement.set(false);
   }
 
-  legend = [
-    { label: 'Activités (48%)', color: '#1a7cff' },
-    { label: 'Circuits (27%)', color: '#ff9500' },
-    { label: 'Offres (17%)', color: '#8b5cf6' },
-    { label: 'Autres (8%)', color: '#10c98f' },
-  ];
+  private async charger<T>(url: string, cible: { set(v: T | null): void }) {
+    cible.set(await firstValueFrom(this.http.get<T>(url).pipe(catchError(() => of(null)))));
+  }
 
-  demandes = [
-    { label: 'Produit à valider', count: 12 },
-    { label: 'Mission à valider', count: 4 },
-    { label: 'Réclamation non traitée', count: 3 },
-  ];
+  /** MS7 pagine par 20 : on additionne les pages des réclamations encore ouvertes. */
+  private async compterReclamations() {
+    const page = (p: number) => this.http.get<unknown[]>(`${MS2_URL}/reclamations`, { params: { statut: 'OUVERTE', page: p } });
+    let numero = 0;
+    const total = page(0).pipe(
+      expand((liste) => (liste.length === 20 && numero < 50 ? page(++numero) : EMPTY)),
+      reduce((somme, liste) => somme + liste.length, 0),
+      catchError(() => of(null)),
+    );
+    this.reclamations.set(await firstValueFrom(total));
+  }
 
-  validations = [
-    { title: 'Visite de Carthage', sub: 'Produit · Soumis il y a 2 h' },
-    { title: 'Circuit Sahara – 3 jours', sub: 'Offre · Soumis il y a 4 h' },
-    { title: 'Excursion Sidi Bou Saïd', sub: 'Produit · Soumis il y a 6 h' },
-  ];
+  readonly indisponibles = computed(() => this.chargement() ? [] : [
+    this.utilisateurs() ? '' : 'comptes',
+    this.produits() && this.offres() ? '' : 'catalogue',
+    this.reservations() ? '' : 'réservations',
+    this.reclamations() === null ? 'réclamations' : '',
+  ].filter(Boolean));
 
-  actions = [
-    { label: ['Valider', 'un produit'], primary: true, x: 22, w: 145, paths: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M8.5 12l2.5 2.5 4.5-5'] },
-    { label: ['Gérer', 'les missions'], x: 181, w: 142, paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },
-    { label: ['Gérer', 'les utilisateurs'], x: 338, w: 145, paths: ['M9 11a4 4 0 100-8 4 4 0 000 8', 'M2 21c0-8 14-8 14 0', 'M17 4a4 4 0 010 7', 'M18 15c3 1 4 3 4 6'] },
-    { label: ['Consulter', 'les rapports'], x: 497, w: 144, paths: ['M4 20V14M4 20h16M9 20V9M14 20V5M19 20V11'] },
-  ];
+  private nombre(n: number) { return n.toLocaleString('fr-FR', { maximumFractionDigits: 0 }); }
+  private dinars(n: number) { return `${this.nombre(n)} DT`; }
+  private pluriel(n: number, mot: string, pluriel = `${mot}s`) { return `${this.nombre(n)} ${n > 1 ? pluriel : mot}`; }
+
+  /* ---------- Période ---------- */
+  /** Premier jour du mois situé `n` mois avant le mois en cours. */
+  private mois(n: number) {
+    const maintenant = new Date();
+    return new Date(maintenant.getFullYear(), maintenant.getMonth() - n, 1);
+  }
+  private entre(liste: Reservation[], debut: Date, fin?: Date) {
+    return liste.filter((r) => {
+      const date = new Date(r.dateReservation);
+      return date >= debut && (!fin || date < fin);
+    });
+  }
+  private paye(r: Reservation) { return r.statutPaiement === 'VALIDE' && r.statut !== 'ANNULEE'; }
+  private bilan(liste: Reservation[]) {
+    const payees = liste.filter((r) => this.paye(r));
+    const revenu = payees.reduce((s, r) => s + Number(r.montantTotal), 0);
+    return {
+      revenu,
+      nombre: liste.length,
+      annulation: liste.length ? (liste.filter((r) => r.statut === 'ANNULEE').length / liste.length) * 100 : 0,
+      panier: payees.length ? revenu / payees.length : 0,
+    };
+  }
+  private readonly dansPeriode = computed(() => this.entre(this.reservations() ?? [], this.mois(this.periode() - 1)));
+
+  /* ---------- Indicateurs comparés à la période précédente ---------- */
+  readonly indicateurs = computed(() => {
+    const liste = this.reservations();
+    const p = this.periode();
+    const actuel = this.bilan(this.dansPeriode());
+    const avant = this.bilan(this.entre(liste ?? [], this.mois(2 * p - 1), this.mois(p - 1)));
+    const indicateur = (label: string, valeur: string, a: number, b: number, hausseFavorable = true) => {
+      const ecart = liste && b ? ((a - b) / b) * 100 : null;
+      return {
+        label,
+        valeur: liste ? valeur : '—',
+        ecart: ecart === null ? 'Pas encore de comparaison' : `${ecart >= 0 ? '+' : ''}${this.nombre(ecart)} % vs période précédente`,
+        ton: ecart === null || ecart === 0 ? '' : ecart > 0 === hausseFavorable ? 'bon' : 'mauvais',
+      };
+    };
+    return [
+      indicateur('Revenu encaissé', this.dinars(actuel.revenu), actuel.revenu, avant.revenu),
+      indicateur('Réservations', this.nombre(actuel.nombre), actuel.nombre, avant.nombre),
+      indicateur('Panier moyen', this.dinars(actuel.panier), actuel.panier, avant.panier),
+      indicateur('Taux d’annulation', `${this.nombre(actuel.annulation)} %`, actuel.annulation, avant.annulation, false),
+    ];
+  });
+
+  /* ---------- Performance du catalogue publié sur la période ---------- */
+  private readonly performance = computed(() => {
+    const ligne = (p: Publication, type: string, id: number | undefined, cle: 'ACTIVITE' | 'OFFRE') => {
+      const liste = this.dansPeriode().filter((r) => r.typeReservation === cle && (cle === 'OFFRE' ? r.idOffre : r.idActivite) === id);
+      return { titre: p.titre, type, reservations: liste.length, revenu: this.bilan(liste).revenu };
+    };
+    return [
+      ...(this.produits() ?? []).filter((p) => p.statut === 'PUBLIEE')
+        .map((p) => ligne(p, p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité', p.idProduit, 'ACTIVITE')),
+      ...(this.offres() ?? []).filter((o) => o.statut === 'PUBLIEE').map((o) => ligne(o, 'Offre', o.idOffre, 'OFFRE')),
+    ].sort((a, b) => b.revenu - a.revenu || b.reservations - a.reservations);
+  });
+  readonly classement = computed(() => this.performance().slice(0, 5)
+    .map((l) => ({ ...l, montant: this.dinars(l.revenu) })));
+
+  /* ---------- Décisions à prendre, de la plus urgente à la moins urgente ---------- */
+  readonly decisions = computed<Decision[]>(() => {
+    const liste: Decision[] = [];
+    const ajouter = (d: Decision) => liste.push(d);
+
+    const reclamations = this.reclamations() ?? 0;
+    if (reclamations) ajouter({ niveau: 'urgent', titre: `Traiter ${this.pluriel(reclamations, 'réclamation ouverte', 'réclamations ouvertes')}`,
+      detail: 'Un client attend une réponse de l’administration.' });
+
+    const comptes = this.utilisateurs()?.filter((u) => u.statut === 'EN_ATTENTE_VALIDATION').length ?? 0;
+    if (comptes) ajouter({ niveau: 'urgent', titre: `Vérifier ${this.pluriel(comptes, 'compte professionnel', 'comptes professionnels')}`,
+      detail: 'Ces inscriptions restent bloquées tant que leurs documents ne sont pas validés.' });
+
+    const produits = this.produits()?.filter((p) => p.statut === 'EN_ATTENTE').length ?? 0;
+    if (produits) ajouter({ niveau: 'urgent', titre: `Valider ${this.pluriel(produits, 'produit')}`,
+      detail: 'Invisibles pour les voyageurs avant votre décision.', lien: '/admin/catalogue/activites', action: 'Examiner' });
+
+    const offres = this.offres()?.filter((o) => o.statut === 'EN_ATTENTE').length ?? 0;
+    if (offres) ajouter({ niveau: 'urgent', titre: `Valider ${this.pluriel(offres, 'offre')}`,
+      detail: 'Invisibles pour les voyageurs avant votre décision.', lien: '/admin/catalogue/offres', action: 'Examiner' });
+
+    const impayees = (this.reservations() ?? []).filter((r) => r.statut === 'EN_ATTENTE_PAIEMENT');
+    if (impayees.length) ajouter({ niveau: 'important', titre: `Relancer ${this.pluriel(impayees.length, 'paiement')} en attente`,
+      detail: `${this.dinars(impayees.reduce((s, r) => s + Number(r.montantTotal), 0))} non encaissés.` });
+
+    const bilan = this.bilan(this.dansPeriode());
+    if (bilan.nombre >= 5 && bilan.annulation >= 20) ajouter({ niveau: 'important', titre: 'Analyser les annulations',
+      detail: `${this.nombre(bilan.annulation)} % des réservations de la période sont annulées.` });
+
+    const sansVente = this.reservations() ? this.performance().filter((l) => !l.reservations) : [];
+    if (sansVente.length) ajouter({ niveau: 'conseil',
+      titre: `Promouvoir ${this.pluriel(sansVente.length, 'publication sans réservation', 'publications sans réservation')}`,
+      detail: `${sansVente.slice(0, 3).map((l) => l.titre).join(', ')}. Revoir le prix, la photo ou proposer une offre.`,
+      lien: '/admin/catalogue/activites', action: 'Voir le catalogue' });
+
+    if (this.offres() && !this.offres()!.some((o) => o.statut === 'PUBLIEE')) ajouter({ niveau: 'conseil',
+      titre: 'Aucune offre publiée', detail: 'Une offre groupée peut relancer les réservations.',
+      lien: '/admin/catalogue/offres', action: 'Voir les offres' });
+
+    return liste;
+  });
+
+  /* ---------- Évolution mensuelle ---------- */
+  readonly evolution = computed(() => {
+    const mois = Array.from({ length: this.periode() }, (_, i) => {
+      const debut = this.mois(this.periode() - 1 - i);
+      const bilan = this.bilan(this.entre(this.reservations() ?? [], debut, this.mois(this.periode() - 2 - i)));
+      return { nom: debut.toLocaleDateString('fr-FR', { month: 'short' }), ...bilan };
+    });
+    const max = Math.max(1, ...mois.map((m) => m.nombre));
+    return mois.map((m) => ({ nom: m.nom, nombre: m.nombre, hauteur: (m.nombre / max) * 100, detail: `${m.nombre} réservation(s), ${this.dinars(m.revenu)}` }));
+  });
+
+  /* ---------- Communauté ---------- */
+  readonly comptes = computed(() => {
+    const liste = this.utilisateurs() ?? [];
+    return [['TOURISTE', 'Touristes'], ['PRESTATAIRE', 'Agences'], ['GUIDE', 'Guides'], ['CHAUFFEUR', 'Chauffeurs']].map(([role, label]) => {
+      const n = liste.filter((u) => u.role === role).length;
+      return { label, n, part: liste.length ? (n / liste.length) * 100 : 0 };
+    });
+  });
 }

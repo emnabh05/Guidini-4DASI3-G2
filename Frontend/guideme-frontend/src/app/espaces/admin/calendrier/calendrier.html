@@ -1,0 +1,77 @@
+<div class="entete">
+  <h1>Planning</h1>
+  <div class="legende" role="group" aria-label="Types affichés">
+    @for (g of genres; track g.cle) {
+      <button type="button" [class]="g.cle" [class.masque]="!visibles()[g.cle]" [attr.aria-pressed]="visibles()[g.cle]" (click)="basculer(g.cle)">{{ g.label }}</button>
+    }
+  </div>
+  <div class="navigation">
+    <button type="button" (click)="changerMois(-1)" aria-label="Mois précédent">‹</button>
+    <b>{{ titre() }}</b>
+    <button type="button" (click)="changerMois(1)" aria-label="Mois suivant">›</button>
+    <button type="button" (click)="revenirAujourdhui()">Aujourd’hui</button>
+  </div>
+</div>
+
+@if (erreur()) {
+  <p class="alerte" role="alert">Les réservations sont indisponibles : le planning n’affiche que le catalogue.</p>
+}
+
+<div class="disposition">
+  <section class="bloc mois">
+    <div class="semaine">@for (s of semaine; track s) { <span>{{ s }}</span> }</div>
+    <div class="grille">
+      @for (j of jours(); track j.jour) {
+        <button type="button" [class.hors]="j.horsMois" [class.auj]="j.jour === aujourdhui" [class.choisi]="j.jour === choisi()"
+          [attr.aria-pressed]="j.jour === choisi()" (click)="choisi.set(j.jour)">
+          <span class="numero">{{ j.numero }}</span>
+          @for (e of j.entrees; track e.cle) {
+            <span class="entree" [class]="'entree ' + e.genre" [class.termine]="e.termine" [title]="e.titre + (e.termine ? ' (terminé)' : '')">
+              <span>{{ e.termine ? 'Terminé · ' : '' }}{{ e.titre }}</span>
+            </span>
+          }
+          @if (j.autres) { <span class="autres">+{{ j.autres }}</span> }
+        </button>
+      }
+    </div>
+  </section>
+
+  <aside class="bloc detail">
+    <h2>{{ titreJour() }}</h2>
+
+    <ul>
+      @for (e of detail(); track e.cle) {
+        <li>
+          <span class="genre" [class]="'genre ' + e.genre">{{ e.genre === 'activite' ? 'Activité' : e.genre === 'circuit' ? 'Circuit' : 'Offre' }}</span>
+          <a [routerLink]="e.lien">{{ e.titre }}</a>
+          <small>{{ e.info }}</small>
+          @if (e.termine) { <small class="fini">Terminé</small> }
+          @if (e.programme.length) {
+            <ol>@for (etape of e.programme; track $index) { <li>{{ etape }}</li> }</ol>
+          }
+          @for (r of e.reservations; track r.numeroReservation) {
+            <small class="resa">{{ r.numeroReservation }} · {{ r.nombrePlaces }} place(s) · {{ r.libelle }}</small>
+          }
+          @if (e.idProduit) {
+            <div class="actions">
+              <button type="button" class="danger" [disabled]="envoi()" (click)="retirer(e.idProduit)">Retirer du calendrier</button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="vide">Rien de prévu ce jour.</li>
+      }
+    </ul>
+
+    <form (ngSubmit)="programmer()">
+      <h3>Ajouter à cette date</h3>
+      <label>Activité ou circuit
+        <select name="produit" required [ngModel]="produitChoisi()" (ngModelChange)="produitChoisi.set($event)">
+          <option [ngValue]="null">Choisir…</option>
+          @for (p of programmables(); track p.idProduit) { <option [ngValue]="p.idProduit">{{ p.titre }}</option> }
+        </select>
+      </label>
+      <button type="submit" [disabled]="envoi() || !produitChoisi()">Ajouter au {{ titreJour() }}</button>
+    </form>
+  </aside>
+</div>

@@ -12,3 +12,31 @@ html { scroll-behavior: smooth; }
 body { font-family: 'Poppins', sans-serif; color: var(--navy); background: var(--bg); }
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
+
+/* ===== Mode sombre (toute l'application) =====
+   La page entière est inversée ; les photos et les zones déjà foncées sont ré-inversées pour garder leurs couleurs. */
+html.sombre {
+  filter: invert(.92) hue-rotate(180deg);
+  background: #fff;
+
+  --garde: invert(1) hue-rotate(180deg);
+  img, video, iframe,
+  [style*='background-image'],
+  app-accueil .stage,
+  app-se-connecter .visual,
+  app-signup .decor,
+  app-catalogue-liste .tete,
+  app-communaute .hero,
+  app-admin-accueil .welcome,
+  app-admin-dashboard .hero,
+  app-admin-dashboard .side,
+  app-admin-shell .adm-side,
+  app-admin-navigation .side,
+  app-prestataire .hero,
+  app-touriste .hero,
+  app-footer .footer { filter: var(--garde); }
+
+  /* Un élément situé dans une zone déjà ré-inversée ne doit pas l'être une seconde fois. */
+  :is([style*='background-image'], app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero)
+    :is(img, video, [style*='background-image']) { filter: none; }
+}

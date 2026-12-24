@@ -64,18 +64,13 @@
           <div class="visuel">
             <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
             <span [class]="'badge ' + c.type">{{ typeLabel(c.type) }}</span>
-            @if (c.prix != null) { <span class="prix"><small>dès</small> {{ c.prix }} <em>DT</em></span> }
           </div>
-          <div class="txt">
+          <div class="txt"><div class="card-summary"><span>▦ {{ c.info }}</span>@if (c.prix != null) { <span class="card-price">Dès {{ c.prix }} DT</span> }</div><span class="card-location">📍 {{ c.lieu }}</span>
             <h3>{{ c.titre }}</h3>
-            <div class="infos">
-              <span>📍 {{ c.lieu }}</span>
-              <span>⏱ {{ c.info }}</span>
-            </div>
+
             @if (c.description) { <p class="desc">{{ c.description.replaceAll('"', '') }}</p> }
             <div class="pied">
-              <span class="lien">Voir le détail <i>→</i></span>
-              @if (c.type !== 'OFFRE' && c.prix != null) { <span class="par">par adulte</span> }
+              <span class="lien">{{ c.type === 'CIRCUIT' ? 'Voir le programme' : 'Voir le détail' }}</span>
             </div>
           </div>
         </a>

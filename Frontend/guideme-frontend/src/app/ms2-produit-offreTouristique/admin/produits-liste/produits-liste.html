@@ -113,8 +113,11 @@
                   } @else {
                     <a class="btn sm" [routerLink]="lien(p)">Consulter</a>
                   }
-                  @if (modifiable(p.statut)) {
+                  @if (editable(p.statut)) {
                     <a class="btn sm icon" [routerLink]="lien(p, 'modifier')" title="Modifier" aria-label="Modifier"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></a>
+                  }
+                  @if (!prestataire && p.statut === 'ARCHIVEE') {
+                    <button type="button" class="btn sm blue" (click)="republier(p)">Publier</button>
                   }
                   <button type="button" class="btn sm icon" (click)="dupliquer(p)" title="Dupliquer" aria-label="Dupliquer"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg></button>
                   @if (p.statut !== 'ARCHIVEE') {

@@ -57,6 +57,8 @@ export class ProduitForm {
   p: Produit;
   readonly edition: boolean;
   readonly verrouille: boolean;
+  /** Produit déjà publié, corrigé par l'administrateur : il reste publié. */
+  readonly publie: boolean;
   erreur = signal<string | null>(null);
   tente = signal(false);
 
@@ -76,7 +78,8 @@ export class ProduitForm {
       this.p = this.store.nouveauProduit(cat, this.ctx.proprietaire);
       this.edition = false;
     }
-    this.verrouille = this.edition && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
+    this.publie = this.edition && !this.prestataire && this.p.statut === 'PUBLIEE';
+    this.verrouille = this.edition && !this.publie && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
     this.etape = this.etapeVide(1);
   }
 
@@ -223,7 +226,7 @@ export class ProduitForm {
     let id = 0;
     const ok = await this.store.essayer(
       async () => (id = await this.store.enregistrerProduit(this.p, soumettre)),
-      soumettre ? 'Envoyé à l’administrateur pour validation.' : 'Brouillon enregistré.',
+      soumettre ? 'Envoyé à l’administrateur pour validation.' : this.publie ? 'Modifications enregistrées.' : 'Brouillon enregistré.',
     );
     if (ok) this.router.navigate([this.ctx.base, 'produits', id]);
   }

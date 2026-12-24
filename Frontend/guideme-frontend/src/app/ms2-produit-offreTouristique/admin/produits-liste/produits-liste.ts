@@ -70,6 +70,11 @@ export class ProduitsListe {
 
   readonly titre = computed(() => (this.prestataire ? 'Mes produits' : this.estCircuit() ? 'Circuits' : 'Activités'));
 
+  /** L'administrateur peut aussi modifier un produit publié. */
+  editable(s: StatutPublication) {
+    return this.modifiable(s) || (!this.prestataire && s === 'PUBLIEE');
+  }
+
   lien(p: Produit, ...suite: string[]) {
     return [this.ctx.base, 'produits', p.idProduit, ...suite];
   }
@@ -80,6 +85,10 @@ export class ProduitsListe {
 
   soumettre(p: Produit) {
     this.store.essayer(() => this.store.soumettreProduit(p.idProduit), 'Envoyé à l’administrateur pour validation.');
+  }
+
+  republier(p: Produit) {
+    this.store.essayer(() => this.store.publierProduit(p.idProduit), 'Produit publié.');
   }
 
   async dupliquer(p: Produit) {

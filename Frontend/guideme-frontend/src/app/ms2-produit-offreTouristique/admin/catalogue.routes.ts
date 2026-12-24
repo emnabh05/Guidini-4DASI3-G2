@@ -32,6 +32,7 @@ export const CATALOGUE_ROUTES: Routes = [
       { path: '', redirectTo: 'activites', pathMatch: 'full' },
       { path: 'activites', component: ProduitsListe, data: { categorie: 'ACTIVITE' }, title: 'Activités · Guidini Admin' },
       { path: 'circuits', component: ProduitsListe, data: { categorie: 'CIRCUIT' }, title: 'Circuits · Guidini Admin' },
+      { path: 'calendrier', loadComponent: () => import('../../espaces/admin/calendrier/calendrier').then((m) => m.Calendrier), title: 'Calendrier · Guidini Admin' },
       ...pagesCommunes('Guidini Admin'),
     ],
   },

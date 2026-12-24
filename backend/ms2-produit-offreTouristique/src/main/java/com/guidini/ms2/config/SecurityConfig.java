@@ -48,6 +48,7 @@ public class SecurityConfig {
                 a.requestMatchers("/api/produits/*/accepter", "/api/produits/*/refuser", "/api/produits/*/publier",
                         "/api/offresTouristiques/*/accepter", "/api/offresTouristiques/*/refuser",
                         "/api/offresTouristiques/*/publier").hasRole("ADMIN");
+                a.requestMatchers("/api/produits/*/date").hasRole("ADMIN");
                 // --- gestion par le prestataire proprietaire (le service verifie la propriete) ---
                 a.requestMatchers(HttpMethod.GET, "/api/produits/mes-publications", "/api/offresTouristiques/mes-publications",
                         "/api/produits/*/gestion", "/api/offresTouristiques/*/gestion").hasAnyRole("ADMIN", "PRESTATAIRE");

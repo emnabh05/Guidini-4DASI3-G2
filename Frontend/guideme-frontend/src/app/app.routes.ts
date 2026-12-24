@@ -5,7 +5,7 @@ import { Signup } from './ms1-users/signup/signup';
 import { Touriste } from './espaces/touriste/touriste';
 import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
-import { AdminDashboard } from './espaces/admin/admin-dashboard/admin-dashboard';
+import { AdminDashboard } from './espaces/admin/admin-dashboard-precedent/admin-dashboard';
 import { AdminAccueil } from './espaces/admin/admin-accueil/admin-accueil';
 import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
 import { ProduitFiche } from './ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche';

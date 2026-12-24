@@ -96,7 +96,7 @@ export class CatalogueStore {
 
   /** Crée ou modifie, puis soumet si demandé. Retourne l'id enregistré. */
   async enregistrerProduit(p: Produit, soumettre: boolean): Promise<number> {
-    validerProduit(p, soumettre);
+    validerProduit(p, soumettre || this.produit(p.idProduit)?.statut === 'PUBLIEE');
     const corps = corpsProduit(p);
     if (p.idProduit) {
       await this.modifierProduit(p, corps);
@@ -117,6 +117,11 @@ export class CatalogueStore {
    * les étapes sont synchronisées une à une (ajout, modification, déplacement, suppression).
    */
   private async modifierProduit(p: Produit, corps: ReturnType<typeof corpsProduit>) {
+    // Publié : un seul envoi, pour que le produit reste complet à tout instant.
+    if (this.produit(p.idProduit)?.statut === 'PUBLIEE') {
+      await this.envoyer('put', `/produits/${p.idProduit}/complet`, corps);
+      return;
+    }
     const { etapes: _, ...champs } = corps;
     if (p.categorie !== 'CIRCUIT') {
       await this.envoyer('put', `/produits/${p.idProduit}`, champs);
@@ -177,6 +182,10 @@ export class CatalogueStore {
     for (const e of nouvelles) await this.ajouterEtape(idProduit, e);
   }
 
+  /** Place le produit dans le calendrier (null : l'en retire) sans changer son statut. */
+  fixerDate(id: number, date: string | null) {
+    return this.action('patch', `/produits/${id}/date${date ? `?date=${date}` : ''}`);
+  }
   soumettreProduit(id: number) { return this.action('post', `/produits/${id}/soumettre`); }
   accepterProduit(id: number) { return this.action('post', `/produits/${id}/accepter`); }
   refuserProduit(id: number, motif: string) { return this.action('post', `/produits/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
@@ -305,6 +314,7 @@ function corpsProduit(p: Produit) {
   delete (champs as Record<string, unknown>)['validatedBy'];
   return {
     ...champs,
+    datePrevue: p.datePrevue || null,
     etapes: trierEtapes(etapes).map((e) => ({
       numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
       distanceKm: e.distanceKm ?? null, description: e.description ?? null,

@@ -2,12 +2,11 @@ import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogueStore } from '../admin/catalogue.store';
-import { THEMES, cartesPubliques, correspond, typeLabel } from '../visiteur/catalogue-public';
-import { ReservationDialog } from '../../ms3-reservations-payments/reservation-dialog';
+import { cartesPubliques, typeLabel } from '../visiteur/catalogue-public';
 
 @Component({
   selector: 'app-accueil',
-  imports: [FormsModule, RouterLink, ReservationDialog],
+  imports: [FormsModule, RouterLink],
   templateUrl: './accueil.html',
   styleUrl: './accueil.scss',
 })
@@ -15,14 +14,10 @@ export class Accueil {
   destination = '';
   date = '';
   travelers: number | null = null;
-  dateType = 'text';
 
   private readonly router = inject(Router);
   private readonly store = inject(CatalogueStore);
   private readonly cartes = computed(() => cartesPubliques(this.store.produits(), this.store.offres()));
-
-  /** Zones cliquables dessinées sur l'image d'en-tête, dans le même ordre. */
-  categories = THEMES.slice(0, 5);
 
   /** Les 4 produits publiés les plus récents. */
   readonly experiences = computed(() =>
@@ -37,18 +32,14 @@ export class Accueil {
     { label: 'Expériences authentiques', paths: ['M5 19C4 11 9 5 20 4c0 11-6 16-14 15z', 'M5 19c3-5 6-8 10-10'] },
   ];
 
-  private readonly regions = [
-    { name: 'Tunis & Carthage', emoji: '🏛️', bg: 'linear-gradient(135deg,#f6a768,#d9570d)' },
-    { name: 'Sidi Bou Saïd', emoji: '🏘️', bg: 'linear-gradient(135deg,#4f8fe0,#0b2a6f)' },
-    { name: 'Djerba', emoji: '🏝️', bg: 'linear-gradient(135deg,#4fd1c5,#1e7f8c)' },
-    { name: 'Douz', emoji: '🐪', bg: 'linear-gradient(135deg,#f2c46d,#b9741f)' },
-    { name: 'Hammamet', emoji: '🌊', bg: 'linear-gradient(135deg,#6fb7f2,#2c6fbb)' },
-    { name: 'Aïn Draham', emoji: '🌲', bg: 'linear-gradient(135deg,#6cc08b,#1f6b45)' },
+  readonly atouts = [
+    { icone: '🏕️', titre: 'Camp entre les dunes', description: "Un emplacement calme à Sabria, loin de l’agitation, facilement accessible en voiture normale. Le silence du Sahara à portée de volant." },
+    { icone: '🥘', titre: 'Saveurs tunisiennes', description: 'Dîner traditionnel, pain de sable cuit dans les braises et moments partagés autour du feu sous un ciel étoilé exceptionnel.' },
+    { icone: '🌅', titre: 'Activités à votre rythme', description: 'Coucher de soleil dans les dunes, quad, dromadaire, excursion 4×4, sandboarding ou simple contemplation — vous choisissez.' },
+    { icone: '🛡️', titre: 'Réservation sécurisée', description: 'Réservez via GetYourGuide avec garantie de remboursement, ou directement par WhatsApp pour un programme sur mesure.' },
+    { icone: '👨‍👩‍👧', titre: 'Pour tous les voyageurs', description: 'Familles, couples, groupes d’amis ou voyageurs solos. Nous adaptons le programme à chaque profil et chaque budget.' },
+    { icone: '📍', titre: 'Équipe locale expérimentée', description: 'Guides, chauffeurs et personnel du camp connaissent le désert depuis des années. Votre sécurité et votre confort sont notre priorité.' },
   ];
-
-  /** Nombre réel de publications par destination. */
-  readonly destinations = computed(() => this.regions.map((r) => ({ ...r, count: this.cartes().filter((c) => correspond(c, r.name)).length })));
-
   steps = [
     { title: 'Choisissez', text: 'Parcourez des centaines d’activités et de circuits proposés par des professionnels locaux.' },
     { title: 'Réservez', text: 'Réservez en quelques clics avec un paiement 100 % sécurisé et une confirmation immédiate.' },

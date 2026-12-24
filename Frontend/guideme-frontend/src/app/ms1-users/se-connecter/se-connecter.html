@@ -2,19 +2,30 @@
   <div class="shell">
     <aside class="visual">
       <div class="welcome">
-        <h1>Bienvenue sur<br /><em>Guidini</em></h1>
-        <p>Explorez la Tunisie,<br />réservez vos expériences<br />et vivez des moments uniques !</p>
+        <h2>La Tunisie, de la médina au désert</h2>
+        <p>Réservez vos activités et circuits auprès de professionnels locaux.</p>
       </div>
     </aside>
 
-    <div class="card">
-      <div class="tabs">
-        <a routerLink="/login" class="active">Se connecter</a>
-        <a routerLink="/register" >S’inscrire</a>
-      </div>
+    <div class="panel">
+      <h1>Connexion à Guidini</h1>
+      <p class="intro">Retrouvez votre espace personnel.</p>
 
-      <p class="intro">Vous allez être redirigé vers la page de connexion sécurisée Guidini.</p>
-      <button type="button" class="primary" (click)="seConnecter()">Se connecter</button>
+      <ul class="points">
+        @for (point of points; track point) {
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            {{ point }}
+          </li>
+        }
+      </ul>
+
+      <button type="button" class="primary" (click)="seConnecter()">
+        Se connecter
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
+
+      <p class="signup">Pas encore de compte ? <a routerLink="/register">Créer un compte</a></p>
     </div>
   </div>
 </section>

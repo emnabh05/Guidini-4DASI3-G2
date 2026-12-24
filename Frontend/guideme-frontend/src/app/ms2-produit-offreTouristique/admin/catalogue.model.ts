@@ -27,6 +27,7 @@ export interface Produit {
   lieuArrivee?: string;
   dureeMinutes?: number | null;
   dureeJours?: number | null;
+  datePrevue?: string | null; // "yyyy-MM-dd"
   distanceKm?: number | null;
   transport?: string;
   niveauDifficulte?: string;

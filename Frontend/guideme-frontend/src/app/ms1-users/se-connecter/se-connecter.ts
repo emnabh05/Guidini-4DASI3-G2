@@ -13,6 +13,12 @@ export class SeConnecter {
   private readonly router = inject(Router);
   private readonly session = inject(Session);
 
+  readonly points = [
+    'Suivez vos réservations et vos paiements',
+    'Échangez avec la communauté de voyageurs',
+    'Accès dédié aux agences, guides et chauffeurs',
+  ];
+
   constructor() {
     // Déjà connecté (retour de Keycloak ou session SSO) : direction l'espace du rôle.
     const utilisateur = this.session.connecte();
