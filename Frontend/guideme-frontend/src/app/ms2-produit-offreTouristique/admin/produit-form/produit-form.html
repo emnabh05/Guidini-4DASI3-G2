@@ -282,11 +282,11 @@
             <input class="input" [(ngModel)]="p.imagePrincipale" name="img" placeholder="… ou collez l’URL d’une image" />
           </div>
           <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px">
-            <input #fichier type="file" accept="image/*" hidden (change)="importer(fichier)" />
+            <input #fichier type="file" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif" hidden (change)="importer(fichier)" />
             <button type="button" class="btn blue" [disabled]="envoi()" (click)="fichier.click()">
               <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg> {{ envoi() ? 'Envoi en cours…' : 'Importer une image' }}
             </button>
-            <small>Les grandes photos sont réduites automatiquement.</small>
+            <small>JPG, JPEG, PNG, WebP, GIF, BMP ou AVIF. Les grandes photos sont réduites automatiquement.</small>
           </div>
           @if (erreurImage(); as message) { <small role="alert" style="color: #d93025">{{ message }}</small> }
         </div>

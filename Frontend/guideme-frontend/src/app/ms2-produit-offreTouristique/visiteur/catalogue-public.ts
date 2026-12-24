@@ -23,6 +23,8 @@ export interface Carte {
   langues: string[];
   dateDebut?: string;
   dateFin?: string;
+  /** Circuit : le premier lieu de chaque jour. */
+  etapes?: { jour: number; lieu: string }[];
 }
 
 export const THEMES = [
@@ -69,6 +71,8 @@ export function carteProduit(p: Produit): Carte {
     capacite: p.capaciteMax ?? null,
     difficultes: p.niveauDifficulte ? [p.niveauDifficulte] : [],
     langues: langues(p),
+    etapes: [...new Map([...(p.etapes ?? [])].sort((a, b) => b.numeroJour - a.numeroJour || b.ordre - a.ordre)
+      .map((e) => [e.numeroJour, { jour: e.numeroJour, lieu: e.lieu }])).values()].reverse(),
   };
 }
 

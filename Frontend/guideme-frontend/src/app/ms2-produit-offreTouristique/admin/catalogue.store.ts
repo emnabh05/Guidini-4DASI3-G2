@@ -288,6 +288,10 @@ const nomDe = nomProprietaire;
 
 const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
 
+/** Les photos envoyées sont servies par la passerelle, quelle que soit l'adresse enregistrée. */
+const adresseImage = (url: string | null | undefined) =>
+  (url ?? '').replace(/^https?:\/\/[^/]+(?=\/images\/)/, MS2_URL.replace(/\/api$/, ''));
+
 export function versProduit(p: ProduitApi): Produit {
   const vide = {
     titre: '', description: '', destination: '', sousCategorie: '', adresse: '', pointRendezVous: '', lieuDepart: '', lieuArrivee: '',
@@ -296,7 +300,7 @@ export function versProduit(p: ProduitApi): Produit {
     capaciteMin: null, capaciteMax: null, ageMinimum: null, accessiblePMR: false,
   };
   return {
-    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId),
+    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId), imagePrincipale: adresseImage(p.imagePrincipale),
     etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '' })),
   };
 }

@@ -24,15 +24,13 @@ export class ProduitForm {
   readonly difficultes = DIFFICULTES;
   readonly dureeLabel = dureeLabel;
   readonly statutLabel = statutLabel;
-  readonly images = ['/img/carthage.jpg', '/img/sahara.jpg', '/img/sidi.jpg', '/img/aindraham.jpg'];
   /** Photo en cours d'envoi, et message si elle est refusée. */
   readonly envoi = signal(false);
   readonly erreurImage = signal<string | null>(null);
 
-  /** Les photos proposées, plus celle du produit si elle vient d'ailleurs. */
+  /** Seulement la photo de ce produit. */
   get vignettes() {
-    const choisie = this.p.imagePrincipale;
-    return choisie && !this.images.includes(choisie) ? [...this.images, choisie] : this.images;
+    return this.p.imagePrincipale ? [this.p.imagePrincipale] : [];
   }
 
   async importer(champ: HTMLInputElement) {

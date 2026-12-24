@@ -23,9 +23,6 @@ export class Touriste {
   @HostListener('window:resize') onResize() { this.zoom.set(window.innerWidth / 1672); }
 
   destination = '';
-  date = '';
-  travelers: number | null = null;
-  dateType = 'text';
   activeCat = signal<string | null>(null);
   favorites = signal<Set<string>>(new Set());
 
@@ -89,7 +86,7 @@ export class Touriste {
 
   search() {
     this.router.navigate(['/touriste/catalogue'], {
-      queryParams: { q: this.destination.trim() || null, date: this.date || null, voyageurs: this.travelers || null, ...this.filtresCatalogue },
+      queryParams: { q: this.destination.trim() || null, ...this.filtresCatalogue },
     });
   }
 }

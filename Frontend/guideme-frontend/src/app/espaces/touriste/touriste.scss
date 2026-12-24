@@ -4,20 +4,18 @@
 svg { flex: none; }
 
 /* ===== Hero : 75 → 390 ===== */
-.hero { position: absolute; left: 0; top: 75px; width: 1672px; height: 315px; background: url('/touriste/hero.jpg') center / 100% 100% no-repeat; z-index: 1; }
+.hero { position: absolute; left: 0; top: 75px; width: 1672px; height: 315px; background: linear-gradient(90deg, rgba(20,10,40,.78), rgba(20,10,40,.45) 30%, transparent 52%), url('/touriste/hero-desert.jpg') center / cover no-repeat; z-index: 1; }
 .hero-text { position: absolute; left: 95px; top: 0; color: #0b2a6f;
   h1 { position: absolute; left: 0; top: 37px; font-size: 45px; font-weight: 700; letter-spacing: -1px; word-spacing: 1px; line-height: 1; white-space: nowrap;
     .l1 { position: absolute; left: 0; top: 0; } .l2 { position: absolute; left: 0; top: 48px; }
     em { position: absolute; left: 266px; top: -26px; font-family: 'Caveat', cursive; font-style: normal; font-weight: 700; color: #f26a1b; font-size: 80px; word-spacing: 0; letter-spacing: 0; transform: rotate(-4deg); transform-origin: left bottom; } }
   p { position: absolute; left: 0; top: 138px; width: 520px; margin: 0; font-size: 16.1px; line-height: 23px; font-weight: 500; color: #0b2a6f; } }
 
-.search { position: absolute; left: 368px; top: 203px; width: 929px; height: 57px; background: #fff; border-radius: 999px; box-shadow: 0 8px 28px rgba(11,42,111,.16); }
+.search { position: absolute; left: 517px; top: 203px; width: 640px; height: 57px; background: #fff; border-radius: 999px; box-shadow: 0 8px 28px rgba(11,42,111,.16); }
 .fld { position: absolute; top: 0; height: 57px; display: flex; align-items: center; color: #0b2a6f;
   svg { width: 24px; height: 24px; } input { border: 0; outline: 0; background: none; font: inherit; font-size: 15.3px; font-weight: 500; color: #0b2a6f; min-width: 0; &::placeholder { color: #0b2a6f; opacity: .9; } }
-  &.dest { left: 22px; width: 300px; gap: 10px; input { width: 260px; } }
-  &.date { left: 353px; width: 150px; gap: 12px; &::before { content: ''; position: absolute; left: -26px; top: 14px; height: 29px; width: 1px; background: #e3e9f4; } input { width: 100px; } }
-  &.trav { left: 538px; width: 160px; gap: 12px; &::before { content: ''; position: absolute; left: -30px; top: 14px; height: 29px; width: 1px; background: #e3e9f4; } input { width: 130px; } } }
-.go { position: absolute; left: 740px; top: 6px; width: 179px; height: 45px; display: flex; align-items: center; justify-content: center; gap: 11px; border: 0; border-radius: 999px;
+  &.dest { left: 26px; width: 410px; gap: 12px; input { width: 370px; } } }
+.go { position: absolute; left: 455px; top: 6px; width: 179px; height: 45px; display: flex; align-items: center; justify-content: center; gap: 11px; border: 0; border-radius: 999px;
   background: linear-gradient(180deg, #ff9a2e, #f26a1b); color: #fff; font-weight: 600; font-size: 17.5px; box-shadow: 0 4px 12px rgba(242,106,27,.4); transition: filter .2s;
   svg { width: 22px; height: 22px; } &:hover { filter: brightness(1.07); } }
 
@@ -86,3 +84,8 @@ svg { flex: none; }
 /* Cartes reliées au catalogue MS2 : cliquables vers la fiche. */
 .card { cursor: pointer; }
 .card h3 a { color: inherit; text-decoration: none; }
+
+/* Bannière désert : titre clair sur le voile sombre. */
+.hero .hero-text { color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.55);
+  p { color: #fff; }
+  h1 em { color: #ffa24d; } }
