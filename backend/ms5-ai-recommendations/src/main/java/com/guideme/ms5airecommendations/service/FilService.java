@@ -30,10 +30,12 @@ public class FilService {
     private final InteretsTouristeRepository interets;
     private final InteractionRepository interactions;
     private final RecommandationRepository recommandations;
+    private final PromotionService promotions;
 
     public FilService(ProduitClient produits, ProfilTouristeClient profils, MoteurFil moteur,
             CentreInteretService centres, InteretsTouristeRepository interets, InteractionRepository interactions,
-            RecommandationRepository recommandations) {
+            RecommandationRepository recommandations,
+            PromotionService promotions) {
         this.produits = produits;
         this.profils = profils;
         this.moteur = moteur;
@@ -41,6 +43,7 @@ public class FilService {
         this.interets = interets;
         this.interactions = interactions;
         this.recommandations = recommandations;
+        this.promotions = promotions;
     }
 
     public ProfilInterets choisir(Long idTouriste, Set<String> themes) {
@@ -83,7 +86,8 @@ public class FilService {
     /** Compose le fil et le garde dans l'historique des recommandations. */
     public Recommandation generer(Long idTouriste, int limite) {
         Map<String, Double> scores = scores(idTouriste, choisis(idTouriste));
-        List<LigneRecommandation> fil = moteur.composer(catalogue(), centres.lister(), scores, limite, new Random());
+        List<LigneRecommandation> fil = moteur.composer(catalogue(), centres.lister(), scores,
+                promotions.remisesEnCours(), limite, new Random());
         String themes = scores.keySet().stream().collect(Collectors.joining(", "));
         return recommandations.save(new Recommandation(idTouriste, null, null, null,
                 themes.isEmpty() ? null : themes, fil));

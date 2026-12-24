@@ -47,9 +47,10 @@
       @for (e of filtered; track e.id) {
         <article class="card" (click)="ouvrir(e)">
           <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null">
-            <button class="fav" type="button" aria-label="Favori" [class.on]="favorites().has(e.titre)" (click)="$event.stopPropagation(); toggleFav(e.titre)">
+            <button class="fav" type="button" aria-label="Favori" [class.on]="favorites().has(e.titre)" (click)="$event.stopPropagation(); aimer(e)">
               <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" [attr.fill]="favorites().has(e.titre) ? 'currentColor' : 'none'"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z" /></svg>
             </button>
+            @if (raison(e); as r) { <span class="why" [title]="r">{{ r }}</span> }
             <h3><a [routerLink]="'/touriste' + e.lien.join('/')" (click)="$event.stopPropagation()">{{ e.titre }}</a></h3>
           </div>
           <div class="meta">

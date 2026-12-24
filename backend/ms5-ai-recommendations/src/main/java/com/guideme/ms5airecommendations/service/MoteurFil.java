@@ -6,6 +6,7 @@ import com.guideme.ms5airecommendations.domain.Interaction;
 import com.guideme.ms5airecommendations.domain.LigneRecommandation;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -20,6 +21,8 @@ public class MoteurFil {
     static final double POIDS_INTERET_CHOISI = 5;
     static final double DEMI_VIE_JOURS = 7;
     private static final int UNE_DECOUVERTE_SUR = 5;
+    /** Points ajoutes au classement d'un produit en promotion, parmi ceux qui interessent le touriste. */
+    private static final int BONUS_PROMO = 20;
 
     /** Codes des centres d'interet dont un mot-cle apparait dans le texte. */
     public Set<String> themesDuTexte(String texte, List<CentreInteret> centres) {
@@ -56,6 +59,11 @@ public class MoteurFil {
 
     public List<LigneRecommandation> composer(List<ProduitDto> produits, List<CentreInteret> centres,
             Map<String, Double> scores, int limite, Random hasard) {
+        return composer(produits, centres, scores, Map.of(), limite, hasard);
+    }
+
+    public List<LigneRecommandation> composer(List<ProduitDto> produits, List<CentreInteret> centres,
+            Map<String, Double> scores, Map<Long, Integer> remises, int limite, Random hasard) {
         // Melange avant le tri stable : a score egal, l'ordre change d'un appel a l'autre.
         List<ProduitDto> melanges = new ArrayList<>(produits);
         Collections.shuffle(melanges, hasard);
@@ -69,13 +77,14 @@ public class MoteurFil {
                     .max(Comparator.comparing(scores::get))
                     .orElse(null);
             if (meilleur == null || maximum <= 0) {
-                autres.add(ligne(p, 0, "Découverte"));
+                autres.add(ligne(p, 0, avecPromo("Découverte", p, remises)));
             } else {
                 int score = (int) Math.round(100 * scores.get(meilleur) / maximum);
-                proches.add(ligne(p, score, "Selon votre intérêt : " + meilleur));
+                proches.add(ligne(p, score, avecPromo("Selon votre intérêt : " + meilleur, p, remises)));
             }
         }
-        proches.sort(Comparator.comparingInt(LigneRecommandation::score).reversed());
+        proches.sort(Comparator.<LigneRecommandation>comparingInt(
+                l -> l.score() + (remises.containsKey(l.idProduit()) ? BONUS_PROMO : 0)).reversed());
 
         int reservees = Math.min(limite / UNE_DECOUVERTE_SUR, autres.size());
         int personnalisees = Math.min(limite - reservees, proches.size());
@@ -89,6 +98,20 @@ public class MoteurFil {
             fil.add(position, complement.get(i));
         }
         return fil;
+    }
+
+    private static String avecPromo(String raison, ProduitDto p, Map<Long, Integer> remises) {
+        Integer remise = remises.get(p.idProduit());
+        if (remise == null) {
+            return raison;
+        }
+        String promo = raison + " ; Promo -" + remise + " %";
+        if (p.prixAdulte() == null) {
+            return promo;
+        }
+        BigDecimal reduit = p.prixAdulte().multiply(BigDecimal.valueOf(100 - remise)).movePointLeft(2);
+        return promo + " : " + reduit.stripTrailingZeros().toPlainString() + " DT au lieu de "
+                + p.prixAdulte().stripTrailingZeros().toPlainString();
     }
 
     private static LigneRecommandation ligne(ProduitDto p, int score, String raison) {
