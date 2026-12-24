@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { CatalogueStore, trierEtapes, validerProduit } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { CategorieProduit, DIFFICULTES, EtapeCircuit, LANGUES, Produit, dureeLabel, statutLabel } from '../catalogue.model';
+import { CarteLieux, PointCarte, Position } from '../../carte/carte-lieux';
 import { reduireImage } from './reduire-image';
 
 /** Création (/produits/nouveau?categorie=) et modification (/produits/:id/modifier) d'une activité ou d'un circuit. */
 @Component({
   selector: 'app-produit-form',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CarteLieux],
   templateUrl: './produit-form.html',
   styleUrl: './produit-form.scss',
 })
@@ -163,6 +164,7 @@ export class ProduitForm {
   }
 
   supprimerEtape(e: EtapeCircuit) {
+    if (this.cible === e) this.cible = null;
     this.p.etapes = this.p.etapes.filter((x) => x !== e);
     this.renumeroter(e.numeroJour);
     this.etape = this.etapeVide(this.etape.numeroJour);
@@ -178,6 +180,36 @@ export class ProduitForm {
 
   private renumeroter(jour: number) {
     this.etapesDuJour(jour).forEach((e, i) => (e.ordre = i + 1));
+  }
+
+  // ----- Points sur la carte -----
+  /** Étape déjà ajoutée dont on place le point ; sinon le clic vise la prochaine étape. */
+  cible: EtapeCircuit | null = null;
+
+  get pointActivite(): PointCarte[] {
+    const { latitude, longitude } = this.p;
+    return latitude == null || longitude == null ? [] : [{ latitude, longitude, titre: this.p.pointRendezVous || this.p.titre || 'Activité' }];
+  }
+
+  placerActivite(position: Position | null) {
+    this.p.latitude = position?.latitude ?? null;
+    this.p.longitude = position?.longitude ?? null;
+  }
+
+  get pointsEtapes(): PointCarte[] {
+    const etapes = [...trierEtapes(this.p.etapes), ...(this.etape.latitude != null ? [this.etape] : [])];
+    return etapes.filter((e) => e.latitude != null && e.longitude != null)
+      .map((e) => ({ latitude: e.latitude!, longitude: e.longitude!, titre: e.lieu || 'Nouvelle étape', sousTitre: `Jour ${e.numeroJour}` }));
+  }
+
+  viser(e: EtapeCircuit) {
+    this.cible = this.cible === e ? null : e;
+  }
+
+  placerEtape(position: Position | null) {
+    const e = this.cible ?? this.etape;
+    e.latitude = position?.latitude ?? null;
+    e.longitude = position?.longitude ?? null;
   }
 
   // ----- Enregistrement -----

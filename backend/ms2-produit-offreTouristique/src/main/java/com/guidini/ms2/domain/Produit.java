@@ -33,6 +33,11 @@ public class Produit {
 
     private String pointRendezVous;
 
+    /** Point exact sur la carte (activite). Les deux sont renseignes, ou aucun. */
+    private Double latitude;
+
+    private Double longitude;
+
     private String lieuDepart;
 
     private String lieuArrivee;
@@ -450,6 +455,22 @@ public class Produit {
     @PreUpdate
     protected void avantModification() {
         updatedAt = LocalDateTime.now();
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 }
 

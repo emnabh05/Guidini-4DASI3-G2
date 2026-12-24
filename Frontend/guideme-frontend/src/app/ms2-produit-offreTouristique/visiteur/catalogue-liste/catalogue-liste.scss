@@ -106,3 +106,8 @@ select, .filtres input { width: 100%; border: 1.5px solid #dfe7f5; border-radius
     .filtres { display: none; position: static; &.ouverts { display: flex; } }
   }
 }
+
+/* Page « Offres » : triptyque du désert, assombri seulement derrière le texte. */
+.tete.offres { background-image: url('/img/offres-desert.jpg'); background-position: center; min-height: 440px; box-sizing: border-box;
+  .voile { background: radial-gradient(ellipse 45% 75% at 50% 45%, rgba(20,10,30,.72), rgba(20,10,30,.12)); }
+  h1, p { text-shadow: 0 2px 14px rgba(0,0,0,.75); } }

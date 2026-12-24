@@ -218,6 +218,8 @@ public class ProduitService {
         cible.setDestination(source.getDestination());
         cible.setAdresse(source.getAdresse());
         cible.setPointRendezVous(source.getPointRendezVous());
+        cible.setLatitude(source.getLatitude());
+        cible.setLongitude(source.getLongitude());
         cible.setLieuDepart(source.getLieuDepart());
         cible.setLieuArrivee(source.getLieuArrivee());
         cible.setDureeMinutes(source.getDureeMinutes());

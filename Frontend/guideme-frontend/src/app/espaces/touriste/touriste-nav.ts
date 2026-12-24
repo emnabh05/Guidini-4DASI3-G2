@@ -33,6 +33,6 @@ export class TouristeNav {
     { label: 'Accueil', link: '/touriste', exact: true, paths: ['M3 11l9-8 9 8', 'M5 10v11h5v-7h4v7h5V10'] },
     { label: 'Produits', link: '/touriste/catalogue', query: { type: 'PRODUIT' }, exact: true, paths: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'] },
     { label: 'Offres', link: '/touriste/catalogue', query: { type: 'OFFRE' }, exact: true, paths: ['M3 12V4h8l10 10-8 8z', 'M7.5 8.5h.01'] },
-    { label: 'Communauté', link: '/touriste', paths: ['M9 11a3 3 0 100-6 3 3 0 000 6', 'M3 20c0-5 12-5 12 0', 'M17 11a3 3 0 100-6', 'M18 14c3 .5 4 3 4 6'] },
+    { label: 'Communauté', link: '/touriste/communaute', exact: true, paths: ['M9 11a3 3 0 100-6 3 3 0 000 6', 'M3 20c0-5 12-5 12 0', 'M17 11a3 3 0 100-6', 'M18 14c3 .5 4 3 4 6'] },
   ];
 }

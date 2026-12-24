@@ -84,6 +84,12 @@
               placeholder="Ex : Devant l’entrée des thermes d’Antonin, 9h00" />
             <span class="hint">Où les participants retrouvent le guide au début de l’activité.</span>
           </div>
+          <div class="field">
+            <span class="lbl">Emplacement exact sur la carte</span>
+            <app-carte-lieux [points]="pointActivite" [modifiable]="!verrouille" (choisir)="placerActivite($event)" />
+            <span class="hint">{{ p.latitude != null ? 'Point placé. Cliquez ailleurs pour le déplacer.' : 'Zoomez puis cliquez sur la carte : les touristes verront ce point.' }}</span>
+            @if (p.latitude != null) { <button type="button" class="btn sm" (click)="placerActivite(null)">Retirer le point</button> }
+          </div>
         }
         <div class="field">
           <label for="desc">Description <em>*</em></label>
@@ -210,6 +216,7 @@
                       @if (e.description) { <p>{{ e.description }}</p> }
                     </div>
                     <div class="step-act">
+                      <button type="button" class="btn sm" [class.blue]="cible === e" [attr.aria-pressed]="cible === e" (click)="viser(e)">📍 {{ e.latitude != null ? 'Placée' : 'Placer' }}</button>
                       <button type="button" class="btn sm icon" (click)="deplacerEtape(e, -1)" [disabled]="first" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
                       <button type="button" class="btn sm icon" (click)="deplacerEtape(e, 1)" [disabled]="last" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
                       <button type="button" class="btn sm icon danger" (click)="supprimerEtape(e)" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
@@ -220,6 +227,21 @@
                 }
               </div>
             }
+          </div>
+
+          <div class="field mb">
+            <span class="lbl">Carte du circuit</span>
+            <p class="hint" role="status">
+              @if (cible) {
+                Cliquez sur la carte pour placer « {{ cible.lieu }} ».
+                <button type="button" class="btn sm" (click)="viser(cible)">Terminé</button>
+                @if (cible.latitude != null) { <button type="button" class="btn sm" (click)="placerEtape(null)">Retirer le point</button> }
+              } @else {
+                Cliquez sur la carte pour placer la nouvelle étape, ou sur « 📍 » d’une étape pour placer la sienne.
+                @if (etape.latitude != null) { <b>Nouvelle étape placée ✓</b> }
+              }
+            </p>
+            <app-carte-lieux [points]="pointsEtapes" [relier]="true" [modifiable]="!verrouille" (choisir)="placerEtape($event)" />
           </div>
 
           <div class="add-step">

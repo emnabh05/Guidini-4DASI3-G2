@@ -8,6 +8,8 @@ export interface EtapeCircuit {
   numeroJour: number;
   ordre: number;
   lieu: string;
+  latitude?: number | null;
+  longitude?: number | null;
   heureDebut?: string; // "HH:mm"
   heureFin?: string;
   distanceKm?: number | null;
@@ -23,6 +25,8 @@ export interface Produit {
   destination: string;
   adresse?: string;
   pointRendezVous?: string;
+  latitude?: number | null; // point exact d’une activité
+  longitude?: number | null;
   lieuDepart?: string;
   lieuArrivee?: string;
   dureeMinutes?: number | null;

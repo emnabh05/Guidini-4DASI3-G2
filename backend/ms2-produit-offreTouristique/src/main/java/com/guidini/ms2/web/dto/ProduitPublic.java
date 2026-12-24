@@ -39,7 +39,9 @@ public record ProduitPublic(
     String equipement,
     String imagePrincipale,
     String videoUrl,
-    List<EtapeCircuitPublic> etapes
+    List<EtapeCircuitPublic> etapes,
+    Double latitude,
+    Double longitude
 ) {
     public static ProduitPublic de(Produit source) {
         return new ProduitPublic(
@@ -75,6 +77,8 @@ public record ProduitPublic(
             source.getEquipement(),
             source.getImagePrincipale(),
             source.getVideoUrl(),
-            source.getCategorie() == CategorieProduit.CIRCUIT ? source.getEtapes().stream().map(EtapeCircuitPublic::de).toList() : List.of());
+            source.getCategorie() == CategorieProduit.CIRCUIT ? source.getEtapes().stream().map(EtapeCircuitPublic::de).toList() : List.of(),
+            source.getLatitude(),
+            source.getLongitude());
     }
 }

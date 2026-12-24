@@ -63,6 +63,7 @@ final class ValidationMetier {
                 || p.getCapaciteMin() <= p.getCapaciteMax(), "Capacites incoherentes.");
         exiger(p.getAgeMinimum() == null || p.getAgeMinimum() >= 0, "Age minimum invalide.");
         distance(p.getDistanceKm());
+        position(p.getLatitude(), p.getLongitude());
         if (publication) {
             texte(p.getTitre(), "Titre");
             texte(p.getDescription(), "Description");
@@ -104,6 +105,12 @@ final class ValidationMetier {
         exiger(valeur == null || (Double.isFinite(valeur) && valeur >= 0), "Distance invalide.");
     }
 
+    /** Point sur la carte facultatif, mais jamais a moitie renseigne. */
+    static void position(Double latitude, Double longitude) {
+        exiger((latitude == null) == (longitude == null), "Position incomplete : latitude et longitude vont ensemble.");
+        exiger(latitude == null || (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180), "Position invalide.");
+    }
+
     static void etape(EtapeCircuit e, Produit p) {
         exiger(e != null, "Etape obligatoire.");
         exiger(p.getCategorie() == CategorieProduit.CIRCUIT, "Le produit doit etre un circuit.");
@@ -113,6 +120,7 @@ final class ValidationMetier {
                 "Le jour depasse la duree du circuit.");
         texte(e.getLieu(), "Lieu");
         distance(e.getDistanceKm());
+        position(e.getLatitude(), e.getLongitude());
         exiger(e.getHeureDebut() == null || e.getHeureFin() == null
                 || e.getHeureFin().isAfter(e.getHeureDebut()), "Horaires incoherents.");
     }

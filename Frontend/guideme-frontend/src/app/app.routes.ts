@@ -38,6 +38,11 @@ export const routes: Routes = [
     component: TouristeShell,
     children: [{ path: '', component: MesReservations, title: 'Mes réservations · Guidini' }],
   },
+  {
+    path: 'touriste/communaute',
+    component: TouristeShell,
+    children: [{ path: '', component: Communaute, title: 'Communauté · Guidini' }],
+  },
   { path: 'login', component: SeConnecter },
   { path: 'register', component: Signup },
   { path: 'signup', component: Signup },

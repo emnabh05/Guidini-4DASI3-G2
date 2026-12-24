@@ -1,12 +1,12 @@
 @if (type() === 'PRODUIT') {
   <app-banniere-produits [(q)]="q" [(theme)]="theme" (rechercher)="voirResultats()" />
 } @else {
-  <header class="tete">
+  <header class="tete" [class.offres]="type() === 'OFFRE'">
     <div class="voile"></div>
     <div class="in">
       <span class="sur">Catalogue Guidini</span>
-      <h1>Explorez la Tunisie</h1>
-      <p>Activités, circuits et offres proposés par des professionnels vérifiés.</p>
+      <h1>{{ type() === 'OFFRE' ? 'Nos offres' : 'Explorez la Tunisie' }}</h1>
+      <p>{{ type() === 'OFFRE' ? 'Des formules avantageuses proposées' : 'Activités, circuits et offres proposés' }} par des professionnels vérifiés.</p>
       <label class="recherche">
         <span class="sr">Destination ou mot-clé</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -16,11 +16,13 @@
   </header>
 }
 
-<div class="onglets" role="group" aria-label="Type">
-  @for (t of types; track t.cle) {
-    <button type="button" [class.on]="type() === t.cle" [attr.aria-pressed]="type() === t.cle" (click)="type.set(t.cle)">{{ t.label }}</button>
-  }
-</div>
+@if (type() !== 'OFFRE') {
+  <div class="onglets" role="group" aria-label="Type">
+    @for (t of types; track t.cle) {
+      <button type="button" [class.on]="type() === t.cle" [attr.aria-pressed]="type() === t.cle" (click)="type.set(t.cle)">{{ t.label }}</button>
+    }
+  </div>
+}
 
 <div class="corps">
   @if (type() === 'PRODUIT') {

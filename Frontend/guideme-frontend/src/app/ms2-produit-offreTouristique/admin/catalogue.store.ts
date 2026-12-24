@@ -321,7 +321,7 @@ function corpsProduit(p: Produit) {
     datePrevue: p.datePrevue || null,
     etapes: trierEtapes(etapes).map((e) => ({
       numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
-      distanceKm: e.distanceKm ?? null, description: e.description ?? null,
+      distanceKm: e.distanceKm ?? null, description: e.description ?? null, latitude: e.latitude ?? null, longitude: e.longitude ?? null,
     })),
   };
 }
@@ -331,6 +331,7 @@ function corpsEtape(e: EtapeCircuit) {
   return {
     numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu.trim(), heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
     distanceKm: e.distanceKm ?? null, description: e.description || null,
+    latitude: e.latitude ?? null, longitude: e.longitude ?? null,
   };
 }
 
