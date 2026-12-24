@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { Session } from '../session';
 
 @Component({
   selector: 'app-signup',
@@ -13,6 +14,7 @@ export class Signup {
   private router = inject(Router);
   private http = inject(HttpClient);
   private cdr = inject(ChangeDetectorRef);
+    private readonly session = inject(Session);   
 
   erreur = '';
   envoi = false;
@@ -80,7 +82,9 @@ export class Signup {
         } };
     }
   }
-
+  loginGoogle() {
+    this.session.loginGoogle();
+  }
   onSubmit(f: NgForm) {
     this.submitted = true;
     this.message = '';

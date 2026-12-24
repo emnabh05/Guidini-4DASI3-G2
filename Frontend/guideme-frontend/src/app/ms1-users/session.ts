@@ -106,6 +106,13 @@ export class Session {
       void this.router.navigateByUrl('/login');
     }
   }
+  loginGoogle() {
+    return this.keycloak.login({
+      idpHint: 'google',
+      redirectUri: window.location.origin + '/',
+    });
+  }
+
 
   private async rafraichir(secondes: number) {
     if (!this.keycloak.authenticated) return;
