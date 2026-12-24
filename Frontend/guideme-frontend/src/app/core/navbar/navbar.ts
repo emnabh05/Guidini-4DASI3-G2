@@ -1,5 +1,6 @@
-import { Component, HostListener, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NOMS, Session } from '../../ms1-users/session';
 
 interface NavItem { label: string; children: { label: string; link: string; fragment?: string }[]; }
 
@@ -14,6 +15,28 @@ export class Navbar {
   menuOpen = signal(false);
   openIndex = signal<number | null>(null);
 
+    readonly session = inject(Session);
+
+  nomAffiche(): string {
+    const u = this.session.utilisateur();
+    return u ? (u.nom || NOMS[u.id] || 'Mon compte') : '';
+  }
+
+  initiale(): string {
+    return this.nomAffiche().charAt(0).toUpperCase();
+  }
+
+  /** Espace du rôle (admin, touriste, prestataire). */
+  espace(): string {
+    const u = this.session.utilisateur();
+    return u ? this.session.redirectionPour(u.roleReel ?? u.role) : '/';
+  }
+
+  deconnecter() {
+    this.close();
+    this.session.logout();
+  }
+  
   items: NavItem[] = [
     { label: 'The Camp', children: [
       { label: 'Notre histoire', link: '/the-camp', fragment: 'notre-histoire' },

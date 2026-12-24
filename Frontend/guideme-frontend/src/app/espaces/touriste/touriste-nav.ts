@@ -18,6 +18,7 @@ export class TouristeNav {
     if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);
   }
 
+ 
   /** Identité du compte connecté (jeton Keycloak). */
   get user() {
     const u = this.session.utilisateur();

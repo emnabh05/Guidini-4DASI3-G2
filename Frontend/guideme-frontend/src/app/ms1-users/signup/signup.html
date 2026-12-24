@@ -78,16 +78,86 @@
             </button>
           </div>
         </div>
+        @if (form.role === 'touriste') {
+          <h3 class="sub">Vos préférences de voyage <small>(optionnel)</small></h3>
+          <div class="grid">
+            <div class="field">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>
+              <input name="pays" aria-label="Pays de résidence" placeholder="Pays de résidence" maxlength="100" [(ngModel)]="form.pays" />
+            </div>
+            <div class="field">
+              <svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 3-3 6-6 8M13 21l4-10 4 10M14.5 18h5" /></svg>
+              <select name="langue" class="wide" aria-label="Langue préférée" [(ngModel)]="form.langue">
+                @for (l of languesDispo; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
+              </select>
+            </div>
+          </div>
+          <div class="chips" role="group" aria-label="Centres d'intérêt">
+            @for (i of interetsDispo; track i) {
+              <button type="button" class="chip" [class.on]="form.interets.includes(i)" [attr.aria-pressed]="form.interets.includes(i)" (click)="basculer(form.interets, i)">{{ i }}</button>
+            }
+          </div>
+        }
 
+        @if (form.role === 'prestataire') {
+          <h3 class="sub">Votre agence</h3>
+          <div class="grid">
+            <div class="field span2" [class.err]="submitted && agenceInvalide">
+              <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" /></svg>
+              <input name="raisonSociale" aria-label="Raison sociale" placeholder="Raison sociale de l’agence *" maxlength="255" [(ngModel)]="form.raisonSociale" required />
+            </div>
+            <div class="field">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h4M7 14h6" /></svg>
+              <input name="matriculeFiscal" aria-label="Matricule fiscal" placeholder="Matricule fiscal" maxlength="50" [(ngModel)]="form.matriculeFiscal" />
+            </div>
+            <div class="field">
+              <svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+              <input name="adresse" aria-label="Adresse" placeholder="Adresse de l’agence" maxlength="255" [(ngModel)]="form.adresse" />
+            </div>
+            <div class="field area span2">
+              <svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9" /></svg>
+              <textarea name="descriptionAgence" aria-label="Description" placeholder="Présentez votre agence (services, régions...)" maxlength="2000" [(ngModel)]="form.descriptionAgence"></textarea>
+            </div>
+          </div>
+        }
+
+        @if (estProfessionnel) {
+          <h3 class="sub">{{ form.role === 'guide' ? 'Votre profil de guide' : 'Votre profil de chauffeur' }} <small>(optionnel)</small></h3>
+          <div class="grid">
+            <div class="field">
+              <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5h6v2M3 13h18" /></svg>
+              <input name="experienceAns" type="number" min="0" max="60" aria-label="Années d'expérience" placeholder="Années d’expérience" [(ngModel)]="form.experienceAns" />
+            </div>
+            <div class="field">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+              <select name="disponibilite" class="wide" aria-label="Disponibilité" [(ngModel)]="form.disponibilite">
+                <option value="DISPONIBLE">Disponible</option>
+                <option value="INDISPONIBLE">Indisponible</option>
+              </select>
+            </div>
+            <div class="chips span2" role="group" aria-label="Langues parlées">
+              @for (l of languesDispo; track l.code) {
+                <button type="button" class="chip" [class.on]="form.langues.includes(l.code)" [attr.aria-pressed]="form.langues.includes(l.code)" (click)="basculer(form.langues, l.code)">{{ l.label }}</button>
+              }
+            </div>
+            <div class="field area span2">
+              <svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9" /></svg>
+              <textarea name="description" aria-label="Présentation" maxlength="2000" [(ngModel)]="form.description"
+                [placeholder]="form.role === 'guide' ? 'Présentez-vous : régions, spécialités...' : 'Présentez-vous : véhicule, zones desservies...'"></textarea>
+            </div>
+          </div>
+        }
         <label class="check" [class.err]="submitted && !form.terms">
           <input type="checkbox" name="terms" [(ngModel)]="form.terms" />
           <span>J’accepte les <a href="#">Conditions d’utilisation</a> et la <a href="#">Politique de confidentialité</a> <i>*</i></span>
         </label>
 
-        @if (submitted && (fn.invalid || ln.invalid || em.invalid || pw.invalid || !form.terms)) {
+               @if (submitted && (fn.invalid || ln.invalid || em.invalid || pw.invalid || !form.terms)) {
           <p class="error" role="alert">Merci de compléter correctement les champs obligatoires (mot de passe : 8 caractères min.).</p>
         } @else if (submitted && !passwordsMatch) {
           <p class="error" role="alert">Les mots de passe ne correspondent pas.</p>
+        } @else if (submitted && agenceInvalide) {
+          <p class="error" role="alert">La raison sociale de l’agence est obligatoire.</p>
         }
 
         <button type="submit" class="primary">

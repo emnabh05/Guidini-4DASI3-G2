@@ -9,6 +9,7 @@ export interface Utilisateur {
   nom?: string;
   prenom?: string;
   email?: string;
+  roleReel?: string;
 }
 
 /** Noms d'affichage des agences des données de démonstration de MS2. */
@@ -84,6 +85,17 @@ export class Session {
   /** Conserve l'identité du jeton ; un visiteur n'obtient plus aucun espace de démonstration. */
   ouvrirEspace(_url: string) {
     this.synchroniser();
+  }
+    /** Page d'accueil de chaque rôle après la connexion. */
+  redirectionPour(role: string): string {
+    switch (role) {
+      case 'ADMIN': return '/admin';
+      case 'GUIDE':
+      case 'CHAUFFEUR': return '/professionnel';
+      case 'PRESTATAIRE': return '/prestataire';
+      case 'TOURISTE': return '/touriste';
+      default: return '/';
+    }
   }
 
   logout() {

@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
+import com.guideme.ms1users.entity.Role;
 
 import java.util.List;
 
@@ -37,6 +38,9 @@ public class UtilisateurService {
     private static final Logger LOG = LoggerFactory.getLogger(UtilisateurService.class);
 
     private final UtilisateurRepository repository;
+        private final ProfilTouristeService profilTouristeService;
+    private final PrestataireService prestataireService;
+    private final ProfilProfessionnelService profilProfessionnelService;
     private final KeycloakAdminClient keycloak;
     private final AccesUtilisateur acces;
 
@@ -76,9 +80,13 @@ public class UtilisateurService {
         }
         compenserSiEchecMysql(keycloakId);
 
-        // 3) Lien definitif avec le compte Keycloak.
+                // 3) Lien definitif avec le compte Keycloak.
         u.setKeycloakId(keycloakId);
-        return toResponse(repository.save(u), true);
+        Utilisateur sauve = repository.save(u);
+
+        // 4) Profil du role, dans la meme transaction : un echec annule aussi le compte Keycloak (compensation).
+        creerProfilInitial(sauve, req);
+        return toResponse(sauve, true);
     }
 
     @Transactional(readOnly = true)
@@ -165,7 +173,25 @@ public class UtilisateurService {
         }
         return toResponse(sauve, true);
     }
-
+    private void creerProfilInitial(Utilisateur u, UtilisateurRequest req) {
+        Long id = u.getIdUtilisateur();
+        switch (u.getRole()) {
+            case TOURISTE -> {
+                if (req.profilTouriste() != null) profilTouristeService.create(id, req.profilTouriste());
+            }
+            case PRESTATAIRE -> {
+                if (req.prestataire() == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "La raison sociale de l'agence est obligatoire");
+                }
+                prestataireService.create(id, req.prestataire());
+            }
+            case GUIDE, CHAUFFEUR -> {
+                if (req.profilProfessionnel() != null) profilProfessionnelService.create(id, req.profilProfessionnel());
+            }
+            default -> { /* ADMIN : pas de profil */ }
+        }
+    }
     // Touriste / Admin : actif direct. Guide / Chauffeur / Prestataire : validation des documents d'abord.
     private StatutUtilisateur statutInitial(Role role) {
         return (role == Role.TOURISTE || role == Role.ADMIN)
