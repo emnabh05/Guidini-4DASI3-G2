@@ -56,7 +56,7 @@ class ReservationServiceTest {
     @BeforeEach
     void init() {
         ReflectionTestUtils.setField(service, "expirationMinutes", 30L);
-        when(ms2CatalogueClient.getProduitPublie(10L))
+        org.mockito.Mockito.lenient().when(ms2CatalogueClient.getProduitPublie(10L))
                 .thenReturn(new ProduitCatalogueResponse(10L, new BigDecimal("50"), 20));
     }
 
@@ -118,7 +118,7 @@ class ReservationServiceTest {
 
     @Test
     void annuler_paiementValide_rembourseEtMetAJourStatuts() {
-        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(10));
+        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(9));
         Paiement paiement = Paiement.builder().idReservation(1L).montant(new BigDecimal("150"))
                 .statut(StatutPaiement.VALIDE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
@@ -134,7 +134,7 @@ class ReservationServiceTest {
     }
     @Test
     void annuler_paiementEnAttente_neCreePasDeRemboursement() {
-        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(30));
+        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(9));
         Paiement paiement = Paiement.builder().idReservation(1L).montant(new BigDecimal("150"))
                 .statut(StatutPaiement.EN_ATTENTE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));

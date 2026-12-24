@@ -1,14 +1,19 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { MS2_URL } from '../ms2-produit-offreTouristique/api';
+import { inject } from '@angular/core';
+import { from, switchMap } from 'rxjs';
+import { Session } from './session';
 
-/** Ajoute le jeton MS1 aux appels authentifiés via API Gateway. */
+/** Seule la Gateway reçoit le jeton : jamais d'autre domaine (pas de fuite du Bearer vers un tiers). */
+const GATEWAY = 'http://localhost:8080';
+
+function versLaGateway(url: string): boolean {
+  return url.startsWith('/api/') || url === GATEWAY || url.startsWith(GATEWAY + '/');
+}
+
+/** Ajoute le Bearer token Keycloak (rafraîchi si besoin) aux appels vers la Gateway. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const apiMs4 = /^\/api\/(?:missions|offres|invitations|professionnels)(?:\/|\?|$)/.test(req.url);
-  const apiMs6 = /^(?:http:\/\/localhost:8080)?\/api\/(?:posts|commentaires)(?:\/|\?|$)/.test(req.url);
-  const profilProfessionnel = /^\/api\/utilisateurs\/\d+\/profil-professionnel$/.test(req.url);
-  const apiMs3 = /^\/api\/(?:reservations|paiements)(?:\/|\?|$)/.test(req.url);
-  const jeton = (req.url.startsWith(MS2_URL) || apiMs4 || apiMs6 || profilProfessionnel || apiMs3) && typeof window !== 'undefined'
-    ? sessionStorage.getItem('token') ?? localStorage.getItem('token')
-    : null;
-  return next(jeton ? req.clone({ setHeaders: { Authorization: `Bearer ${jeton}` } }) : req);
+  if (!versLaGateway(req.url) || typeof window === 'undefined') return next(req);
+  return from(inject(Session).jetonPourAppel()).pipe(
+    switchMap((jeton) => next(jeton ? req.clone({ setHeaders: { Authorization: `Bearer ${jeton}` } }) : req)),
+  );
 };

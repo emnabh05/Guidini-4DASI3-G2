@@ -62,6 +62,19 @@ export class NotificationsService {
     }
   }
 
+  /** Supprime toutes les notifications de l'utilisateur connecté. */
+  async supprimerTout() {
+    const token = this.connecte();
+    if (!token) return;
+    try {
+      await firstValueFrom(this.http.delete(this.url, { headers: this.entetes(token) }));
+      this.page.set(0);
+      await this.synchroniser(token);
+    } catch {
+      if (this.connecte() === token) this.erreur.set('Impossible de supprimer les notifications.');
+    }
+  }
+
   private async synchroniser(token: string) {
     const revision = ++this.revision;
     const options = { headers: this.entetes(token) };

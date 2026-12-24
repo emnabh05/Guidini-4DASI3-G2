@@ -1,5 +1,6 @@
 package com.guideme.ms5airecommendations.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.guideme.ms5airecommendations.messaging.FluxNotificationsSse;
 import com.guideme.ms5airecommendations.messaging.NotificationOffreEvent;
 import com.guideme.ms5airecommendations.messaging.ProduitPublieEvent;
@@ -23,6 +24,7 @@ public class NotificationController {
     }
 
     /** Flux temps reel : le touriste reste connecte et recoit les nouvelles offres de ses interets. */
+    @PreAuthorize("@acces.touristeOuAdmin(#idTouriste)")
     @GetMapping(path = "/{idTouriste}/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter suivre(@PathVariable Long idTouriste) {
         return flux.abonner(idTouriste);

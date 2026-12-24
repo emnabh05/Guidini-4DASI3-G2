@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import Keycloak from 'keycloak-js';
 
 export type Role = 'TOURISTE' | 'PRESTATAIRE' | 'GUIDE' | 'CHAUFFEUR' | 'ADMIN';
 export interface Utilisateur {
@@ -11,86 +12,79 @@ export interface Utilisateur {
   roleReel?: string;
 }
 
-/**
- * TEMPORAIRE, en attendant la connexion MS1 : l'utilisateur est déduit de l'espace ouvert.
- * Les noms reprennent les identifiants des données de démonstration de MS2.
- */
+/** Noms d'affichage des agences des données de démonstration de MS2. */
 export const NOMS: Record<number, string> = {
   1: 'Administration Guidini', 2: 'Agence Tunivoyages', 3: 'Heritage Travel', 4: 'Sahara Travel',
   5: 'Tunisia Tours', 6: 'Cap Bon Loisirs', 7: 'Blue Way Travel',
 };
 
-/** Gestion de session : lit le jeton JWT et les informations utilisateur MS1. */
+/** Client public Keycloak : jamais de Client Secret dans Angular (Authorization Code + PKCE S256). */
+export const KEYCLOAK_CONFIG = { url: 'http://localhost:8180', realm: 'Guidini', clientId: 'guidini-frontend' };
+
+/** Rôles métier, du plus puissant au moins puissant (offline_access, uma_authorization… sont ignorés). */
+const ROLES: Role[] = ['ADMIN', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'TOURISTE'];
+
+/**
+ * Session : l'authentification est entièrement déléguée à Keycloak (page de connexion Keycloak, PKCE).
+ * Les jetons restent EN MÉMOIRE (aucun localStorage/sessionStorage) ; la session survit à un rechargement grâce au
+ * cookie SSO de Keycloak (check-sso). Les guards et l'affichage ne sont que de l'ergonomie : les vraies autorisations
+ * sont vérifiées par la Gateway et chaque microservice.
+ */
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly router = inject(Router);
-  readonly token = signal(typeof window === 'undefined' ? null :
-    sessionStorage.getItem('token') ?? localStorage.getItem('token'));
+  private readonly keycloak = new Keycloak(KEYCLOAK_CONFIG);
+  private actualisation?: ReturnType<typeof setInterval>;
 
+  /** access token courant ; change à chaque rafraîchissement (le flux SSE se reconnecte alors avec le nouveau). */
+  readonly token = signal<string | null>(null);
   /** `null` : visiteur non connecté. */
-  readonly utilisateur = signal<Utilisateur | null>(this.lireSessionInitiale());
+  readonly utilisateur = signal<Utilisateur | null>(null);
 
-  connecter(
-    token: string,
-    memoriser: boolean,
-    profil?: { idUtilisateur?: number; nom?: string; prenom?: string; email?: string; role?: Role },
-  ) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('token');
-    sessionStorage.removeItem('user');
-    const storage = memoriser ? localStorage : sessionStorage;
-    storage.setItem('token', token);
-    this.token.set(token);
-
-    const jeton = lireJeton(token);
-    if (jeton || profil?.idUtilisateur) {
-      const user: Utilisateur = {
-        id: profil?.idUtilisateur ?? jeton!.id,
-        role: profil?.role ?? jeton!.role,
-        nom: profil?.nom,
-        prenom: profil?.prenom,
-        email: profil?.email,
-      };
-      storage.setItem('user', JSON.stringify(user));
-      this.utilisateur.set(user);
+  /** Appelé au démarrage de l'application (APP_INITIALIZER) : restaure la session SSO sans rediriger le visiteur. */
+  async initialiser(): Promise<void> {
+    if (typeof window === 'undefined') return;
+    try {
+      await this.keycloak.init({
+        onLoad: 'check-sso',
+        pkceMethod: 'S256',
+        checkLoginIframe: false,
+        silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
+      });
+    } catch {
+      return; // Keycloak injoignable : l'application reste utilisable en visiteur (catalogue public).
     }
+    this.keycloak.onTokenExpired = () => void this.rafraichir(-1);
+    this.keycloak.onAuthLogout = () => this.vider();
+    this.synchroniser();
+    this.actualisation = setInterval(() => void this.rafraichir(120), 30_000);
   }
 
-  /** Met à jour le profil de l'utilisateur connecté (ex: après récupération depuis MS1). */
+  /** Redirige vers la page de connexion Keycloak, puis revient sur l'espace correspondant au rôle. */
+  login(redirection = '/') {
+    void this.keycloak.login({ redirectUri: window.location.origin + redirection });
+  }
+
+  /** Jeton frais pour un appel API (rafraîchi s'il expire dans moins de 30 s) ; `null` si non connecté. */
+  async jetonPourAppel(): Promise<string | null> {
+    if (!this.keycloak.authenticated) return null;
+    await this.rafraichir(30);
+    return this.keycloak.token ?? null;
+  }
+
+  /** Utilisateur connecté (identité lue dans le jeton Keycloak : claim `guidini_id` et rôles du realm). */
+  connecte(): Utilisateur | null {
+    return this.utilisateur();
+  }
+
+  /** Met à jour le profil affiché (ex. après lecture dans MS1). */
   definirProfil(profil: Utilisateur) {
     this.utilisateur.set(profil);
-    if (typeof window === 'undefined') return;
-    const storage = sessionStorage.getItem('token') ? sessionStorage : localStorage;
-    if (storage.getItem('token')) {
-      storage.setItem('user', JSON.stringify(profil));
-    }
   }
 
-  /** Utilisateur connecté via le jeton MS1 (même hors d'un espace dédié comme /communaute). */
-  connecte(): Utilisateur | null {
-    const jeton = lireJeton(this.token());
-    if (!jeton) return null;
-    const actuel = this.utilisateur() ?? this.lireUserStocke();
-    if (actuel && actuel.id === jeton.id) {
-      return { ...jeton, nom: actuel.nom, prenom: actuel.prenom, email: actuel.email };
-    }
-    return jeton;
-  }
-
-  /** Identité lue dans le jeton MS1 (claims `id` et `role`) ; sans jeton, repli sur l'espace ouvert (démo). */
-  ouvrirEspace(url: string) {
-    const connecte = this.connecte();
-    if (connecte) {
-      this.utilisateur.set(connecte);
-      return;
-    }
-    this.utilisateur.set(
-      url.startsWith('/admin') ? { id: 1, role: 'ADMIN' }
-        : url.startsWith('/prestataire') ? { id: 2, role: 'PRESTATAIRE' }
-          : url.startsWith('/touriste') ? { id: 100, role: 'TOURISTE' }
-            : null,
-    );
+  /** Conserve l'identité du jeton ; un visiteur n'obtient plus aucun espace de démonstration. */
+  ouvrirEspace(_url: string) {
+    this.synchroniser();
   }
     /** Page d'accueil de chaque rôle après la connexion. */
   redirectionPour(role: string): string {
@@ -105,45 +99,41 @@ export class Session {
   }
 
   logout() {
-    try {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      sessionStorage.clear();
-    } catch { /* stockage indisponible */ }
-    this.utilisateur.set(null);
-    this.token.set(null);
-    this.router.navigateByUrl('/login');
-  }
-
-  private lireSessionInitiale(): Utilisateur | null {
-    if (typeof window === 'undefined') return null;
-    const jeton = lireJeton(sessionStorage.getItem('token') ?? localStorage.getItem('token'));
-    if (!jeton) return null;
-    const stocke = this.lireUserStocke();
-    return stocke && stocke.id === jeton.id ? { ...jeton, ...stocke } : jeton;
-  }
-
-  private lireUserStocke(): Utilisateur | null {
-    try {
-      const brut = sessionStorage.getItem('user') ?? localStorage.getItem('user');
-      return brut ? JSON.parse(brut) : null;
-    } catch {
-      return null;
+    this.vider();
+    if (this.keycloak.authenticated) {
+      void this.keycloak.logout({ redirectUri: window.location.origin + '/login' });
+    } else {
+      void this.router.navigateByUrl('/login');
     }
   }
-}
 
-/** Lit `id` et `role` dans la charge utile du JWT (la signature est vérifiée par la Gateway). */
-export function lireJeton(token: string | null): Utilisateur | null {
-  try {
-    const base64 = token?.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    if (!base64) return null;
-    const claims = JSON.parse(atob(base64));
-    const roles: Role[] = ['TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN'];
-    const expire = typeof claims.exp === 'number' && claims.exp * 1000 < Date.now();
-    return Number.isInteger(claims.id) && roles.includes(claims.role) && !expire
-      ? { id: claims.id, role: claims.role } : null;
-  } catch {
-    return null;
+  private async rafraichir(secondes: number) {
+    if (!this.keycloak.authenticated) return;
+    try {
+      if (await this.keycloak.updateToken(secondes)) this.synchroniser();
+    } catch {
+      this.vider(); // session expirée ou compte suspendu : refresh refusé par Keycloak
+    }
+  }
+
+  private synchroniser() {
+    const jeton = this.keycloak.tokenParsed as (Record<string, any> | undefined);
+    const id = jeton?.['guidini_id'];
+    const roles: string[] = jeton?.['realm_access']?.roles ?? [];
+    const role = ROLES.find((r) => roles.includes(r));
+    if (!this.keycloak.authenticated || !this.keycloak.token || !Number.isInteger(id) || !role) {
+      this.vider();
+      return;
+    }
+    this.token.set(this.keycloak.token);
+    this.utilisateur.set({
+      id, role, nom: jeton?.['family_name'], prenom: jeton?.['given_name'], email: jeton?.['email'],
+    });
+  }
+
+  private vider() {
+    clearInterval(this.actualisation);
+    this.token.set(null);
+    this.utilisateur.set(null);
   }
 }

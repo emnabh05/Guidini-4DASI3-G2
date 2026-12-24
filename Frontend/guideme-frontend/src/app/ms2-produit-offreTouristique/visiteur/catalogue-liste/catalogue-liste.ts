@@ -1,11 +1,15 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DIFFICULTES, LANGUES } from '../../admin/catalogue.model';
-import { CatalogueStore } from '../../admin/catalogue.store';
-import { THEMES, TypeCarte, aTheme, cartesPubliques, correspond, typeLabel, espace } from '../catalogue-public';
+import { message } from '../../admin/catalogue.store';
+import { Carte, THEMES, TypeCarte, typeLabel, espace } from '../catalogue-public';
+import { CatalogueRecherche, FiltresCatalogue } from '../catalogue-recherche';
 
-/** /catalogue : liste publique avec recherche et filtres. Les paramètres d'URL pré-remplissent les filtres. */
+/**
+ * /catalogue : liste publique avec recherche et filtres. Les paramètres d'URL pré-remplissent les filtres.
+ * La recherche, les filtres, le tri et la pagination sont faits par MS2 (GET …/recherche), pas dans le navigateur.
+ */
 @Component({
   selector: 'app-catalogue-liste',
   imports: [FormsModule, RouterLink],
@@ -13,7 +17,8 @@ import { THEMES, TypeCarte, aTheme, cartesPubliques, correspond, typeLabel, espa
   styleUrl: './catalogue-liste.scss',
 })
 export class CatalogueListe {
-  private readonly store = inject(CatalogueStore);
+  private readonly recherche = inject(CatalogueRecherche);
+  private requete = 0;
   readonly base = espace(inject(Router).currentNavigation()?.finalUrl?.toString() ?? inject(Router).url);
 
   readonly qUrl = input<string | undefined>(undefined, { alias: 'q' });
@@ -40,29 +45,68 @@ export class CatalogueListe {
   readonly languesDispo = LANGUES;
   readonly typeLabel = typeLabel;
 
-  readonly erreur = this.store.erreur;
+  readonly cartes = signal<Carte[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(0);
+  readonly pages = signal(0);
+  readonly chargement = signal(false);
+  readonly erreur = signal<string | null>(null);
 
-  private readonly toutes = computed(() => cartesPubliques(this.store.produits(), this.store.offres()));
+  private readonly filtres = computed<FiltresCatalogue>(() => ({
+    q: this.q(), type: this.type(), theme: this.theme(), prixMax: this.prixMax(), voyageurs: this.voyageurs(),
+    date: this.date(), difficulte: this.difficulte(), langue: this.langue(), tri: this.tri(),
+  }));
 
-  readonly resultats = computed(() => {
-    const type = this.type(), max = this.prixMax(), n = this.voyageurs(), date = this.date();
-    const diff = this.difficulte(), langue = this.langue();
-    const liste = this.toutes().filter((c) =>
-      (type === 'TOUS' || c.type === type) &&
-      correspond(c, this.q()) &&
-      aTheme(c, this.theme()) &&
-      (max == null || (c.prix != null && c.prix <= max)) &&
-      (!n || c.capacite == null || c.capacite >= n) &&
-      // Seules les offres ont une période de validité.
-      (!date || c.type !== 'OFFRE' || ((!c.dateDebut || c.dateDebut <= date) && (!c.dateFin || c.dateFin >= date))) &&
-      (!diff || c.difficultes.includes(diff)) &&
-      (!langue || c.langues.includes(langue)),
-    );
-    const prix = (v: number | null, defaut: number) => v ?? defaut;
-    if (this.tri() === 'prix-asc') return liste.sort((a, b) => prix(a.prix, Infinity) - prix(b.prix, Infinity));
-    if (this.tri() === 'prix-desc') return liste.sort((a, b) => prix(b.prix, -1) - prix(a.prix, -1));
-    return liste.sort((a, b) => b.creeLe.localeCompare(a.creeLe));
+  constructor() {
+    // Chaque changement de critère relance la recherche (page 0) après une courte pause de saisie.
+    effect((nettoyer) => {
+      const f = this.filtres();
+      const minuterie = setTimeout(() => void this.charger(f, 0), 250);
+      nettoyer(() => clearTimeout(minuterie));
+    });
+  }
+
+  /** Numéros affichés dans la pagination : 1, la page courante et ses voisines, la dernière, avec des « … ». */
+  readonly numeros = computed<(number | null)[]>(() => {
+    const total = this.pages(), courante = this.page();
+    const garde = new Set([0, total - 1, courante - 1, courante, courante + 1].filter((n) => n >= 0 && n < total));
+    const liste: (number | null)[] = [];
+    let precedent = -1;
+    for (const n of [...garde].sort((a, b) => a - b)) {
+      if (n - precedent > 1) liste.push(null);
+      liste.push(n);
+      precedent = n;
+    }
+    return liste;
   });
+
+  aller(page: number) {
+    if (page < 0 || page >= this.pages() || page === this.page()) return;
+    void this.charger(untracked(this.filtres), page);
+    if (typeof document !== 'undefined') document.querySelector('.resultats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  private async charger(f: FiltresCatalogue, page: number) {
+    const numero = ++this.requete;
+    this.chargement.set(true);
+    try {
+      const r = await this.recherche.rechercher(f, page);
+      if (numero !== this.requete) return; // une recherche plus récente a pris le relais
+      this.cartes.set(r.cartes);
+      this.total.set(r.total);
+      this.pages.set(r.pages);
+      this.page.set(page);
+      this.erreur.set(null);
+    } catch (e) {
+      if (numero !== this.requete) return;
+      this.cartes.set([]);
+      this.total.set(0);
+      this.pages.set(0);
+      this.erreur.set(message(e));
+    } finally {
+      if (numero === this.requete) this.chargement.set(false);
+    }
+  }
 
   effacer() {
     this.q.set('');

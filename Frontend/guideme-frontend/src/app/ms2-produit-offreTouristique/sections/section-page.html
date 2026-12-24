@@ -11,6 +11,32 @@
   </div>
 </section>
 
+@if (section().key === 'activities') {
+  <section class="activites" id="activites">
+    <h2>Nos activités à réserver</h2>
+    @if (activites().length) {
+      <div class="grille">
+        @for (a of activites(); track a.idProduit) {
+          <a class="carte" [routerLink]="['/catalogue/produits', a.idProduit]">
+            <div class="img" [style.background-image]="'url(' + (a.imagePrincipale || imageDefaut) + ')'"></div>
+            <div class="corps">
+              <h3>{{ a.titre }}</h3>
+              <small>📍 {{ a.destination }}</small>
+              <p>{{ extrait(a.description) }}</p>
+              <div class="pied">
+                <span class="prix">À partir de <b>{{ a.prixAdulte }} TND</b></span>
+                <span class="voir">Voir le détail →</span>
+              </div>
+            </div>
+          </a>
+        }
+      </div>
+    } @else {
+      <p class="vide">Aucune activité publiée pour le moment.</p>
+    }
+  </section>
+}
+
 <section class="blocks">
   @for (b of section().blocks; track b.id; let i = $index) {
     <article class="block" [id]="b.id" [class.rev]="i % 2 === 1">

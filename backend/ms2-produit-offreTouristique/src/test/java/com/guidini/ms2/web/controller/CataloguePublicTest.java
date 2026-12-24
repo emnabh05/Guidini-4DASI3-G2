@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -23,17 +25,20 @@ class CataloguePublicTest {
     @Autowired OffreProduitRepository offres;
     MockMvc mvc;
     @BeforeEach void preparer() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         offres.deleteAll(); produits.deleteAll();
     }
-    /** Identite deja validee en amont (gateway) : MS2 la lit dans les en-tetes. */
+    /** Identite portee par le jeton Keycloak (claim guidini_id + realm role). */
     org.springframework.test.web.servlet.request.RequestPostProcessor acteur(String role) {
-        return request -> { request.addHeader("X-User-Id", "12"); request.addHeader("X-User-Role", role); return request; };
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject("kc-"+12L).claim("guidini_id", (long) 12L)).authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
     }
-    @Test void identiteInvalideRefusee() throws Exception {
-        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "abc").header("X-User-Role", "PRESTATAIRE"))
+    @Test void sansJetonOuAvecEnTetesForgesRefuse() throws Exception {
+        mvc.perform(get("/api/produits/mes-publications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "12").header("X-User-Role", "ADMIN"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/produits/mes-publications").header("X-User-Id", "-4").header("X-User-Role", "PRESTATAIRE"))
+        // jeton valide mais sans guidini_id exploitable
+        mvc.perform(get("/api/produits/mes-publications").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_PRESTATAIRE"))))
                 .andExpect(status().isUnauthorized());
     }
     Produit produit(String titre, StatutPublication statut, int prix) {
@@ -100,6 +105,33 @@ class CataloguePublicTest {
         p.setStatut(StatutPublication.ARCHIVEE); produits.save(p);
         mvc.perform(get("/api/offresTouristiques/" + valide.getIdOffre())).andExpect(status().isNotFound());
         mvc.perform(get("/api/offresTouristiques/recherche")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test void nouveauxFiltresDifficulteLangueVoyageursMotsEtTermesMultiples() throws Exception {
+        Produit quad = produit("Quad dans les dunes", StatutPublication.PUBLIEE, 60);
+        quad.setNiveauDifficulte("Moyen"); quad.setLangues("Fran\u00e7ais, Anglais"); quad.setCapaciteMax(8);
+        quad.setSousCategorie("Aventure"); produits.save(quad);
+        Produit musee = produit("Visite du mus\u00e9e", StatutPublication.PUBLIEE, 15);
+        musee.setNiveauDifficulte("Facile"); musee.setLangues("Fran\u00e7ais"); musee.setCapaciteMax(30);
+        produits.save(musee);
+        String base = "/api/produits/recherche?";
+        mvc.perform(get(base + "difficulte=moyen")).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].titre").value("Quad dans les dunes"));
+        mvc.perform(get(base + "langue=anglais")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "voyageurs=10")).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].titre").value("Visite du mus\u00e9e"));
+        mvc.perform(get(base + "mots=quad,plage")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "mots=aventure")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(base + "q={q}", "quad & mus\u00e9e")).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get(base + "q={q}", "inconnu & absent")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(base + "voyageurs=0")).andExpect(status().isBadRequest());
+        LocalDate jour = LocalDate.now();
+        offre(quad, jour, jour.plusDays(2));
+        String offres = "/api/offresTouristiques/recherche?";
+        mvc.perform(get(offres + "date=" + jour.plusDays(1))).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(offres + "date=" + jour.plusDays(5))).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(offres + "difficulte=moyen")).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(offres + "difficulte=facile")).andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test void dureesNormaliseesEtEtapesOrdonneesPourTouriste() throws Exception {

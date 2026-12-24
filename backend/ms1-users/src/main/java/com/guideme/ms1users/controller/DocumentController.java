@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,12 +19,13 @@ public class DocumentController {
 
     private final DocumentProfessionnelService service;
 
+    @PreAuthorize("@acces.proprietaireOuAdmin(#req.idUtilisateur())")
     @PostMapping
     public ResponseEntity<DocumentResponse> deposer(@Valid @RequestBody DocumentRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.deposer(req));
     }
 
-    // Temporaire : idUtilisateur en paramètre, remplacé par le token Keycloak (S8)
+    @PreAuthorize("@acces.proprietaireOuAdmin(#idUtilisateur)")
     @GetMapping("/mes-documents")
     public List<DocumentResponse> mesDocuments(@RequestParam Long idUtilisateur) {
         return service.mesDocuments(idUtilisateur);

@@ -36,6 +36,11 @@ class PostControllerTest {
 
     private MockMvc mockMvc;
 
+    @org.junit.jupiter.api.AfterEach
+    void nettoyer() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(
@@ -54,7 +59,7 @@ class PostControllerTest {
     }
 
     @Test
-    void creer_refuseSansXUserIdEtUtiliseXUserIdSiPresent() throws Exception {
+    void creer_refuseSansJetonEtUtiliseLIdentiteDuJeton() throws Exception {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Djerba\",\"contenu\":\"Super\"}"))
@@ -67,7 +72,7 @@ class PostControllerTest {
         when(postService.creerPost(eq(7L), any())).thenReturn(created);
 
         mockMvc.perform(post("/api/posts")
-                        .header("X-User-Id", "7")
+                        .with(com.guideme.ms6posts.Jetons.autonome(7, "TOURISTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Djerba\",\"contenu\":\"Super\"}"))
                 .andExpect(status().isCreated())
@@ -85,7 +90,7 @@ class PostControllerTest {
 
         mockMvc.perform(get("/api/posts")
                         .param("portee", "AUTRES")
-                        .header("X-User-Id", "3"))
+                        .with(com.guideme.ms6posts.Jetons.autonome(3, "TOURISTE")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].auteurNomComplet").value("Aziz Ben Ali"))
                 .andExpect(jsonPath("$[0].auteurRole").value("TOURISTE"))
@@ -99,7 +104,7 @@ class PostControllerTest {
                 .thenThrow(new ForbiddenException("Action réservée à l'auteur de cette publication."));
 
         mockMvc.perform(put("/api/posts/5")
-                        .header("X-User-Id", "3")
+                        .with(com.guideme.ms6posts.Jetons.autonome(3, "TOURISTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Test\",\"contenu\":\"Contenu\"}"))
                 .andExpect(status().isForbidden())

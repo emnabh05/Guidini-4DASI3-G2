@@ -1,45 +1,54 @@
 import express from 'express';
-import jwt from 'jsonwebtoken';
 import { creerRoutesReclamations } from './routes-reclamations.js';
 import { creerRoutesConflits } from './routes-conflits.js';
 import { creerFluxNotifications } from './sse.js';
 
 const ROLES = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
 
-/** Vérifie le JWT émis par MS1 et expose l'identité (id, rôle, expiration) dans res.locals. */
-export function authentifier(secret, { roles = ROLES, erreurJson = false } = {}) {
-  return (req, res, next) => {
-    const nonAutorise = () => erreurJson
-      ? res.status(401).json({ erreur: 'Jeton MS1 absent ou invalide.' }) : res.sendStatus(401);
+/**
+ * Vérifie l'access token Keycloak (via `verificateur`) et expose l'identité (id = claim guidini_id, rôle, expiration)
+ * dans res.locals. Aucune identité n'est lue dans un en-tête fourni par le client. Pour les écritures, le statut du
+ * compte est contrôlé auprès de MS1 si `statutCompte` est fourni (compte suspendu avec un token encore valide).
+ */
+export function authentifier(verificateur, { roles = ROLES, erreurJson = false, statutCompte } = {}) {
+  return async (req, res, next) => {
+    const refuser = (code, message) => erreurJson
+      ? res.status(code).json({ erreur: message }) : res.sendStatus(code);
     const token = /^Bearer (\S+)$/i.exec(req.get('Authorization') || '')?.[1];
+    if (!token) return refuser(401, 'Jeton absent ou invalide.');
+    let identite;
     try {
-      const claims = jwt.verify(token, secret, { algorithms: ['HS256', 'HS384', 'HS512'] });
-      if (!Number.isSafeInteger(claims.id) || claims.id <= 0 || !Number.isFinite(claims.exp)) {
-        return nonAutorise();
-      }
-      res.locals.utilisateurId = claims.id;
-      res.locals.role = roles.includes(claims.role) ? claims.role : null;
-      res.locals.expiration = claims.exp * 1000;
+      identite = await verificateur(token);
     } catch {
-      return nonAutorise();
+      return refuser(401, 'Jeton absent ou invalide.');
     }
+    if (statutCompte && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      try {
+        if (await statutCompte(token, identite) !== 'ACTIF') return refuser(403, 'Compte non actif.');
+      } catch {
+        return refuser(503, 'Vérification du compte impossible, réessayez plus tard.');
+      }
+    }
+    res.locals.utilisateurId = identite.utilisateurId;
+    res.locals.role = roles.includes(identite.role) ? identite.role : null;
+    res.locals.expiration = identite.expiration;
     next();
   };
 }
 
-export function creerApplication(notifications, secret, flux = creerFluxNotifications(),
-  { reclamations, conflits, existeUtilisateur, administrateurs = { async lister() { return []; } } } = {}) {
+export function creerApplication(notifications, verificateur, flux = creerFluxNotifications(),
+  { reclamations, conflits, existeUtilisateur, statutCompte, administrateurs = { async lister() { return []; } } } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.get('/health', (_req, res) => res.json({ status: 'UP' }));
 
-  const auth = authentifier(secret);
+  const auth = authentifier(verificateur, { statutCompte });
   app.use('/api/notifications', auth);
   if (reclamations) {
     app.use('/api/reclamations', auth, creerRoutesReclamations(reclamations, { notifications, flux, administrateurs }));
   }
   if (conflits) {
-    app.use('/api/conflits', authentifier(secret, { roles: [...ROLES, 'GUIDE', 'CHAUFFEUR'], erreurJson: true }),
+    app.use('/api/conflits', authentifier(verificateur, { roles: [...ROLES, 'GUIDE', 'CHAUFFEUR'], erreurJson: true, statutCompte }),
       creerRoutesConflits(conflits, { existeUtilisateur, notifications, flux, administrateurs }));
   }
 
@@ -69,6 +78,12 @@ export function creerApplication(notifications, secret, flux = creerFluxNotifica
 
   app.patch('/api/notifications/read-all', async (_req, res) => {
     await notifications.toutMarquerLu(res.locals.utilisateurId);
+    flux.publier(res.locals.utilisateurId, 'lecture', {});
+    res.sendStatus(204);
+  });
+
+  app.delete('/api/notifications', async (_req, res) => {
+    await notifications.toutSupprimer(res.locals.utilisateurId);
     flux.publier(res.locals.utilisateurId, 'lecture', {});
     res.sendStatus(204);
   });
