@@ -40,11 +40,15 @@ class UtilisateurServiceTest {
     @Mock UtilisateurRepository repository;
     @Mock KeycloakAdminClient keycloak;
     @Mock AccesUtilisateur acces;
+    @Mock ProfilTouristeService profilTouristeService;
+    @Mock PrestataireService prestataireService;
+    @Mock ProfilProfessionnelService profilProfessionnelService;
     UtilisateurService service;
 
     @BeforeEach
     void init() {
-        service = new UtilisateurService(repository, keycloak, acces);
+        service = new UtilisateurService(repository, profilTouristeService, prestataireService,
+                profilProfessionnelService, keycloak, acces);
         when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
             Utilisateur u = i.getArgument(0);
             if (u.getIdUtilisateur() == null) u.setIdUtilisateur(42L);

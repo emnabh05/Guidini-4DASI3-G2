@@ -130,6 +130,11 @@
           </div>
         }
         <div class="field c6">
+          <label for="date">{{ estCircuit ? 'Date de départ' : 'Date' }}</label>
+          <input id="date" class="input" type="date" [(ngModel)]="p.datePrevue" name="datePrevue" />
+          <span class="hint">Affichée dans le calendrier.</span>
+        </div>
+        <div class="field c6">
           <label for="diff">Niveau de difficulté</label>
           <select id="diff" class="input" [(ngModel)]="p.niveauDifficulte" name="diff">
             @for (d of difficultes; track d) { <option [value]="d">{{ d }}</option> }
@@ -277,11 +282,11 @@
             <input class="input" [(ngModel)]="p.imagePrincipale" name="img" placeholder="… ou collez l’URL d’une image" />
           </div>
           <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px">
-            <input #fichier type="file" accept="image/*" hidden (change)="importer(fichier)" />
+            <input #fichier type="file" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif" hidden (change)="importer(fichier)" />
             <button type="button" class="btn blue" [disabled]="envoi()" (click)="fichier.click()">
               <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg> {{ envoi() ? 'Envoi en cours…' : 'Importer une image' }}
             </button>
-            <small>Les grandes photos sont réduites automatiquement.</small>
+            <small>JPG, JPEG, PNG, WebP, GIF, BMP ou AVIF. Les grandes photos sont réduites automatiquement.</small>
           </div>
           @if (erreurImage(); as message) { <small role="alert" style="color: #d93025">{{ message }}</small> }
         </div>
@@ -339,7 +344,11 @@
             {{ erreur() }}
           </div>
         }
-        @if (prestataire) {
+        @if (publie) {
+          <button type="button" class="btn primary" (click)="enregistrer(false)">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer les modifications
+          </button>
+        } @else if (prestataire) {
           <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
             <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
           </button>
@@ -348,9 +357,11 @@
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
           </button>
         }
-        <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
-          <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
-        </button>
+        @if (!publie) {
+          <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
+          </button>
+        }
         <a class="btn" [routerLink]="annuler">Annuler</a>
         <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour {{ prestataire ? 'la soumission' : 'la publication' }}. Un brouillon peut rester incomplet.
           @if (prestataire) { Après soumission, l’administrateur valide votre produit avant qu’il soit visible par les touristes. }</p>

@@ -68,6 +68,13 @@ class ServicesTest {
         assertEquals(StatutPublication.PUBLIEE, p.getStatut());
         assertEquals(9L, p.getValidatedBy());
         assertThrows(IllegalStateException.class, () -> service.modifierProduit(1L, activite()));
+        // L'administrateur peut le corriger : il reste publie.
+        service.modifierProduit(1L, activite(), true);
+        assertEquals(StatutPublication.PUBLIEE, p.getStatut());
+        // Archive puis remis en ligne par l'administrateur.
+        service.archiverProduit(1L);
+        service.publierDirectement(1L, 9L);
+        assertEquals(StatutPublication.PUBLIEE, p.getStatut());
     }
 
     @Test

@@ -54,3 +54,9 @@ desktop.ini
 *.tmp
 *.swp
 *.bak
+
+# Cles privees (compte de service Google)
+secrets/
+
+# Bases locales H2
+backend/data/

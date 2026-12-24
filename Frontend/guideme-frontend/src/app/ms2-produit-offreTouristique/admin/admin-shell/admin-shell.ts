@@ -1,6 +1,7 @@
 import { Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
+import { AGENDA_GOOGLE } from '../agenda-google';
 import { Session } from '../../../ms1-users/session';
 import { CatalogueStore } from '../catalogue.store';
 import { ClocheNotifications } from '../../../ms7-complaints-notifications/cloche-notifications';
@@ -9,7 +10,7 @@ interface NavItem {
   label: string;
   link: string;
   icon: string[];
-  sub?: { label: string; link: string }[];
+  sub?: { label: string; link: string; externe?: string }[];
 }
 
 /** Mise en page de l'espace administrateur du catalogue (MS2) : barre latérale + barre du haut. */
@@ -24,6 +25,7 @@ export class AdminShell {
   private readonly session = inject(Session);
   private readonly router = inject(Router);
   readonly store = inject(CatalogueStore);
+  readonly nomAdmin = computed(() => [this.session.utilisateur()?.prenom, this.session.utilisateur()?.nom].filter(Boolean).join(' ') || 'Admin');
 
   catalogueOuvert = signal(true);
   menuMobile = signal(false);
@@ -37,6 +39,7 @@ export class AdminShell {
         { label: 'Activité', link: '/admin/catalogue/activites' },
         { label: 'Circuit', link: '/admin/catalogue/circuits' },
         { label: 'Offre touristique', link: '/admin/catalogue/offres' },
+        { label: 'Calendrier', link: '/admin/catalogue/calendrier', externe: AGENDA_GOOGLE },
       ],
     },
     { label: 'Missions', link: '/admin', icon: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },

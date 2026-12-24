@@ -8,7 +8,8 @@ import { Carte, TypeCarte, carteOffre, carteProduit, offreVisible, produitVisibl
 /** Critères de la page /catalogue, envoyés tels quels à MS2 (GET /produits/recherche et /offresTouristiques/recherche). */
 export interface FiltresCatalogue {
   q: string;
-  type: TypeCarte | 'TOUS';
+  /** PRODUIT : activités et circuits ensemble, sans les offres. */
+  type: TypeCarte | 'TOUS' | 'PRODUIT';
   theme: string;
   prixMax: number | null;
   voyageurs: number | null;
@@ -48,7 +49,7 @@ export class CatalogueRecherche {
 
   async rechercher(f: FiltresCatalogue, page: number): Promise<ResultatRecherche> {
     const produits = f.type === 'OFFRE' ? null : this.page<ProduitApi>('/produits/recherche', this.params(f, page, false));
-    const offres = f.type === 'ACTIVITE' || f.type === 'CIRCUIT' ? null : this.page<OffreApi>('/offresTouristiques/recherche', this.params(f, page, true));
+    const offres = f.type === 'ACTIVITE' || f.type === 'CIRCUIT' || f.type === 'PRODUIT' ? null : this.page<OffreApi>('/offresTouristiques/recherche', this.params(f, page, true));
     const [p, o] = await Promise.all([produits, offres]);
 
     const cartes = [

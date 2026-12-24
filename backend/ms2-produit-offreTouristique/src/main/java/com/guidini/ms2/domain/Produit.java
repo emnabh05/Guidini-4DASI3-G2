@@ -2,6 +2,7 @@ package com.guidini.ms2.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +40,9 @@ public class Produit {
     private Integer dureeMinutes;
 
     private Integer dureeJours;
+
+    /** Date de l'activite, ou date de depart du circuit. */
+    private LocalDate datePrevue;
 
     private Double distanceKm;
 
@@ -242,6 +246,14 @@ public class Produit {
 
     public void setDureeJours(Integer dureeJours) {
         this.dureeJours = dureeJours;
+    }
+
+    public LocalDate getDatePrevue() {
+        return datePrevue;
+    }
+
+    public void setDatePrevue(LocalDate datePrevue) {
+        this.datePrevue = datePrevue;
     }
 
     public Double getDistanceKm() {

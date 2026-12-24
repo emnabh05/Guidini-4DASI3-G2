@@ -4,12 +4,18 @@
 
     <div class="visuel" [style.background-image]="p.imagePrincipale ? 'url(' + p.imagePrincipale + ')' : null">
       <span class="badge">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span>
+      <div class="hero-facts">{{ duree() }} · {{ p.lieuDepart || p.destination }} · <strong>Dès {{ p.prixAdulte }} TND</strong></div>
       <h1>{{ p.titre }}</h1>
-      <p>📍 {{ p.destination }}</p>
+      <p class="hero-description">{{ p.description }}</p>
     </div>
 
     <div class="corps">
       <div class="contenu">
+        <div class="highlights" aria-label="Informations clés">
+          <span>▦ {{ duree() }}</span><span>📍 {{ p.destination }}</span>
+          @if (p.langues) { <span>{{ p.langues }}</span> }
+          @if (p.niveauDifficulte) { <span>{{ p.niveauDifficulte }}</span> }
+        </div>
         <section>
           <h2>Description</h2>
           <p>{{ p.description }}</p>
@@ -67,11 +73,15 @@
 
       <aside>
         <div class="prix">
+          <span class="reservation-label">Réservation</span>
+          <h2>{{ p.titre }}</h2>
           <small>À partir de</small>
           <strong>{{ p.prixAdulte }} TND</strong>
           <span>par adulte</span>
           @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
-          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver</button>
+          <div class="booking-facts"><p><b>Durée :</b> {{ duree() }}</p><p><b>{{ p.categorie === 'CIRCUIT' ? 'Départ' : 'Lieu' }} :</b> {{ p.lieuDepart || p.destination }}</p></div>
+          @if (p.inclus) { <div class="booking-included"><b>Inclus dans l’expérience</b><p>{{ p.inclus }}</p></div> }
+          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver cette expérience</button>
           @if (p.prestataire) { <span>Proposé par {{ p.prestataire }}</span> }
         </div>
 

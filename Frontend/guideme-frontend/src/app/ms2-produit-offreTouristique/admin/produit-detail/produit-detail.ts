@@ -1,10 +1,12 @@
 import { Dialogues } from '../../../core/dialogue/dialogue.service';
-import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, computed, effect, inject, input, numberAttribute, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
-import { CatalogueStore, trierEtapes } from '../catalogue.store';
+import { CatalogueStore, ProduitApi, trierEtapes } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { EtapeCircuit, dureeLabel, statutLabel } from '../catalogue.model';
+import { MS2_URL } from '../../api';
 
 /** Fiche détaillée d'une activité ou d'un circuit (admin : modération ; prestataire : suivi de sa demande). */
 @Component({
@@ -28,6 +30,25 @@ export class ProduitDetail {
     const p = this.store.produit(this.id());
     return p && (!this.prestataire || p.prestataire === this.ctx.proprietaire) ? p : undefined;
   });
+  /** Nom de la personne qui a créé le produit, lu dans MS1 (null tant qu'il n'est pas connu). */
+  readonly createur = signal<string | null>(null);
+  private readonly createurId = computed(() => (this.p() as ProduitApi | undefined)?.proprietaireId);
+
+  constructor() {
+    const http = inject(HttpClient);
+    effect((onCleanup) => {
+      const id = this.createurId();
+      this.createur.set(null);
+      if (!id || this.prestataire) return;
+      // MS1 est derrière la même Gateway que MS2.
+      const appel = http.get<{ nom: string; prenom: string }>(`${MS2_URL}/utilisateurs/${id}`).subscribe({
+        next: (u) => this.createur.set(`${u.prenom} ${u.nom}`.trim()),
+        error: () => this.createur.set(null), // compte introuvable : on garde le libellé existant
+      });
+      onCleanup(() => appel.unsubscribe());
+    });
+  }
+
   readonly jours = computed(() => {
     const groupes = new Map<number, EtapeCircuit[]>();
     for (const e of trierEtapes(this.p()?.etapes ?? [])) groupes.set(e.numeroJour, [...(groupes.get(e.numeroJour) ?? []), e]);
@@ -55,6 +76,15 @@ export class ProduitDetail {
   modifiable() {
     const s = this.p()?.statut;
     return s === 'BROUILLON' || s === 'REFUSEE';
+  }
+
+  /** L'administrateur peut aussi modifier un produit publié. */
+  editable() {
+    return this.modifiable() || (!this.prestataire && this.p()?.statut === 'PUBLIEE');
+  }
+
+  republier() {
+    this.store.essayer(() => this.store.publierProduit(this.id()), 'Produit publié.');
   }
 
   liste(v?: string) {

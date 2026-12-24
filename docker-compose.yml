@@ -73,12 +73,13 @@ services:
     depends_on:
       kafka: { condition: service_healthy }
     entrypoint: ["/bin/bash", "-c"]
-    command: |
-      set -e
-      for topic in ms4.mission.events ms4.invitation.creee ms2.product.events reservation.confirmee ms5.notification.offre; do
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
-      done
-      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
+    command:
+      - |
+        set -e
+        for topic in ms4.mission.events ms4.invitation.creee ms2.product.events reservation.confirmee ms5.notification.offre; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
 
   eureka:
     build: ./backend/eureka-server
@@ -95,6 +96,7 @@ services:
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
       KEYCLOAK_BASE_URL: http://keycloak:8180
+      GUIDINI_ADMIN_EMAIL: ${GUIDINI_ADMIN_EMAIL:-admin@guidini.tn}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-guidini-local-dev-secret}
     depends_on:
       mysql: { condition: service_healthy }
@@ -110,6 +112,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
+      # Google Agenda : a renseigner dans le fichier .env (non versionne). Vide = synchronisation desactivee.
+      GOOGLE_AGENDA_ID: ${GOOGLE_AGENDA_ID:-}
+      GOOGLE_CLE_FICHIER: ${GOOGLE_CLE_FICHIER:-}
     depends_on:
       eureka: { condition: service_started }
       kafka: { condition: service_healthy }
@@ -117,6 +122,7 @@ services:
       keycloak: { condition: service_started }
     volumes:
       - ms2-data:/app/data
+      - ./secrets:/app/secrets:ro
     ports:
       - "8082:8082"
 
@@ -209,6 +215,7 @@ services:
       KAFKA_BROKERS: kafka:9092
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       MS7_ADVERTISED_HOST: ms7-complaints-notifications
+      MS7_ADMIN_IDS: ${MS7_ADMIN_IDS:-1}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
     depends_on:

@@ -5,6 +5,8 @@ import { DIFFICULTES, LANGUES } from '../../admin/catalogue.model';
 import { message } from '../../admin/catalogue.store';
 import { Carte, THEMES, TypeCarte, typeLabel, espace } from '../catalogue-public';
 import { CatalogueRecherche, FiltresCatalogue } from '../catalogue-recherche';
+import { BanniereProduits } from '../banniere-produits/banniere-produits';
+import { VitrineProduits } from '../vitrine-produits/vitrine-produits';
 
 /**
  * /catalogue : liste publique avec recherche et filtres. Les paramètres d'URL pré-remplissent les filtres.
@@ -12,7 +14,8 @@ import { CatalogueRecherche, FiltresCatalogue } from '../catalogue-recherche';
  */
 @Component({
   selector: 'app-catalogue-liste',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, VitrineProduits, BanniereProduits],
+  host: { '[class.vitrine]': "type() === 'PRODUIT'" },
   templateUrl: './catalogue-liste.html',
   styleUrl: './catalogue-liste.scss',
 })
@@ -28,7 +31,7 @@ export class CatalogueListe {
   readonly dateUrl = input<string | undefined>(undefined, { alias: 'date' });
 
   readonly q = linkedSignal(() => this.qUrl() ?? '');
-  readonly type = linkedSignal(() => (this.typeUrl() ?? 'TOUS') as TypeCarte | 'TOUS');
+  readonly type = linkedSignal(() => (this.typeUrl() ?? 'TOUS') as TypeCarte | 'TOUS' | 'PRODUIT');
   readonly theme = linkedSignal(() => this.themeUrl() ?? '');
   readonly voyageurs = linkedSignal<number | null>(() => Number(this.voyageursUrl()) || null);
   readonly date = linkedSignal(() => this.dateUrl() ?? '');
@@ -37,9 +40,11 @@ export class CatalogueListe {
   readonly langue = linkedSignal(() => '');
   readonly tri = linkedSignal(() => 'recent');
 
-  readonly types: { cle: TypeCarte | 'TOUS'; label: string }[] = [
-    { cle: 'TOUS', label: 'Tout' }, { cle: 'ACTIVITE', label: 'Activités' }, { cle: 'CIRCUIT', label: 'Circuits' }, { cle: 'OFFRE', label: 'Offres' },
+  readonly types: { cle: TypeCarte | 'TOUS' | 'PRODUIT'; label: string }[] = [
+    { cle: 'TOUS', label: 'Tout' }, { cle: 'PRODUIT', label: 'Produits' }, { cle: 'ACTIVITE', label: 'Activités' }, { cle: 'CIRCUIT', label: 'Circuits' }, { cle: 'OFFRE', label: 'Offres' },
   ];
+  /** Sur téléphone, les filtres de la page « Produits » sont repliés. */
+  readonly filtresOuverts = signal(false);
   readonly themes = THEMES;
   readonly difficultes = DIFFICULTES;
   readonly languesDispo = LANGUES;
@@ -106,6 +111,10 @@ export class CatalogueListe {
     } finally {
       if (numero === this.requete) this.chargement.set(false);
     }
+  }
+
+  voirResultats() {
+    document.querySelector('.resultats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   effacer() {

@@ -1,0 +1,26 @@
+﻿@mixin cards {
+  .grid, .grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+  .card, .carte { display: flex; flex-direction: column; background: #fff; border: 1px solid #e5dfd5; border-radius: 24px; overflow: hidden; color: #1c302b; box-shadow: 0 3px 12px #302a1910; transition: transform .22s, box-shadow .22s; }
+  .card:hover, .carte:hover { transform: translateY(-5px); box-shadow: 0 14px 30px #302a191a; }
+  .card:focus-within, .carte:focus-visible { outline: 3px solid #a87826; outline-offset: 4px; }
+  .card-detail { flex: 1; display: flex; flex-direction: column; }
+  .photo-wrap, .carte .visuel { height: auto; aspect-ratio: 1.6; flex-shrink: 0; background: #e5e8e2; }
+  .carte .visuel::after { display: none; }
+  .photo-wrap .photo { height: 100%; }
+  .card:hover .photo, .carte:hover .photo { transform: scale(1.025); }
+  .type-badge, .carte .badge { top: 14px; left: 14px; border-radius: 999px; background: #f7edca; color: #805e18; padding: 6px 11px; font-size: 10px; letter-spacing: .03em; font-weight: 700; }
+  .card .meta, .carte .txt { display: flex; flex-direction: column; gap: 10px; padding: 22px 24px 12px; }
+  .card-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #64736c; font-size: 12px; }
+  .card-price { flex-shrink: 0; background: #e8f1ec; color: #213d32; font-weight: 700; padding: 5px 8px; border-radius: 6px; font-size: 13px; }
+  .card-location { font-size: 12px; color: #64736c; }
+  .card .meta h3, .carte .txt h3 { font-size: 17px; line-height: 1.4; font-weight: 700; color: #1b2b25; letter-spacing: -.5px; }
+  .card .desc, .carte .desc { font-size: 14px; line-height: 1.75; color: #65756c; }
+  .card .actions { padding: 0 24px 24px; border: 0; margin-top: auto; }
+  .card .plus, .carte .pied .lien { display: block; width: 100%; text-align: center; border: 1.5px solid #233f34; border-radius: 999px; padding: 10px 14px; color: #213b30; font-weight: 700; font-size: 12px; }
+  .card .plus:hover, .carte:hover .lien { background: #213b30; color: #fff; }
+  .carte .txt { padding-bottom: 24px; }
+  .carte .pied { margin-top: auto; padding-top: 4px; border: 0; }
+  @media (max-width: 1000px) { .grid, .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .grid, .grille { grid-template-columns: minmax(0, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { .card, .carte, .photo { transition: none; } .card:hover, .carte:hover, .card:hover .photo, .carte:hover .photo { transform: none; } }
+}

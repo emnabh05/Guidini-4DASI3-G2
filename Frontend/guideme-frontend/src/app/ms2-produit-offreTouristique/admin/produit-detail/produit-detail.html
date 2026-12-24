@@ -21,11 +21,16 @@
       @if (p.statut === 'BROUILLON' || p.statut === 'REFUSEE' || p.statut === 'ARCHIVEE') {
         <button type="button" class="btn danger" (click)="supprimer()"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>Supprimer</button>
       }
+      @if (!prestataire && p.statut === 'ARCHIVEE') {
+        <button type="button" class="btn success" (click)="republier()"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Publier</button>
+      }
       @if (peutPublier()) {
         <button type="button" class="btn success" (click)="publier()"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Publier directement</button>
       }
       @if (modifiable()) {
         <button type="button" class="btn blue" (click)="soumettre()"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg>Soumettre</button>
+      }
+      @if (editable()) {
         <a class="btn primary" [routerLink]="[ctx.base, 'produits', p.idProduit, 'modifier']"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>Modifier le produit</a>
       }
     </div>
@@ -82,7 +87,7 @@
         </div>
         <dl class="meta">
           <dt>Statut</dt><dd><span class="badge" [class]="p.statut">{{ statutLabel(p.statut) }}</span></dd>
-          @if (!prestataire) { <dt>Prestataire</dt><dd>{{ p.prestataire || '—' }}</dd> }
+          @if (!prestataire) { <dt>Créé par</dt><dd>{{ createur() || p.prestataire || '—' }}</dd> }
           <dt>Créé le</dt><dd>{{ p.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
           <dt>Mis à jour</dt><dd>{{ p.updatedAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
         </dl>
@@ -137,7 +142,7 @@
             } @empty {
               <div class="empty"><b>Aucune étape</b>Un circuit doit avoir au moins une étape pour être soumis.</div>
             }
-            @if (modifiable()) {
+            @if (editable()) {
               <a class="add-step" [routerLink]="[ctx.base, 'produits', p.idProduit, 'modifier']">+ Ajouter ou modifier des étapes</a>
             }
           </div>

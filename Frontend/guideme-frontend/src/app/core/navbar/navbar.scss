@@ -7,7 +7,7 @@
 }
 .bar {
   height: 100%; max-width: 1360px; margin: 0 auto; padding: 0 28px;
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 28px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
 }
 
 /* Logo */
@@ -21,8 +21,8 @@
 .links { display: flex; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; }
 .item { position: relative; }
 .links > a, .item > button {
-  position: relative; background: none; border: 0; padding: 8px 14px; border-radius: 999px;
-  font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  position: relative; background: none; border: 0; padding: 8px 9px; border-radius: 5px;
+  font-family: Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 0; white-space: nowrap;
   color: var(--sand-text); display: flex; align-items: center; gap: 6px; transition: background .2s, color .2s;
   &:hover { background: #f3f6fc; color: var(--orange); }
 }
@@ -44,9 +44,9 @@
 .actions { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
-  height: 40px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 14px; transition: .2s;
+  height: 38px; padding: 0 16px; border-radius: 6px; font-weight: 600; font-size: 13px; transition: .2s;
   &.outline { border: 1.5px solid var(--navy); color: var(--navy); &:hover { background: var(--navy); color: #fff; } }
-  &.solid { background: var(--orange); color: #fff; box-shadow: 0 6px 16px rgba(242, 106, 27, .3); &:hover { background: var(--orange-dark); transform: translateY(-1px); } }
+  &.solid { background: var(--orange); color: #fff; &:hover { background: var(--orange-dark); } }
 }
 
 /* Burger */

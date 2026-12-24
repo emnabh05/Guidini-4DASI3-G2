@@ -24,15 +24,13 @@ export class ProduitForm {
   readonly difficultes = DIFFICULTES;
   readonly dureeLabel = dureeLabel;
   readonly statutLabel = statutLabel;
-  readonly images = ['/img/carthage.jpg', '/img/sahara.jpg', '/img/sidi.jpg', '/img/aindraham.jpg'];
   /** Photo en cours d'envoi, et message si elle est refusée. */
   readonly envoi = signal(false);
   readonly erreurImage = signal<string | null>(null);
 
-  /** Les photos proposées, plus celle du produit si elle vient d'ailleurs. */
+  /** Seulement la photo de ce produit. */
   get vignettes() {
-    const choisie = this.p.imagePrincipale;
-    return choisie && !this.images.includes(choisie) ? [...this.images, choisie] : this.images;
+    return this.p.imagePrincipale ? [this.p.imagePrincipale] : [];
   }
 
   async importer(champ: HTMLInputElement) {
@@ -57,6 +55,8 @@ export class ProduitForm {
   p: Produit;
   readonly edition: boolean;
   readonly verrouille: boolean;
+  /** Produit déjà publié, corrigé par l'administrateur : il reste publié. */
+  readonly publie: boolean;
   erreur = signal<string | null>(null);
   tente = signal(false);
 
@@ -76,7 +76,8 @@ export class ProduitForm {
       this.p = this.store.nouveauProduit(cat, this.ctx.proprietaire);
       this.edition = false;
     }
-    this.verrouille = this.edition && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
+    this.publie = this.edition && !this.prestataire && this.p.statut === 'PUBLIEE';
+    this.verrouille = this.edition && !this.publie && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
     this.etape = this.etapeVide(1);
   }
 
@@ -223,7 +224,7 @@ export class ProduitForm {
     let id = 0;
     const ok = await this.store.essayer(
       async () => (id = await this.store.enregistrerProduit(this.p, soumettre)),
-      soumettre ? 'Envoyé à l’administrateur pour validation.' : 'Brouillon enregistré.',
+      soumettre ? 'Envoyé à l’administrateur pour validation.' : this.publie ? 'Modifications enregistrées.' : 'Brouillon enregistré.',
     );
     if (ok) this.router.navigate([this.ctx.base, 'produits', id]);
   }
