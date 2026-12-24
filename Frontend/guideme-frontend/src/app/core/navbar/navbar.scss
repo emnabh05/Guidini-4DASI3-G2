@@ -63,3 +63,25 @@
     > a, .item > button { width: 100%; justify-content: space-between; padding: 14px 12px; border-radius: 10px; font-size: 13px; } }
   .drop { position: static; transform: none; box-shadow: none; background: #f8faff; margin: 2px 0 6px; animation: none; &::before { display: none; } }
 }
+
+.user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  background: #eef3fb;
+  color: #0b2a6f;
+  font-weight: 600;
+  text-decoration: none;
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f26a1b;
+  color: #fff;
+  font-size: 14px;
+}
