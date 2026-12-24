@@ -1,6 +1,7 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { Session } from '../../ms1-users/session';
+import { Recommandations } from '../../ms5-ai-recommendations/recommandations';
 import { ClocheNotifications } from '../../ms7-complaints-notifications/cloche-notifications';
 
 /** En-tête commun à toutes les pages de l'espace touriste. */
@@ -12,7 +13,12 @@ import { ClocheNotifications } from '../../ms7-complaints-notifications/cloche-n
 })
 export class TouristeNav {
   private readonly session = inject(Session);
+  private readonly recommandations = inject(Recommandations);
   menuOpen = signal(false);
+  mesInterets() {
+    this.menuOpen.set(false);
+    this.recommandations.demandeChoix.update((n) => n + 1);
+  }
   logout() { this.session.logout(); }
   @HostListener('document:click', ['$event']) onDoc(e: Event) {
     if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);

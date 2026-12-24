@@ -82,6 +82,28 @@ export class ChoixInterets {
       const id = utilisateur?.role === 'TOURISTE' ? utilisateur.id : null;
       untracked(() => this.verifier(id));
     });
+    effect(() => {
+      if (this.recommandations.demandeChoix()) untracked(() => this.rouvrir());
+    });
+  }
+
+  /** Ouvert depuis le menu : les intérêts déjà choisis sont cochés. */
+  private rouvrir() {
+    const id = this.idTouriste;
+    if (id === null) return;
+    this.erreur.set('');
+    this.http.get<{ interetsChoisis: string[] }>(`${API}/touristes/${id}/interets`).subscribe({
+      next: (profil) => this.http.get<Centre[]>(`${API}/centres-interet`).subscribe({
+        next: (centres) => {
+          if (this.idTouriste !== id) return;
+          this.choisis.set(new Set(profil.interetsChoisis));
+          this.centres.set(centres);
+          this.visible.set(true);
+        },
+        error: () => alert('Le service de recommandation ne répond pas. Réessayez plus tard.'),
+      }),
+      error: () => alert('Le service de recommandation ne répond pas. Réessayez plus tard.'),
+    });
   }
 
   icone(code: string) {
