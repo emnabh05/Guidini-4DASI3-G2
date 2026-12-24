@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "guidini.legacy-login.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class AuthService {

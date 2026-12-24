@@ -24,6 +24,8 @@ public class VerificationAgence {
                         "Seul un prestataire actif peut creer un produit ou une offre.");
             }
             ms1.prestataire(idUtilisateur);
+        } catch (FeignException.Forbidden | FeignException.Unauthorized ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte non autorise (suspendu, desactive ou inconnu).", ex);
         } catch (FeignException.NotFound ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Agence introuvable dans MS1.", ex);
         } catch (FeignException ex) {

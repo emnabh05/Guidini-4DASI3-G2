@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import java.util.Map;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -37,7 +39,7 @@ class ControleursTest {
 
     @BeforeEach
     void preparer() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         offres.deleteAll();
         produits.deleteAll();
         when(ms1.utilisateur(anyLong())).thenReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "ACTIF"));
@@ -92,8 +94,12 @@ class ControleursTest {
         verifyNoInteractions(ms1);
     }
 
+    private RequestPostProcessor jwtDe(long id, String role) {
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject("kc-"+id).claim("guidini_id", (long) id)).authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
+    }
+
     private RequestPostProcessor acteur(long id, String role) {
-        return request -> { request.addHeader("X-User-Id", Long.toString(id)); request.addHeader("X-User-Role", role); return request; };
+        return jwtDe(id, role);
     }
 
     private Produit produit(StatutPublication statut) {

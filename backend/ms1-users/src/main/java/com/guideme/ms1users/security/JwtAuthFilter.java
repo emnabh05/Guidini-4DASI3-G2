@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "guidini.legacy-login.enabled", havingValue = "true")
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {

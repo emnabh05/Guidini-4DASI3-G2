@@ -1,10 +1,15 @@
 <header class="tete">
-  <h1>Explorez la Tunisie</h1>
-  <p>Activités, circuits et offres proposés par des professionnels vérifiés.</p>
-  <label class="recherche">
-    <span class="sr">Destination ou mot-clé</span>
-    <input type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Destination ou mot-clé : Carthage, Douz, désert…" />
-  </label>
+  <div class="voile"></div>
+  <div class="in">
+    <span class="sur">Catalogue Guidini</span>
+    <h1>Explorez la Tunisie</h1>
+    <p>Activités, circuits et offres proposés par des professionnels vérifiés.</p>
+    <label class="recherche">
+      <span class="sr">Destination ou mot-clé</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Destination ou mot-clé : Carthage, Douz, désert…" />
+    </label>
+  </div>
 </header>
 
 <div class="onglets" role="group" aria-label="Type">
@@ -14,41 +19,34 @@
 </div>
 
 <div class="corps">
-  <aside class="filtres">
-    <h2>Filtres</h2>
-    <label>Thème
-      <select [ngModel]="theme()" (ngModelChange)="theme.set($event)">
+  <aside class="filtres" aria-label="Filtres">
+    <label>
+      <select [ngModel]="theme()" (ngModelChange)="theme.set($event)" aria-label="Thème">
         <option value="">Tous les thèmes</option>
         @for (t of themes; track t.cle) { <option [value]="t.cle">{{ t.label }}</option> }
       </select>
     </label>
-    <label>Prix maximum (TND)
-      <input type="number" min="0" [ngModel]="prixMax()" (ngModelChange)="prixMax.set($event)" placeholder="Sans limite" />
+    <label>
+      <input type="number" min="0" [ngModel]="prixMax()" (ngModelChange)="prixMax.set($event)" placeholder="Prix max (TND)" aria-label="Prix maximum en TND" />
     </label>
-    <label>Voyageurs
-      <input type="number" min="1" [ngModel]="voyageurs()" (ngModelChange)="voyageurs.set($event)" placeholder="Ex : 4" />
-    </label>
-    <label>Date (validité des offres)
-      <input type="date" [ngModel]="date()" (ngModelChange)="date.set($event)" />
-    </label>
-    <label>Difficulté
-      <select [ngModel]="difficulte()" (ngModelChange)="difficulte.set($event)">
-        <option value="">Toutes</option>
+    <label>
+      <select [ngModel]="difficulte()" (ngModelChange)="difficulte.set($event)" aria-label="Difficulté">
+        <option value="">Toutes difficultés</option>
         @for (d of difficultes; track d) { <option [value]="d">{{ d }}</option> }
       </select>
     </label>
-    <label>Langue
-      <select [ngModel]="langue()" (ngModelChange)="langue.set($event)">
-        <option value="">Toutes</option>
+    <label>
+      <select [ngModel]="langue()" (ngModelChange)="langue.set($event)" aria-label="Langue">
+        <option value="">Toutes langues</option>
         @for (l of languesDispo; track l) { <option [value]="l">{{ l }}</option> }
       </select>
     </label>
-    <button type="button" class="effacer" (click)="effacer()">Effacer les filtres</button>
+    <button type="button" class="reset" (click)="effacer()">Effacer</button>
   </aside>
 
   <section class="resultats">
     <div class="barre">
-      <b aria-live="polite">{{ resultats().length }} résultat{{ resultats().length > 1 ? 's' : '' }}</b>
+      <b aria-live="polite">{{ total() }} résultat{{ total() > 1 ? 's' : '' }}@if (chargement()) { <small> · recherche…</small> }</b>
       <label>Trier par
         <select [ngModel]="tri()" (ngModelChange)="tri.set($event)">
           <option value="recent">Nouveautés</option>
@@ -61,26 +59,44 @@
     @if (erreur(); as message) { <p class="panne" role="alert">{{ message }}</p> }
 
     <div class="grille">
-      @for (c of resultats(); track c.type + c.id) {
+      @for (c of cartes(); track c.type + c.id) {
         <a class="carte" [routerLink]="base + c.lien.join('/')">
-          <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null">
+          <div class="visuel">
+            <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
             <span [class]="'badge ' + c.type">{{ typeLabel(c.type) }}</span>
+            @if (c.prix != null) { <span class="prix"><small>dès</small> {{ c.prix }} <em>DT</em></span> }
           </div>
           <div class="txt">
             <h3>{{ c.titre }}</h3>
-            <p>📍 {{ c.lieu }}</p>
+            <div class="infos">
+              <span>📍 {{ c.lieu }}</span>
+              <span>⏱ {{ c.info }}</span>
+            </div>
+            @if (c.description) { <p class="desc">{{ c.description.replaceAll('"', '') }}</p> }
             <div class="pied">
-              <span>{{ c.info }}</span>
-              @if (c.prix != null) { <span><b>{{ c.prix }} TND</b>{{ c.type === 'OFFRE' ? '' : ' / adulte' }}</span> }
+              <span class="lien">Voir le détail <i>→</i></span>
+              @if (c.type !== 'OFFRE' && c.prix != null) { <span class="par">par adulte</span> }
             </div>
           </div>
         </a>
       } @empty {
-        <div class="vide">
-          <p>Aucun résultat pour ces critères.</p>
-          <button type="button" class="effacer" (click)="effacer()">Effacer les filtres</button>
-        </div>
+        @if (!chargement() && !erreur()) {
+          <div class="vide">
+            <p>Aucun résultat pour ces critères.</p>
+            <button type="button" class="effacer" (click)="effacer()">Effacer les filtres</button>
+          </div>
+        }
       }
     </div>
+    @if (pages() > 1) {
+      <nav class="pagination" aria-label="Pagination des résultats">
+        <button type="button" class="nav" [disabled]="page() === 0 || chargement()" (click)="aller(page() - 1)" aria-label="Page précédente">‹ Précédent</button>
+        @for (n of numeros(); track $index) {
+          @if (n === null) { <span class="points">…</span> }
+          @else { <button type="button" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" [disabled]="chargement()" (click)="aller(n)">{{ n + 1 }}</button> }
+        }
+        <button type="button" class="nav" [disabled]="page() >= pages() - 1 || chargement()" (click)="aller(page() + 1)" aria-label="Page suivante">Suivant ›</button>
+      </nav>
+    }
   </section>
 </div>

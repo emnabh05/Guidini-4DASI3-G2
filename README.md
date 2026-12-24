@@ -204,6 +204,23 @@ Consulter le README ou les fichiers de configuration de chaque microservice pour
 
 Accéder au dossier `Frontend` et suivre les instructions d'installation et de lancement correspondant à son environnement technique.
 
+## Lancer le projet avec Docker Compose
+
+Le fichier `docker-compose.yml` à la racine lance les microservices MS1 à MS7, Eureka, Kafka, MySQL, PostgreSQL MS7 et le frontend Angular. Docker Desktop doit être installé et démarré.
+
+Depuis la racine du dépôt :
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Le frontend est disponible sur `http://localhost:4200`, la Gateway sur `http://localhost:8080` et Eureka sur `http://localhost:8761`. Kafka est disponible depuis l’ordinateur hôte sur `localhost:29092` et depuis les conteneurs sur `kafka:9092`.
+
+Les bases et les données H2 sont conservées dans des volumes Docker. Pour arrêter les services, exécuter `docker compose down`.
+
+Les valeurs de `.env.example` sont prévues pour le développement local. Remplacer les mots de passe et le secret JWT avant tout déploiement partagé.
+
 ## 9. Équipe projet
 
 GuideMe est un projet académique réalisé dans le cadre du cycle ingénieur à l'**École Supérieure Privée d'Ingénierie et de Technologies (ESPRIT)**.

@@ -24,11 +24,28 @@ async function traiterEvenementMs3(evenement, notifications, flux) {
 
   const id = evenement.idReservation;
   const destinataire = evenement.idClient;
-  const details = `Réservation n°${id} · ${evenement.nombrePlaces} place(s) · ${montant} TND`;
-  const aCreer = [
-    { suffixe: 'reservation', type: 'RESERVATION_CONFIRMED', titre: 'Réservation confirmée', message: `Votre ${details} est confirmée.` },
-    { suffixe: 'paiement', type: 'PAYMENT_CONFIRMED', titre: 'Paiement confirmé', message: `Votre paiement de ${montant} TND pour la réservation n°${id} est validé.` },
-  ];
+  const annulation = evenement.eventType === 'RESERVATION_CANCELLED';
+  if (evenement.eventType && !annulation
+    && !['RESERVATION_CONFIRMED', 'RESERVATION_CONFIRME'].includes(evenement.eventType)) {
+    console.warn('Evenement MS3 ignore : type inconnu.');
+    return;
+  }
+  const details = `${evenement.nombrePlaces} place(s) · ${montant} TND`;
+  const aCreer = annulation
+    ? [{ suffixe: 'annulation', type: 'RESERVATION_CANCELLED', titre: 'Reservation annulee',
+        message: 'Votre reservation a ete annulee. Les places ont ete liberees.' }]
+    : [{ suffixe: 'reservation', type: 'RESERVATION_CONFIRMED', titre: 'Reservation confirmee',
+        message: `Votre reservation est confirmee · ${details}.` }];
+  const remboursementEffectue = evenement.remboursementEffectue === true
+    || evenement.statutPaiement === 'REMBOURSE';
+  if (annulation && remboursementEffectue) {
+    aCreer.push({ suffixe: 'remboursement', type: 'PAYMENT_REFUNDED', titre: 'Paiement rembourse',
+      message: `Votre paiement de ${montant} TND a ete rembourse.` });
+  }
+  if (!annulation && (!evenement.statutPaiement || evenement.statutPaiement === 'VALIDE')) {
+    aCreer.push({ suffixe: 'paiement', type: 'PAYMENT_CONFIRMED', titre: 'Paiement confirme',
+      message: `Votre paiement de ${montant} TND est valide.` });
+  }
 
   for (const item of aCreer) {
     const creee = await notifications.enregistrer({
@@ -87,6 +104,10 @@ async function traiterEvenementMs2(evenement, notifications, flux, administrateu
       resourceType: evenement.resourceType, resourceId: evenement.resourceId,
     });
     if (creee) flux?.publier(destinataire, 'notification', creee);
+    // Trace visible dans la console : notification creee, ou doublon ignore (meme eventId deja recu).
+    console.log(creee
+      ? `Notification MS2 recue : ${evenement.eventType} « ${titre} » -> utilisateur ${destinataire}`
+      : `Evenement MS2 deja traite (doublon ignore) : ${evenement.eventType} « ${titre} » -> utilisateur ${destinataire}`);
   }
 }
 

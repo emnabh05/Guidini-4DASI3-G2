@@ -1,0 +1,50 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+/* Palette Guidini (identique a Frontend/guideme-frontend/src/styles.scss) */
+:root {
+  --guidini-navy: #0b2a6f;
+  --guidini-orange: #f26a1b;
+  --guidini-orange-dark: #d9570d;
+  --guidini-bg: #f7f9fd;
+  --pf-v5-global--primary-color--100: var(--guidini-orange);
+  --pf-v5-global--primary-color--200: var(--guidini-orange-dark);
+  --pf-v5-global--active-color--100: var(--guidini-orange);
+  --pf-v5-global--link--Color: var(--guidini-orange);
+  --pf-v5-global--link--Color--hover: var(--guidini-orange-dark);
+  --pf-v5-global--FontFamily--text: 'Poppins', sans-serif;
+  --pf-v5-global--FontFamily--heading: 'Poppins', sans-serif;
+}
+
+html.login-pf body,
+.pf-v5-c-login {
+  font-family: 'Poppins', sans-serif;
+  background: linear-gradient(rgba(11, 42, 111, .55), rgba(11, 42, 111, .55)),
+    url('../img/auth-bg.jpg') center / cover no-repeat fixed;
+}
+
+.pf-v5-c-login__main {
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgba(11, 42, 111, .28);
+  border-top: 5px solid var(--guidini-orange);
+}
+
+#kc-header-wrapper, .pf-v5-c-login__container .kc-logo-text {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.pf-v5-c-title, #kc-page-title { color: var(--guidini-navy); font-weight: 600; }
+
+.pf-v5-c-button.pf-m-primary {
+  background: var(--guidini-orange);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus { background: var(--guidini-orange-dark); }
+
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-form-control:focus { --pf-v5-c-form-control--after--BorderBottomColor: var(--guidini-orange); }

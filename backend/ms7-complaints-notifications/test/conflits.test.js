@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import jwt from 'jsonwebtoken';
+import { creerEmetteur } from './emetteur.js';
 import { creerClientUtilisateursMs1, peutConsulter, verifierAction } from '../src/conflits.js';
 import { creerApplication } from '../src/http.js';
 
-const secret = 'secret-de-test-conflits-ms7-uniquement';
 const touriste = { id: 5, role: 'TOURISTE' };
 const prestataire = { id: 7, role: 'PRESTATAIRE' };
 const admin = { id: 2, role: 'ADMIN' };
@@ -69,6 +68,7 @@ function depotEnMemoire() {
 }
 
 async function demarrer(t, { panneNotifications = false } = {}) {
+  const emetteur = await creerEmetteur();
   const notifications = [];
   const flux = [];
   const serveur = creerApplication({
@@ -77,7 +77,7 @@ async function demarrer(t, { panneNotifications = false } = {}) {
       notifications.push(notification);
       return notification;
     },
-  }, secret, { publier(...args) { flux.push(args); } }, {
+  }, emetteur.verificateur, { publier(...args) { flux.push(args); } }, {
     conflits: depotEnMemoire(),
     administrateurs: { async lister() { return [2, 2]; } },
     async existeUtilisateur(id) {
@@ -88,9 +88,7 @@ async function demarrer(t, { panneNotifications = false } = {}) {
   await once(serveur, 'listening');
   t.after(() => serveur.close());
   const demander = async (method, chemin, personne, body) => {
-    const headers = personne ? {
-      Authorization: `Bearer ${jwt.sign(personne, secret, { expiresIn: '2m' })}`,
-    } : {};
+    const headers = personne ? { Authorization: `Bearer ${await emetteur.jeton(personne)}` } : {};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const reponse = await fetch(`http://127.0.0.1:${serveur.address().port}/api/conflits${chemin}`, {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),

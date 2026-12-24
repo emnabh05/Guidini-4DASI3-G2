@@ -62,8 +62,13 @@ tableau pour Angular. Les details conservent les champs metier, sans `createdBy`
 - `GET /api/offresTouristiques/recherche`
 
 Parametres facultatifs combinables : `q`, `destination`, `categorie`, `sousCategorie`,
-`prixMin`, `prixMax`, `dureeMin`, `dureeMax`, `page`, `size`, `sort`.
-`q` cherche titre ou destination des produits, et titre des offres.
+`prixMin`, `prixMax`, `dureeMin`, `dureeMax`, `difficulte`, `langue`, `voyageurs`, `mots`, `date`,
+`page`, `size`, `sort`.
+`q` cherche titre ou destination des produits, et titre des offres ; plusieurs termes séparés par `&`
+(`q=Tunis & Carthage`) cherchent l'un OU l'autre.
+Autres filtres : `difficulte` (Facile, Moyen, Difficile), `langue`, `voyageurs` (capacité maximale suffisante,
+>= 1), `mots` (mots-clés séparés par des virgules, cherchés dans le titre ou la sous-catégorie : thèmes du catalogue)
+et `date` (offres seulement : la date doit tomber dans la période de validité, format `yyyy-MM-dd`).
 Le budget concerne le prix adulte ou le prix global de l'offre.
 Les durees sont en minutes (un jour de circuit = 1440 minutes).
 Pour une offre, les criteres de produit correspondent a un meme produit inclus.

@@ -18,15 +18,14 @@ export class TouristeNav {
     if (!(e.target as Element).closest('.um')) this.menuOpen.set(false);
   }
 
-  /** Utilisateur connecté (session MS1). */
+ 
+  /** Identité du compte connecté (jeton Keycloak). */
   get user() {
     const u = this.session.utilisateur();
-    return {
-      name: u?.nom || 'Invité',
-      role: 'Touriste',
-      avatar: '/touriste/avatar.jpg',
-    };
+    const nom = [u?.prenom, u?.nom].filter(Boolean).join(' ');
+    return { name: nom || 'Mon compte', role: 'Touriste', avatar: '/touriste/avatar.jpg' };
   }
+
   readonly options: IsActiveMatchOptions = { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' };
 
   /** Activités, Circuits et Offres ouvrent le catalogue MS2 déjà filtré. `exact` : onglet surligné sur sa page. */

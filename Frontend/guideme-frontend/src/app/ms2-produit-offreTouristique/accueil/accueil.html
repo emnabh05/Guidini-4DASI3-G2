@@ -25,18 +25,24 @@
     @for (e of experiences(); track e.id) {
       <article class="card">
         <a class="card-detail" [routerLink]="e.lien">
-        <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null">
-          <h3>{{ e.titre }}</h3>
-        </div>
-        <div class="meta">
-          <div class="row"><span>📍 {{ e.lieu }}</span></div>
-          <div class="row">
-            <span>{{ typeLabel(e.type) }} • {{ e.info }}</span>
-            @if (e.prix != null) { <span class="price">À partir de <b>{{ e.prix }} DT</b></span> }
+          <div class="photo-wrap">
+            <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null"></div>
+            <span class="chip">{{ typeLabel(e.type) }}</span>
+            @if (e.prix != null) { <span class="prix-badge"><small>dès</small> {{ e.prix }} <em>DT</em></span> }
           </div>
-        </div>
+          <div class="meta">
+            <h3>{{ e.titre }}</h3>
+            <div class="infos">
+              <span>📍 {{ e.lieu }}</span>
+              <span>⏱ {{ e.info }}</span>
+            </div>
+            @if (e.description) { <p class="desc">{{ e.description.replaceAll('"', '') }}</p> }
+          </div>
         </a>
-        <button class="reserver" type="button" (click)="booking.ouvrir()">Réserver</button>
+        <div class="actions">
+          <a class="plus" [routerLink]="e.lien">Voir le détail →</a>
+          <button class="reserver" type="button" (click)="booking.ouvrir()">Réserver</button>
+        </div>
         <app-reservation-dialog #booking [article]="{ id: e.id, type: e.type === 'OFFRE' ? 'OFFRE' : 'ACTIVITE', titre: e.titre, lieu: e.lieu, image: e.image, prixIndicatif: e.prix }" />
       </article>
     }

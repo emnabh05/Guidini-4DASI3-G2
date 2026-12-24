@@ -3,8 +3,17 @@ const champs = `event_id AS "id", invitation_id AS "invitationId", mission_id AS
                 resource_type AS "resourceType", resource_id AS "resourceId"`;
 
 function notification(row) {
+  let message = row.message;
+  if (row.type === 'RESERVATION_CONFIRMED') {
+    const details = message?.match(/·\s*(.+?)(?:\s+est confirm[ée]e)?\.?$/i)?.[1];
+    message = details ? `Réservation confirmée · ${details}.` : 'Votre réservation est confirmée.';
+  } else if (row.type === 'PAYMENT_CONFIRMED') {
+    const montant = message?.match(/([\d.,]+\s*TND)/i)?.[1];
+    message = montant ? `Paiement confirmé · ${montant}.` : 'Votre paiement est confirmé.';
+  }
   return {
     ...row,
+    message,
     invitationId: row.invitationId === null ? null : Number(row.invitationId),
     missionId: row.missionId === null ? null : Number(row.missionId),
     resourceId: row.resourceId == null ? null : Number(row.resourceId),
@@ -49,6 +58,10 @@ export function creerDepotNotifications(pool) {
         [id, destinataire],
       );
       return rowCount > 0;
+    },
+    async toutSupprimer(destinataire) {
+      const { rowCount } = await pool.query('DELETE FROM notifications_invitation WHERE professionnel_id = $1', [destinataire]);
+      return rowCount;
     },
     async toutMarquerLu(destinataire) {
       await pool.query(

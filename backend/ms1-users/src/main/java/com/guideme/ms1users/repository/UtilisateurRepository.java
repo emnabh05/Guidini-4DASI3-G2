@@ -8,4 +8,6 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     boolean existsByEmail(String email);
     boolean existsByEmailAndIdUtilisateurNot(String email, Long idUtilisateur);
     Optional<Utilisateur> findByEmail(String email);
+    Optional<Utilisateur> findByKeycloakId(String keycloakId);
+    java.util.List<Utilisateur> findByKeycloakIdIsNull();
 }
