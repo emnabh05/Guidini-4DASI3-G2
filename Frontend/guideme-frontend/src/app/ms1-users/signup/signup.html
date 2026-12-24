@@ -159,7 +159,9 @@
         } @else if (submitted && agenceInvalide) {
           <p class="error" role="alert">La raison sociale de l’agence est obligatoire.</p>
         }
-
+<div class="captcha-wrap">
+  <re-captcha #captchaRef [siteKey]="siteKey" (resolved)="onCaptcha($event)"></re-captcha>
+</div>
         <button type="submit" class="primary">
           <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6 7-6M18 14v6M15 17h6" /></svg>
           S’inscrire
