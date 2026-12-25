@@ -40,6 +40,8 @@ export class Session {
   readonly token = signal<string | null>(null);
   /** `null` : visiteur non connecté. */
   readonly utilisateur = signal<Utilisateur | null>(null);
+   /** Photo de profil (data URL) lue dans MS1 ; null = avatar par défaut. */
+  readonly photo = signal<string | null>(null);
 
   /** Appelé au démarrage de l'application (APP_INITIALIZER) : restaure la session SSO sans rediriger le visiteur. */
   async initialiser(): Promise<void> {
@@ -80,6 +82,11 @@ export class Session {
   /** Met à jour le profil affiché (ex. après lecture dans MS1). */
   definirProfil(profil: Utilisateur) {
     this.utilisateur.set(profil);
+  }
+    /** Met à jour nom/prénom affichés après modification du profil (le jeton Keycloak garde l'ancien nom). */
+  majIdentite(prenom: string, nom: string) {
+    const u = this.utilisateur();
+    if (u) this.utilisateur.set({ ...u, prenom, nom });
   }
 
   /** Conserve l'identité du jeton ; un visiteur n'obtient plus aucun espace de démonstration. */
@@ -132,15 +139,32 @@ export class Session {
       this.vider();
       return;
     }
-    this.token.set(this.keycloak.token);
+        this.token.set(this.keycloak.token);
     this.utilisateur.set({
       id, role, nom: jeton?.['family_name'], prenom: jeton?.['given_name'], email: jeton?.['email'],
     });
+    void this.chargerDepuisMs1();   // <-- à ajouter
+  }
+    /** Lit nom, prénom et photo à jour dans MS1 (source de vérité), car le jeton peut être périmé. */
+  private async chargerDepuisMs1() {
+    const u = this.utilisateur();
+    if (!u || !this.keycloak.token) return;
+    const h = { Authorization: `Bearer ${this.keycloak.token}` };
+    try {
+      const r = await fetch('http://localhost:8080/api/utilisateurs/me', { headers: h });
+      if (r.ok) {
+        const m = await r.json();
+        this.utilisateur.set({ ...u, nom: m.nom, prenom: m.prenom });
+      }
+      const p = await fetch(`http://localhost:8080/api/utilisateurs/${u.id}/photo`, { headers: h });
+      if (p.ok) this.photo.set((await p.json()).photo ?? null);
+    } catch { /* MS1 indisponible : on garde l'identité du jeton */ }
   }
 
   private vider() {
     clearInterval(this.actualisation);
     this.token.set(null);
     this.utilisateur.set(null);
+    this.photo.set(null);
   }
 }

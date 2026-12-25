@@ -18,6 +18,7 @@ import { AdminHistorique } from './ms1-users/admin-historique/admin-historique';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
+import { Profil } from './ms1-users/profil/profil';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -64,6 +65,7 @@ export const routes: Routes = [
   { path: 'reservation-test', component: ReservationTest },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
+    { path: 'profil', component: Profil, canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN')], title: 'Mon profil · Guidini' },
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
   { path: '**', redirectTo: '' },
