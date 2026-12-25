@@ -12,12 +12,14 @@ public record PaiementResponse(
         Long idReservation,
         BigDecimal montant,
         ModePaiement mode,
+        String marqueCarte,
+        String quatreDerniersChiffres,
         LocalDateTime datePaiement,
         StatutPaiement statut
 ) {
     public static PaiementResponse from(Paiement p) {
         return new PaiementResponse(
                 p.getIdPaiement(), p.getIdReservation(), p.getMontant(),
-                p.getMode(), p.getDatePaiement(), p.getStatut());
+                p.getMode(), p.getMarqueCarte(), p.getQuatreDerniersChiffres(), p.getDatePaiement(), p.getStatut());
     }
 }

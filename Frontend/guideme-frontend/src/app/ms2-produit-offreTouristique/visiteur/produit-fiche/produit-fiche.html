@@ -104,7 +104,7 @@
           <strong>{{ p.prixAdulte }} TND</strong>
           <span>par adulte</span>
           @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
-          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver cette expérience</button>
+          <a class="btn" [routerLink]="['/touriste/reservation', p.idProduit]">Réserver cette expérience</a>
           @if (p.prestataire) { <span class="par">Proposé par {{ p.prestataire }}</span> }
         </div>
 
@@ -119,7 +119,6 @@
       </aside>
     </div>
   </article>
-  <app-reservation-dialog #booking [article]="{ id: p.idProduit, type: 'ACTIVITE', titre: p.titre, lieu: p.destination, image: p.imagePrincipale, prixIndicatif: p.prixAdulte }" />
 } @else {
   <div class="absent">
     <h1>Produit introuvable</h1>

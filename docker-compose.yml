@@ -108,6 +108,7 @@ services:
   ms2-produit-offre-touristique:
     build: ./backend/ms2-produit-offreTouristique
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
@@ -129,6 +130,7 @@ services:
   ms3-reservations-payments:
     build: ./backend/ms3-reservations-payments
     environment:
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Africa/Tunis
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ms3_db

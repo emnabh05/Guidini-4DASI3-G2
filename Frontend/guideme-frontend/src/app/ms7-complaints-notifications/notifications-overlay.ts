@@ -201,7 +201,7 @@ const DUREE_TOAST_MS = 7000;
     [data-ton='neutre'] .icone { background: #eef3fb; color: #1d5bd8; }
     .texte { display: grid; gap: 3px; min-width: 0; }
     .texte strong { font-size: 14px; color: var(--bleu); }
-    .message { font-size: 13px; color: #42506a; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .message { font-size: 13px; color: #42506a; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
     time { font-size: 12px; color: var(--gris); }
     .point { position: absolute; inset-block-start: 18px; inset-inline-end: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 3px #fff1e8; }
     .notif.non-lue .texte { padding-inline-end: 16px; }

@@ -1,19 +1,24 @@
 import { Component, computed, inject, HostListener, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/navbar-prestataire';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
 import { ctxPrestataire } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
 import { Session } from '../../ms1-users/session';
+import { ReservationsApi, ReservationResponse } from '../../ms3-reservations-payments/reservations-api';
 
 @Component({
   selector: 'app-prestataire',
-  imports: [NavbarPrestataire],
+  imports: [NavbarPrestataire, CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './prestataire.html',
   styleUrl: './prestataire.scss',
 })
 export class Prestataire {
   private readonly router = inject(Router);
   private readonly store = inject(CatalogueStore);
+  private readonly reservationsApi = inject(ReservationsApi);
+  readonly reservationsChargees = signal<ReservationResponse[]>([]);
+  readonly erreurReservations = signal('');
 
   /** Maquette dessinée sur 1672 px de large : mise à l'échelle par `zoom`. */
   zoom = signal(typeof window !== 'undefined' ? window.innerWidth / 1672 : 1);
@@ -21,6 +26,13 @@ export class Prestataire {
 
   private readonly ctx = ctxPrestataire(inject(Session));
   get agency() { return this.ctx.proprietaire; }
+
+  constructor() {
+    this.reservationsApi.listerPourPrestataire().subscribe({
+      next: (reservations) => { this.reservationsChargees.set(reservations); this.erreurReservations.set(''); },
+      error: () => this.erreurReservations.set('Impossible de charger les réservations de votre agence.'),
+    });
+  }
 
   /** Catalogue MS2 de l'agence connectée (produits et offres dont elle est propriétaire). */
   readonly mesProduits = computed(() => this.store.produits().filter((p) => p.prestataire === this.agency && p.statut !== 'ARCHIVEE'));
@@ -30,6 +42,27 @@ export class Prestataire {
     () => this.mesProduits().filter((p) => p.statut === 'REFUSEE').length + this.mesOffres().filter((o) => o.statut === 'REFUSEE').length,
   );
 
+  readonly reservations = computed(() => this.reservationsChargees().slice(0, 2).map((reservation) => {
+    const offre = reservation.idOffre == null ? undefined : this.store.offres().find((item) => item.idOffre === reservation.idOffre);
+    const produit = reservation.idActivite == null ? undefined : this.store.produit(reservation.idActivite);
+    const participants = (reservation.participants ?? []).map((nom) => nom.trim()).filter(Boolean);
+    const statut = reservation.statut === 'CONFIRMEE' ? 'Confirmée'
+      : reservation.statut === 'EN_ATTENTE_PAIEMENT' ? 'En attente de paiement'
+        : reservation.statut === 'ANNULEE' ? 'Annulée' : 'Expirée';
+    return {
+      id: reservation.idReservation,
+      title: offre?.titre || produit?.titre || (reservation.idOffre ? `Offre #${reservation.idOffre}` : `Activité #${reservation.idActivite}`),
+      date: reservation.dateExperience,
+      people: participants.length
+        ? participants.join(' · ')
+        : `Noms non renseignés · ${reservation.nombrePlaces} voyageur${reservation.nombrePlaces === 1 ? '' : 's'}`,
+      price: reservation.montantTotal,
+      status: statut,
+      cls: reservation.statut === 'CONFIRMEE' ? 'ok' : reservation.statut === 'EN_ATTENTE_PAIEMENT' ? 'wait' : 'cancel',
+      img: produit?.imagePrincipale || '/prestataire/res1.jpg',
+    };
+  }));
+
   /** Raccourcis vers les pages du catalogue MS2 (les autres tuiles relèvent d'autres microservices). */
   ouvrir(a: { link?: string; query?: Record<string, string> }) {
     if (a.link) this.router.navigate([a.link], { queryParams: a.query });
@@ -37,7 +70,7 @@ export class Prestataire {
 
   /** Produits et Offres viennent du catalogue MS2 ; les autres indicateurs relèvent d'autres microservices. */
   readonly kpis = computed(() => [
-    { x: 35, w: 320, icon: 18, val: 108, badge: 227, value: '24', label: 'Réservations', trend: '+20%', cls: 'blue', link: '' },
+    { x: 35, w: 320, icon: 18, val: 108, badge: 227, value: String(this.reservationsChargees().length), label: 'Réservations', trend: '', cls: 'blue', link: '/prestataire/reservations' },
     { x: 374, w: 298, icon: 18, val: 109, badge: 206, value: String(this.mesProduits().length), label: 'Produits', trend: '', cls: 'orange', link: '/prestataire/produits' },
     { x: 690, w: 298, icon: 18, val: 110, badge: 207, value: String(this.mesOffres().length), label: 'Offres', trend: '', cls: 'purple', link: '/prestataire/offres' },
     { x: 1009, w: 309, icon: 19, val: 109, badge: 211, value: '5', label: 'Missions', trend: '+25%', cls: 'blue', link: '' },
@@ -53,12 +86,7 @@ export class Prestataire {
     { label: ['Ajouter', 'un produit'], primary: true, link: '/prestataire/produits/nouveau', paths: ['M12 3v18M3 12h18'] },
     { label: ['Créer', 'une offre'], link: '/prestataire/offres/nouvelle', paths: ['M12 3l9 5-9 5-9-5z', 'M3 12.5l9 5 9-5', 'M3 17l9 5 9-5'] },
     { label: ['Publier', 'une mission'], link: '/prestataire/missions', query: { action: 'creer' }, paths: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18M11 13v2h2v-2'] },
-    { label: ['Consulter', 'mes réservations'], paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
-  ];
-
-  reservations = [
-    { title: 'Visite de Carthage', date: '12 Déc 2026', people: '2 personnes', price: '90 DT', status: 'Confirmée', cls: 'ok', img: '/prestataire/res1.jpg' },
-    { title: 'Circuit Sahara – 3 jours', date: '20 Déc 2026', people: '1 personne', price: '350 DT', status: 'En attente', cls: 'wait', img: '/prestataire/res2.jpg' },
+    { label: ['Consulter', 'mes réservations'], link: '/prestataire/reservations', paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
   ];
 
   /** Répartition activités / circuits / offres de l'agence (anneau : circonférence 2π × 73). */

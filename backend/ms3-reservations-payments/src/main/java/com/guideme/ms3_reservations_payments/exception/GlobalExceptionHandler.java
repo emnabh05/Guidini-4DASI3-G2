@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -23,10 +24,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
                                                           HttpServletRequest req) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + " : " + e.getDefaultMessage())
-                .collect(Collectors.joining(", "));
-        return build(HttpStatus.BAD_REQUEST, message, req);
+        List<ErrorResponse.ErreurChamp> erreurs = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> new ErrorResponse.ErreurChamp(e.getField(), e.getDefaultMessage()))
+                .distinct().toList();
+        String message = erreurs.stream().map(e -> e.champ() + " : " + e.message()).collect(Collectors.joining(", "));
+        ErrorResponse body = new ErrorResponse(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(), message, req.getRequestURI(), erreurs);
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

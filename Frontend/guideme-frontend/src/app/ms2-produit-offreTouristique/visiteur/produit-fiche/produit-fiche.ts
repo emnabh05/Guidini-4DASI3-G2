@@ -5,12 +5,11 @@ import { dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore, trierEtapes } from '../../admin/catalogue.store';
 import { offreVisible, produitVisible, espace } from '../catalogue-public';
 import { CarteLieux, PointCarte, lienItineraire } from '../../carte/carte-lieux';
-import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 
 /** /catalogue/produits/:id : fiche publique (produits publiés seulement). */
 @Component({
   selector: 'app-produit-fiche',
-  imports: [RouterLink, ReservationDialog, CarteLieux],
+  imports: [RouterLink, CarteLieux],
   templateUrl: './produit-fiche.html',
   styleUrls: ['./fiche.scss', './produit-fiche.scss'],
 })
