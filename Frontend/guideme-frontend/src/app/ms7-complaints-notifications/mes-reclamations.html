@@ -46,11 +46,13 @@
         <button type="button" class="secondaire plus" [disabled]="chargement()" (click)="suite()">Voir plus</button>
       }
     } @else {
+      <div class="barre"><a class="principal" routerLink="/touriste/conflits/nouveau">＋ Ouvrir un conflit</a></div>
       @for (c of conflits(); track c.id) {
-        <div class="carte ligne">
-          <span class="texte"><b>{{ c.objet }}</b><small>{{ c.type }} · {{ c.creeLe | date: 'dd/MM/yyyy' }}</small></span>
-          <span class="statut">{{ c.statut.replaceAll('_', ' ') }}</span>
-        </div>
+        <a class="carte ligne" [routerLink]="['/touriste/conflits', c.id]">
+          <span class="texte"><b>{{ c.objet }}</b><small>{{ typesConflit[c.type] }} · {{ c.creeLe | date: 'dd/MM/yyyy' }}</small></span>
+          <span class="statut" [attr.data-statut]="c.statut">{{ statutsConflit[c.statut] }}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
       } @empty {
         <p class="etat">Vous n'avez aucun conflit.</p>
       }
