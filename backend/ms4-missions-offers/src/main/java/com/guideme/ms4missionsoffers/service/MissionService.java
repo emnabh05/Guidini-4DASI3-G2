@@ -18,12 +18,16 @@ import java.util.List;
 @Service
 @Transactional(readOnly = true)
 public class MissionService {
+    private final EcheancesInvitations echeances;
+    private final java.time.Clock horloge;
     private final MissionRepository repository;
     private final InvitationRepository invitationRepository;
     private final MissionEvenements evenements;
 
     public MissionService(MissionRepository repository, InvitationRepository invitationRepository,
-                          MissionEvenements evenements) {
+                          MissionEvenements evenements, EcheancesInvitations echeances, java.time.Clock horloge) {
+        this.echeances = echeances;
+        this.horloge = horloge;
         this.repository = repository;
         this.invitationRepository = invitationRepository;
         this.evenements = evenements;
@@ -44,6 +48,8 @@ public class MissionService {
         Mission mission = new Mission(createurId, saisie.titre(), saisie.description(),
                 saisie.lieu(), saisie.dateDebut(), saisie.dateFin());
         mission.definirBesoins(saisie.langue(), saisie.placesPour(TypePrestation.GUIDE), saisie.placesPour(TypePrestation.CHAUFFEUR));
+        mission.configurerDelai(saisie.dureeInvitationMinutes(), saisie.heureDebut());
+        mission.definirTarifs(saisie.tarifGuide(), saisie.tarifChauffeur());
         return repository.save(mission);
     }
 
@@ -58,6 +64,8 @@ public class MissionService {
         }
         entite.modifier(saisie.titre(), saisie.description(), saisie.lieu(), saisie.dateDebut(), saisie.dateFin());
         entite.definirBesoins(saisie.langue(), saisie.placesPour(TypePrestation.GUIDE), saisie.placesPour(TypePrestation.CHAUFFEUR));
+        entite.configurerDelai(saisie.dureeInvitationMinutes(), saisie.heureDebut());
+        entite.definirTarifs(saisie.tarifGuide(), saisie.tarifChauffeur());
         return entite;
     }
 
@@ -74,7 +82,9 @@ public class MissionService {
         exigerStatut(mission, StatutMission.BROUILLON, "Seul un brouillon peut être publié.");
         valider(new MissionDemande(mission.getTitre(), mission.getDescription(), mission.getLieu(),
                 mission.getDateDebut(), mission.getDateFin(), mission.getLangue(),
-                null, null, mission.placesPour(TypePrestation.GUIDE), mission.placesPour(TypePrestation.CHAUFFEUR)));
+                null, null, mission.placesPour(TypePrestation.GUIDE), mission.placesPour(TypePrestation.CHAUFFEUR),
+                mission.tarifPour(TypePrestation.GUIDE), mission.tarifPour(TypePrestation.CHAUFFEUR),
+                mission.getDureeInvitationMinutes(), mission.getHeureDebut()));
         mission.changerStatut(StatutMission.OUVERTE);
         return mission;
     }
@@ -85,13 +95,16 @@ public class MissionService {
         if (mission.getStatut() == StatutMission.TERMINEE || mission.getStatut() == StatutMission.ANNULEE) {
             throw new IllegalStateException("Cette mission ne peut plus être annulée.");
         }
-        boolean etaitAttribuee = mission.getStatut() == StatutMission.ATTRIBUEE;
+        boolean missionEtaitOuverte = mission.getStatut() == StatutMission.OUVERTE;
         mission.changerStatut(StatutMission.ANNULEE);
-        invitationRepository.findByMissionIdOrderById(id).stream()
-                .filter(i -> i.getStatut() != StatutInvitation.REFUSEE && i.getStatut() != StatutInvitation.ANNULEE)
-                .filter(i -> !etaitAttribuee || i.getStatut() == StatutInvitation.RETENUE)
-                .forEach(i -> evenements.ajouter(MissionEventType.MISSION_CANCELLED, mission, i,
-                        mission.getCreateurId(), i.getPrestataireId()));
+        for (var i : invitationRepository.findByMissionIdOrderById(id)) {
+            if (echeances.expirerSiNecessaire(i, horloge.instant())) continue;
+            if (i.getStatut() == StatutInvitation.RETENUE || (missionEtaitOuverte && i.enCourse())) {
+                i.cloturer(StatutInvitation.ANNULEE);
+                evenements.ajouter(MissionEventType.MISSION_CANCELLED, mission, i,
+                        mission.getCreateurId(), i.getPrestataireId());
+            }
+        }
         return mission;
     }
 

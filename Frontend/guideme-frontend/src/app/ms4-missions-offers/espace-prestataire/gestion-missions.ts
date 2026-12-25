@@ -1,6 +1,8 @@
+import { Negociation } from '../negociation';
+import { NotificationsService } from '../../ms7-complaints-notifications/notifications.service';
 import { CatalogueOffres } from './catalogue-offres';
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, effect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NavbarPrestataire } from './navbar-prestataire';
@@ -18,6 +20,10 @@ interface MissionAgence {
   fin: string;
   langue: string;
   type: string;
+  dureeInvitationMinutes: number;
+  heureDebut: string;
+  tarifGuide: number | null;
+  tarifChauffeur: number | null;
   nombreGuides: number;
   nombreChauffeurs: number;
   postes: number;
@@ -29,7 +35,7 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  imports: [Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
@@ -95,6 +101,11 @@ export class GestionMissions {
   missionRecherche: number | null = null;
   resultatsProfils: { id: number; nom: string; langue: string }[] = [];
   readonly modeDialogue = signal<ModeDialogue>('details');
+  readonly delais = [
+    { minutes: 1, texte: '1 minute · test' }, { minutes: 15, texte: '15 minutes' },
+    { minutes: 60, texte: '1 heure' }, { minutes: 360, texte: '6 heures' },
+    { minutes: 1440, texte: '24 heures' }, { minutes: 2880, texte: '48 heures' },
+  ];
   formulaire = this.nouvelleMission();
   erreur = '';
 
@@ -114,7 +125,11 @@ export class GestionMissions {
   };
 
   constructor() {
-    void this.charger();
+    const notifications = inject(NotificationsService);
+    effect(() => {
+      notifications.liste();
+      void this.charger();
+    });
     const route = inject(ActivatedRoute);
     if (!this.catalogue && route.snapshot.queryParamMap.get('action') === 'creer') {
       afterNextRender(() => this.ouvrir(this.dialogue().nativeElement, 'creation'));
@@ -150,16 +165,25 @@ export class GestionMissions {
   async creer(dialogue: HTMLDialogElement) {
     const { titre, description, lieu, debut, fin, langue, nombreGuides, nombreChauffeurs } = this.formulaire;
     if (![titre, description, lieu, langue].every(valeur => valeur.trim())
-      || !debut || !fin || fin < debut
+      || !debut || !fin || fin < debut || !this.formulaire.heureDebut
       || ![nombreGuides, nombreChauffeurs].every(n => Number.isInteger(n) && n >= 0)
       || nombreGuides + nombreChauffeurs < 1 || nombreGuides + nombreChauffeurs > 2147483647) {
       this.erreur = 'Renseignez les champs et vérifiez les dates et le nombre de postes.';
+      return;
+    }
+    const tarifGuide = nombreGuides ? this.formulaire.tarifGuide : null;
+    const tarifChauffeur = nombreChauffeurs ? this.formulaire.tarifChauffeur : null;
+    if ([tarifGuide, tarifChauffeur].some(t => t != null && (t <= 0 || t >= 1e9))) {
+      this.erreur = 'Saisissez un prix positif ou laissez le tarif vide.';
       return;
     }
     await this.effectuer(async () => {
       await this.api.enregistrerMission({
         titre, description, lieu, langue, dateDebut: debut, dateFin: fin,
         nombreGuides, nombreChauffeurs,
+        tarifGuide, tarifChauffeur,
+        heureDebut: this.formulaire.heureDebut,
+        dureeInvitationMinutes: this.formulaire.dureeInvitationMinutes,
       }, this.modeDialogue() === 'modification' ? this.selectee()?.id : undefined);
       dialogue.close();
     }, 'Mission enregistrée.');
@@ -244,15 +268,6 @@ export class GestionMissions {
     return this.nombreRetenus(mission.id, type) < places;
   }
 
-  statutAffiche(invitation: InvitationMs4) {
-    const statut = invitation.statut;
-    if (statut === 'REFUSEE' || statut === 'ANNULEE') return statut;
-    if (invitation.mission.statut === 'ANNULEE') return 'Mission annulée';
-    if (statut !== 'RETENUE' &&
-        (invitation.mission.statut === 'ATTRIBUEE' || invitation.mission.statut === 'TERMINEE')) return 'Non retenu';
-    return statut;
-  }
-
   async inviterDepuisOffre(dialogue: HTMLDialogElement) {
     const offre = this.offreSelectionnee();
     const missionId = this.missionOffreId;
@@ -271,11 +286,15 @@ export class GestionMissions {
     await this.effectuer(() => this.api.selectionner(id), 'Professionnel retenu.');
   }
 
-  private async charger() {
+  private lecture = 0;
+
+  async charger() {
+    const lecture = ++this.lecture;
     try {
       const [missions, invitations, offres] = await Promise.all([
         this.api.missions(), this.api.invitations(), this.catalogue ? this.api.offres() : [],
       ]);
+      if (lecture !== this.lecture) return;
       this.invitations.set(invitations);
       this.offres.set(offres);
       this.missions.set(missions.map(m => this.convertir(m)));
@@ -295,12 +314,14 @@ export class GestionMissions {
     return {
       id: m.id, titre: m.titre, description: m.description,
       lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
+      heureDebut: m.heureDebut.slice(0, 5), dureeInvitationMinutes: m.dureeInvitationMinutes,
+      tarifGuide: m.tarifGuide, tarifChauffeur: m.tarifChauffeur,
       nombreGuides: m.nombreGuides ?? (m.typePrestation === 'GUIDE' ? m.nombreProfessionnels : 0),
       nombreChauffeurs: m.nombreChauffeurs ?? (m.typePrestation === 'CHAUFFEUR' ? m.nombreProfessionnels : 0),
       type: m.typePrestation === 'GUIDE' ? 'Guide' : m.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
       statut: statuts[m.statut],
       candidatures: this.invitationsMission(m.id).filter(i =>
-        i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
+        i.statut === 'EN_NEGOCIATION' || i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
       image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
     };
   }
@@ -322,6 +343,7 @@ export class GestionMissions {
 
   private nouvelleMission(): Omit<MissionAgence, 'id' | 'image'> {
     return { titre: '', description: '', lieu: '', debut: '', fin: '', langue: 'Français', type: 'Guide',
-      nombreGuides: 1, nombreChauffeurs: 0, postes: 1, candidatures: 0, statut: 'En attente' };
+      heureDebut: '09:00', dureeInvitationMinutes: 1440,
+      tarifGuide: null, tarifChauffeur: null, nombreGuides: 1, nombreChauffeurs: 0, postes: 1, candidatures: 0, statut: 'En attente' };
   }
 }

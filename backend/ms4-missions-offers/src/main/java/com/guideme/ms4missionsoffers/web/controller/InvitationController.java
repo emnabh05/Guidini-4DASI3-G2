@@ -4,6 +4,7 @@ import com.guideme.ms4missionsoffers.domain.Invitation;
 import com.guideme.ms4missionsoffers.service.InvitationService;
 import com.guideme.ms4missionsoffers.web.AccesMs4;
 import com.guideme.ms4missionsoffers.web.dto.InvitationDemande;
+import com.guideme.ms4missionsoffers.web.dto.NegociationDemande;
 import com.guideme.ms4missionsoffers.web.dto.InvitationReponse;
 import com.guideme.ms4missionsoffers.web.dto.ModificationInvitationDemande;
 import com.guideme.ms4missionsoffers.web.dto.ReponseInvitationDemande;
@@ -113,6 +114,13 @@ public class InvitationController {
     public InvitationReponse repondre(@PathVariable Long id, @RequestBody ReponseInvitationDemande saisie) {
         acces.identite().professionnel(service.rechercher(id).getPrestataireId());
         return InvitationReponse.de(service.repondre(id, saisie));
+    }
+
+    @PostMapping("/{id}/negociation")
+    public InvitationReponse negocier(@PathVariable Long id, @RequestBody NegociationDemande demande) {
+        var utilisateur = acces.identite();
+        AccesMs4.exiger(visible(utilisateur, service.rechercher(id)));
+        return InvitationReponse.de(service.negocier(id, utilisateur.agence(), demande));
     }
 
     @Operation(summary = "Retenir un professionnel")

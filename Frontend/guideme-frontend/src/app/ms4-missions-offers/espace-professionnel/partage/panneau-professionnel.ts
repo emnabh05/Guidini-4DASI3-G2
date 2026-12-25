@@ -1,3 +1,4 @@
+import { Negociation } from '../../negociation';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -6,9 +7,9 @@ import { IconesProfessionnelles, MissionsEtat } from './missions-etat';
 
 @Component({
   selector: 'app-panneau-professionnel',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [Negociation, NgTemplateOutlet, RouterLink],
   templateUrl: './panneau-professionnel.html',
-  styles: ':host { display: block; min-width: 0; }',
+  styles: ':host { display: block; min-width: 0; } .invitation-texte { grid-column: 2 / -1; }',
 })
 export class PanneauProfessionnel {
   readonly section = input.required<'invitations' | 'offres'>();

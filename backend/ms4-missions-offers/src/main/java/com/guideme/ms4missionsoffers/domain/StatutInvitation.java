@@ -1,7 +1,7 @@
 package com.guideme.ms4missionsoffers.domain;
 
 public enum StatutInvitation {
-    EN_ATTENTE,
+    EXPIREE, EN_ATTENTE, EN_NEGOCIATION, RETIREE, NON_RETENUE,
     ACCEPTEE,
     RETENUE,
     REFUSEE,

@@ -1,6 +1,9 @@
 package com.guideme.ms4missionsoffers.service;
 
 import com.guideme.ms4missionsoffers.domain.Invitation;
+import com.guideme.ms4missionsoffers.domain.Echange;
+import com.guideme.ms4missionsoffers.domain.Tarif;
+import com.guideme.ms4missionsoffers.web.dto.NegociationDemande;
 import com.guideme.ms4missionsoffers.client.Ms1ProfessionnelsClient;
 import feign.FeignException;
 import com.guideme.ms4missionsoffers.web.dto.InvitationDemande;
@@ -27,6 +30,8 @@ import java.util.List;
 @Service
 @Transactional(readOnly = true)
 public class InvitationService {
+    private final java.time.Clock horloge;
+    private final EcheancesInvitations echeances;
     private final InvitationRepository repository;
     private final MissionService missionService;
     private final OffrePrestationService offreService;
@@ -35,7 +40,9 @@ public class InvitationService {
 
     public InvitationService(InvitationRepository repository, MissionService missionService,
                              OffrePrestationService offreService, MissionEvenements evenements,
-                             Ms1ProfessionnelsClient professionnels) {
+                             Ms1ProfessionnelsClient professionnels, java.time.Clock horloge, EcheancesInvitations echeances) {
+        this.horloge = horloge;
+        this.echeances = echeances;
         this.repository = repository;
         this.missionService = missionService;
         this.offreService = offreService;
@@ -107,7 +114,7 @@ public class InvitationService {
     }
 
     private Invitation enregistrerInvitation(Mission mission, Long professionnelId, TypePrestation type, String message) {
-        Invitation invitation = repository.save(new Invitation(mission, professionnelId, type, message));
+        Invitation invitation = repository.save(new Invitation(mission, professionnelId, type, message, horloge.instant()));
         evenements.ajouter(MissionEventType.INVITATION_SENT, mission, invitation,
                 mission.getCreateurId(), professionnelId);
         return invitation;
@@ -118,7 +125,8 @@ public class InvitationService {
             var compte = professionnels.consulterCompte(id);
             if (compte == null || !"ACTIF".equals(compte.statut())) return null;
             for (TypePrestation type : TypePrestation.values()) {
-                if (type.name().equals(compte.role()) && mission.placesPour(type) > 0) return type;
+                if (type.name().equals(compte.role()) && mission.placesPour(type) >
+                    repository.countByMissionIdAndTypeProfessionnelAndStatut(mission.getId(), type, StatutInvitation.RETENUE)) return type;
             }
             return null;
         } catch (FeignException.NotFound erreur) {
@@ -128,19 +136,72 @@ public class InvitationService {
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = EcheancesInvitations.DelaiDepasse.class)
+    public Invitation negocier(Long id, boolean agence, NegociationDemande demande) {
+        Mission mission = missionOuvertePourInvitation(id);
+        Invitation invitation = rechercher(id);
+        var maintenant = echeances.verifier(invitation);
+        if (demande.action() == null || demande.revision() == null) {
+            throw new IllegalArgumentException("Action et révision requises.");
+        }
+        if (demande.revision() != invitation.getHistorique().size()) {
+            throw new IllegalStateException("Le tarif a évolué. Consultez la dernière proposition.");
+        }
+        StatutInvitation statut = invitation.getStatut();
+        boolean retrait = demande.action() == Echange.Action.RETIRER;
+        if (retrait) {
+            if (agence || (statut != StatutInvitation.EN_NEGOCIATION && statut != StatutInvitation.ACCEPTEE)) {
+                throw new IllegalStateException("Retrait impossible.");
+            }
+        } else if ((statut != StatutInvitation.EN_ATTENTE && statut != StatutInvitation.EN_NEGOCIATION)
+                || invitation.attendAgence() != agence) {
+            throw new IllegalStateException("La discussion est close ou en attente de votre interlocuteur.");
+        }
+        Long auteur = agence ? mission.getCreateurId() : invitation.getPrestataireId();
+        Long destinataire = agence ? invitation.getPrestataireId() : mission.getCreateurId();
+        BigDecimal prix = invitation.getTarifPropose();
+        if (demande.action() != Echange.Action.PROPOSER && demande.montant() != null) {
+            throw new IllegalArgumentException("Seule une proposition peut indiquer un nouveau prix.");
+        }
+        MissionEventType evenement = switch (demande.action()) {
+            case PROPOSER -> {
+                Tarif.verifier(demande.montant());
+                if (prix != null && prix.compareTo(demande.montant()) == 0) {
+                    throw new IllegalArgumentException("Ce tarif est déjà proposé. Vous pouvez l’accepter.");
+                }
+                prix = demande.montant();
+                yield MissionEventType.PRICE_PROPOSED;
+            }
+            case ACCEPTER -> {
+                if (prix == null) throw new IllegalStateException("Aucun tarif à accepter.");
+                yield agence ? MissionEventType.PRICE_ACCEPTED : MissionEventType.INVITATION_ACCEPTED;
+            }
+            case REFUSER -> agence ? MissionEventType.PRICE_REFUSED : MissionEventType.INVITATION_REFUSED;
+            case RETIRER -> MissionEventType.CANDIDATURE_WITHDRAWN;
+        };
+        invitation.enregistrer(demande.action(), auteur, prix, maintenant);
+        evenements.ajouter(evenement, mission, invitation, auteur, destinataire);
+        return invitation;
+    }
+
+    @Transactional(noRollbackFor = EcheancesInvitations.DelaiDepasse.class)
     public Invitation repondre(Long id, ReponseInvitationDemande saisie) {
         Mission mission = missionOuvertePourInvitation(id);
         Invitation invitation = rechercher(id);
         exigerEnAttente(invitation);
+        // Compatibilité avec les clients qui répondent aux invitations sans budget.
+        if (invitation.getTarifInitial() != null) {
+            throw new IllegalStateException("Utilisez la négociation pour répondre à une offre chiffrée.");
+        }
         StatutInvitation statut = saisie.statut();
         BigDecimal tarif = saisie.tarifPropose();
         if (statut == StatutInvitation.ACCEPTEE && tarif != null && tarif.signum() >= 0) {
+            Tarif.verifier(tarif);
             invitation.repondre(statut, tarif);
         } else if (statut == StatutInvitation.REFUSEE && tarif == null) {
             invitation.repondre(statut, null);
         } else {
-            throw new IllegalArgumentException("Indique ACCEPTEE avec un tarif positif ou nul, ou REFUSEE sans tarif.");
+            throw new IllegalArgumentException("Indique ACCEPTEE avec un tarif positif, ou REFUSEE sans tarif.");
         }
         evenements.ajouter(statut == StatutInvitation.ACCEPTEE ? MissionEventType.INVITATION_ACCEPTED
                         : MissionEventType.INVITATION_REFUSED, mission, invitation,
@@ -158,16 +219,23 @@ public class InvitationService {
         List<Invitation> candidatures = repository.findByMissionIdOrderById(mission.getId());
         List<Invitation> retenus = candidatures.stream().filter(i -> i.getStatut() == StatutInvitation.RETENUE).toList();
         TypePrestation type = invitation.getTypeProfessionnel();
-        if (type == null || retenus.stream().filter(i -> i.getTypeProfessionnel() == type).count() >= mission.placesPour(type)) {
+        long dejaRetenus = retenus.stream().filter(i -> i.getTypeProfessionnel() == type).count();
+        if (type == null || dejaRetenus >= mission.placesPour(type)) {
             throw new IllegalStateException("Aucune place disponible pour ce type de professionnel.");
         }
-        invitation.repondre(StatutInvitation.RETENUE, invitation.getTarifPropose());
+        invitation.retenir();
         if (retenus.size() + 1 == mission.getNombreProfessionnels()) {
             mission.changerStatut(StatutMission.ATTRIBUEE);
-            candidatures.stream()
-                    .filter(i -> i.getStatut() == StatutInvitation.ACCEPTEE || i.getStatut() == StatutInvitation.EN_ATTENTE)
-                    .forEach(i -> evenements.ajouter(MissionEventType.PROFESSIONAL_NOT_SELECTED, mission, i,
-                            mission.getCreateurId(), i.getPrestataireId()));
+        }
+        if (dejaRetenus + 1 == mission.placesPour(type)) {
+            for (Invitation autre : candidatures) {
+                if (autre.getTypeProfessionnel() == type && autre.enCourse()
+                        && !echeances.expirerSiNecessaire(autre, horloge.instant())) {
+                    autre.cloturer(StatutInvitation.NON_RETENUE);
+                    evenements.ajouter(MissionEventType.PROFESSIONAL_NOT_SELECTED, mission, autre,
+                            mission.getCreateurId(), autre.getPrestataireId());
+                }
+            }
         }
         evenements.ajouter(MissionEventType.PROFESSIONAL_SELECTED, mission, invitation,
                 mission.getCreateurId(), invitation.getPrestataireId());
@@ -187,12 +255,13 @@ public class InvitationService {
     }
 
     private void exigerEnAttente(Invitation invitation) {
+        echeances.verifier(invitation);
         if (invitation.getStatut() != StatutInvitation.EN_ATTENTE) {
             throw new IllegalStateException("L’invitation a déjà été traitée.");
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = EcheancesInvitations.DelaiDepasse.class)
     public Invitation modifier(Long id, ModificationInvitationDemande saisie) {
         missionOuvertePourInvitation(id);
         Invitation entite = rechercher(id);
@@ -201,7 +270,7 @@ public class InvitationService {
         return entite;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = EcheancesInvitations.DelaiDepasse.class)
     public void supprimer(Long id) {
         missionOuvertePourInvitation(id);
         Invitation invitation = rechercher(id);

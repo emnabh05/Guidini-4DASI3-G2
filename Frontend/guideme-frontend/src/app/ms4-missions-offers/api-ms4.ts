@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 export type TypePrestation = 'GUIDE' | 'CHAUFFEUR';
 export interface MissionMs4 {
+  createurId: number;
   id: number;
   titre: string;
   description: string;
@@ -13,17 +14,29 @@ export interface MissionMs4 {
   langue: string;
   typePrestation: TypePrestation | null;
   nombreProfessionnels: number;
+  dureeInvitationMinutes: number;
+  heureDebut: string;
+  tarifGuide: number | null;
+  tarifChauffeur: number | null;
   nombreGuides: number;
   nombreChauffeurs: number;
   statut: 'BROUILLON' | 'OUVERTE' | 'ATTRIBUEE' | 'TERMINEE' | 'ANNULEE';
 }
 
+export type ActionTarif = 'PROPOSER' | 'ACCEPTER' | 'REFUSER' | 'RETIRER';
 export interface InvitationMs4 {
+  dateExpiration: string | null;
+  expireeLe: string | null;
+  notifieeLe: string;
+  tarifInitial: number | null;
+  tarifFinal: number | null;
+  attendAgence: boolean;
+  historique: { action: ActionTarif; montant: number | null; auteurId: number; horodatage: string }[];
   id: number;
   mission: MissionMs4;
   prestataireId: number;
   typeProfessionnel: TypePrestation | null;
-  statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE' | 'RETENUE' | 'ANNULEE';
+  statut: 'EXPIREE' | 'EN_ATTENTE' | 'EN_NEGOCIATION' | 'RETIREE' | 'NON_RETENUE' | 'ACCEPTEE' | 'REFUSEE' | 'RETENUE' | 'ANNULEE';
   tarifPropose: number | null;
 }
 
@@ -59,7 +72,7 @@ export class ApiMs4 {
     return firstValueFrom(this.http.get<ProfilOffreMs4>(`/api/utilisateurs/${id}/profil-professionnel`));
   }
 
-  enregistrerMission(saisie: Omit<MissionMs4, 'id' | 'statut' | 'typePrestation' | 'nombreProfessionnels'>, id?: number) {
+  enregistrerMission(saisie: Omit<MissionMs4, 'createurId' | 'id' | 'statut' | 'typePrestation' | 'nombreProfessionnels'>, id?: number) {
     return firstValueFrom(id ? this.http.put<MissionMs4>(`/api/missions/${id}`, saisie)
       : this.http.post<MissionMs4>('/api/missions', saisie));
   }
@@ -86,8 +99,10 @@ export class ApiMs4 {
     return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${id}/selection`, null));
   }
 
-  repondre(id: number, statut: 'ACCEPTEE' | 'REFUSEE', tarifPropose?: number) {
-    return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${id}/reponse`, { statut, tarifPropose }));
+  negocier(invitation: InvitationMs4, action: ActionTarif, montant?: number) {
+    return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${invitation.id}/negociation`, {
+      action, montant, revision: invitation.historique.length,
+    }));
   }
 
   inviterDepuisOffre(missionId: number, offreId: number) {

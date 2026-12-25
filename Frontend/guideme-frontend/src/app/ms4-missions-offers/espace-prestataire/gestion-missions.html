@@ -167,9 +167,27 @@
         <label>Langue <input name="langue" required [(ngModel)]="formulaire.langue" /></label>
         <label>Date de début <input type="date" name="debut" required [(ngModel)]="formulaire.debut" /></label>
         <label>Date de fin <input type="date" name="fin" required [(ngModel)]="formulaire.fin" /></label>
+        <label>Début (heure de Tunis)
+          <input type="time" name="heureDebut" required [(ngModel)]="formulaire.heureDebut" />
+        </label>
+        <label>Délai de réponse
+          <select name="dureeInvitationMinutes" [(ngModel)]="formulaire.dureeInvitationMinutes">
+            @for (delai of delais; track delai.minutes) {
+              <option [ngValue]="delai.minutes">{{ delai.texte }}</option>
+            }
+          </select>
+        </label>
         <label>Nombre de guides <input type="number" name="nombreGuides" min="0" step="1" required [(ngModel)]="formulaire.nombreGuides" /></label>
         <label>Nombre de chauffeurs <input type="number" name="nombreChauffeurs" min="0" step="1" required [(ngModel)]="formulaire.nombreChauffeurs" /></label>
+        @if (formulaire.nombreGuides > 0) {
+          <label>DT / jour par guide <input type="number" name="tarifGuide" min="0.001" step="0.001" placeholder="À négocier" [(ngModel)]="formulaire.tarifGuide" /></label>
+        }
+        @if (formulaire.nombreChauffeurs > 0) {
+          <label>DT / jour par chauffeur <input type="number" name="tarifChauffeur" min="0.001" step="0.001" placeholder="À négocier" [(ngModel)]="formulaire.tarifChauffeur" /></label>
+        }
       </div>
+      <small>Chaque proposition relance le délai, sans dépasser le début de la mission.</small>
+      <small>Sans tarif initial, le professionnel propose le premier prix.</small>
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Annuler</button><button type="submit" class="principal" [disabled]="operationEnCours()">Enregistrer</button></div>
     </form>
@@ -211,21 +229,23 @@
       <p>{{ mission.nombreGuides }} guide(s) · {{ mission.nombreChauffeurs }} chauffeur(s)</p>
       <p><b>{{ mission.statut }}</b></p>
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
+      @if (mission.tarifGuide) { <p>Guide · {{ mission.tarifGuide }} DT / jour</p> }
+      @if (mission.tarifChauffeur) { <p>Chauffeur · {{ mission.tarifChauffeur }} DT / jour</p> }
+      <p>Début à {{ mission.heureDebut }} (Tunis) · Délai par réponse :
+        @for (delai of delais; track delai.minutes) {
+          @if (mission.dureeInvitationMinutes === delai.minutes) { {{ delai.texte }} }
+        }
+      </p>
       <h3>Invitations et tarifs reçus</h3>
       <p>Guides retenus {{ nombreRetenus(mission.id, 'GUIDE') }}/{{ mission.nombreGuides }} ·
          Chauffeurs retenus {{ nombreRetenus(mission.id, 'CHAUFFEUR') }}/{{ mission.nombreChauffeurs }}</p>
-      <ul class="profils">
-        @for (invitation of invitationsMission(mission.id); track invitation.id) {
-          <li>
-            <span>Professionnel n°{{ invitation.prestataireId }} · {{ statutAffiche(invitation) }}
-              @if (invitation.tarifPropose !== null) { · {{ invitation.tarifPropose }} DT }
-            </span>
-            @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE' && peutRetenir(mission, invitation)) {
-              <button type="button" class="secondaire" (click)="selectionner(invitation.id)">Retenir</button>
-            }
-          </li>
-        } @empty { <li>Aucune invitation.</li> }
-      </ul>
+      @for (invitation of invitationsMission(mission.id); track invitation.id) {
+        <b>{{ invitation.typeProfessionnel === 'GUIDE' ? 'Guide' : 'Chauffeur' }} n°{{ invitation.prestataireId }}</b>
+        <app-negociation [invitation]="invitation" [agence]="true" (actualiser)="charger()" />
+        @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE' && peutRetenir(mission, invitation)) {
+          <button type="button" class="secondaire" [disabled]="operationEnCours()" (click)="selectionner(invitation.id)">Retenir ce professionnel</button>
+        }
+      } @empty { <p>Aucune invitation.</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
         @if (mission.statut === 'En attente' || (mission.statut === 'Publiée' && !invitationsMission(mission.id).length)) {
