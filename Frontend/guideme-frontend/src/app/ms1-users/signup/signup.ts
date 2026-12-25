@@ -2,18 +2,24 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { Session } from '../session';
+import { RecaptchaModule } from 'ng-recaptcha-2';
 
 @Component({
   selector: 'app-signup',
-  imports: [FormsModule, RouterLink],
+imports: [FormsModule, RouterLink, RecaptchaModule],
   templateUrl: './signup.html',
   styleUrl: './signup.scss',
+  
 })
 export class Signup {
   private router = inject(Router);
   private http = inject(HttpClient);
   private cdr = inject(ChangeDetectorRef);
-
+    private readonly session = inject(Session);   
+captchaToken: string | null = null;
+readonly siteKey = '6LcbAlAuAAAAAOA4EBKt_dhYfbu911kTjs85EyjM';
+onCaptcha(token: string | null) { this.captchaToken = token; }
   erreur = '';
   envoi = false;
   showPassword = false;
@@ -80,13 +86,17 @@ export class Signup {
         } };
     }
   }
-
+  loginGoogle() {
+    this.session.loginGoogle();
+  }
   onSubmit(f: NgForm) {
     this.submitted = true;
     this.message = '';
     this.erreur = '';
     if (f.invalid || !this.passwordsMatch || !this.form.terms || this.agenceInvalide) return;
-
+if (!this.captchaToken) { this.erreur = 'Merci de confirmer que vous n\'êtes pas un robot.'; return; }
+// dans body :
+captchaToken: this.captchaToken
     const phone = this.form.phone.trim();
     const body = {
       nom: this.form.lastName.trim(),

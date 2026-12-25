@@ -1,0 +1,123 @@
+<section class="page">
+  <a routerLink="/" class="retour">← Retour</a>
+  <h1>Mon profil</h1>
+
+  @if (retour(); as r) {
+    <p class="toast" [class.err]="!r.ok">{{ r.texte }}</p>
+  }
+
+  @if (chargement()) {
+    <p>Chargement…</p>
+  } @else if (erreur()) {
+    <p class="toast err">{{ erreur() }}</p>
+  } @else if (moi(); as m) {
+    <div class="carte entete">
+      <div class="avatar">
+        @if (photo()) { <img [src]="photo()" alt="Photo de profil" /> } @else { <span>{{ initiales() }}</span> }
+      </div>
+      <div class="identite">
+        <strong>{{ m.prenom }} {{ m.nom }}</strong>
+        <span>{{ roleLibelle() }}</span>
+        @if (m.statut === 'EN_ATTENTE_VALIDATION') {
+          <span class="badge">En attente de validation de vos documents</span>
+        }
+        <div class="actions">
+          <label class="btn secondaire">
+            Changer la photo
+            <input type="file" accept="image/*" hidden (change)="choisirPhoto($event)" />
+          </label>
+          @if (photo()) { <button type="button" class="btn lien" (click)="supprimerPhoto()">Supprimer</button> }
+        </div>
+      </div>
+    </div>
+
+    <form class="carte" (ngSubmit)="enregistrerIdentite()">
+      <h2>Informations personnelles</h2>
+      <div class="grille">
+        <label>Prénom
+          <input name="prenom" [(ngModel)]="identite.prenom" required maxlength="100" />
+        </label>
+        <label>Nom
+          <input name="nom" [(ngModel)]="identite.nom" required maxlength="100" />
+        </label>
+        <label>Email
+          <input [value]="m.email" disabled />
+          <small>L'email sert à la connexion : il n'est pas modifiable ici.</small>
+        </label>
+        <label>Téléphone
+          <input name="telephone" [(ngModel)]="identite.telephone" placeholder="+21620123456"
+            pattern="^[0-9+ ]{8,15}$" />
+        </label>
+      </div>
+      <button type="submit" class="btn">Enregistrer</button>
+    </form>
+
+    @if (typeProfil() === 'touriste') {
+      <form class="carte" (ngSubmit)="enregistrerProfil()">
+        <h2>Préférences de voyage</h2>
+        <div class="grille">
+          <label>Pays de résidence
+            <input name="pays" [(ngModel)]="touriste.pays" maxlength="100" />
+          </label>
+          <label>Langue
+            <select name="langue" [(ngModel)]="touriste.langue">
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </label>
+          <label class="large">Centres d'intérêt
+            <input name="preferences" [(ngModel)]="touriste.preferences" maxlength="255"
+              placeholder="Culture, Nature, Gastronomie…" />
+          </label>
+        </div>
+        <button type="submit" class="btn">Enregistrer</button>
+      </form>
+    }
+
+    @if (typeProfil() === 'prestataire') {
+      <form class="carte" (ngSubmit)="enregistrerProfil()">
+        <h2>Mon agence</h2>
+        <div class="grille">
+          <label>Raison sociale *
+            <input name="raison" [(ngModel)]="agence.raisonSociale" required maxlength="255" />
+          </label>
+          <label>Matricule fiscal
+            <input name="matricule" [(ngModel)]="agence.matriculeFiscal" maxlength="50" />
+          </label>
+          <label class="large">Adresse
+            <input name="adresse" [(ngModel)]="agence.adresse" maxlength="255" />
+          </label>
+          <label class="large">Description
+            <textarea name="descAgence" rows="4" [(ngModel)]="agence.description" maxlength="2000"></textarea>
+          </label>
+        </div>
+        <button type="submit" class="btn">Enregistrer</button>
+      </form>
+    }
+
+    @if (typeProfil() === 'professionnel') {
+      <form class="carte" (ngSubmit)="enregistrerProfil()">
+        <h2>Mon profil professionnel</h2>
+        <div class="grille">
+          <label>Disponibilité
+            <select name="dispo" [(ngModel)]="pro.disponibilite">
+              <option value="DISPONIBLE">Disponible</option>
+              <option value="INDISPONIBLE">Indisponible</option>
+            </select>
+          </label>
+          <label>Années d'expérience
+            <input name="exp" type="number" min="0" [(ngModel)]="pro.experienceAns" />
+          </label>
+          <label class="large">Langues parlées
+            <input name="langues" [(ngModel)]="pro.langues" maxlength="255" placeholder="Français, Anglais, Arabe" />
+          </label>
+          <label class="large">Description
+            <textarea name="descPro" rows="4" [(ngModel)]="pro.description" maxlength="2000"></textarea>
+          </label>
+        </div>
+        <button type="submit" class="btn">Enregistrer</button>
+      </form>
+    }
+  }
+</section>

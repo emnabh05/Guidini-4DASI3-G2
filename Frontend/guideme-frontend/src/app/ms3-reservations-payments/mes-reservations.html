@@ -27,7 +27,7 @@
     @if (actionMessage()) { <p class="action-error" role="alert">{{ actionMessage() }}</p> }
     <section class="reservation-list" aria-label="Historique des réservations">
       @for (r of reservations(); track r.idReservation) {
-        <article class="reservation-card" [class.cancelled-card]="r.statut === 'ANNULEE'" [class.print-target]="impressionId() === r.idReservation">
+        <article class="reservation-card" [class.cancelled-card]="r.statut === 'ANNULEE'">
           <div class="card-mark" aria-hidden="true">{{ r.typeReservation === 'OFFRE' ? '◇' : '✦' }}</div>
           <div class="card-main">
             <div class="card-top">
@@ -41,9 +41,16 @@
             <h2>{{ r.typeReservation === 'OFFRE' ? 'Votre escapade en offre' : 'Votre activité en Tunisie' }}</h2>
             <p class="date">Expérience le {{ r.dateExperience ? (r.dateExperience | date:'dd/MM/yyyy à HH:mm') : 'Date à confirmer' }}</p>
             <p class="date">Réservée le {{ r.dateReservation | date:'dd/MM/yyyy à HH:mm' }}</p>
+            <p class="payment-badge">Paiement : <b>{{ r.statutPaiement || 'EN_ATTENTE' }}</b> · {{ libelleMode(r.modePaiement) }}</p>
+            <div class="timeline" aria-label="Progression de la réservation">
+              @for (point of timeline(r); track point; let i = $index) {
+                <span class="timeline-point" [class.done]="i < timeline(r).length - 1" [class.current]="i === timeline(r).length - 1"><i>{{ i < timeline(r).length - 1 ? '✓' : '•' }}</i>{{ point }}</span>
+                @if (i < timeline(r).length - 1) { <span class="timeline-line"></span> }
+              }
+            </div>
             @if (r.statut === 'ANNULEE') {
               <p class="date">Annulée le {{ r.dateAnnulation | date:'dd/MM/yyyy à HH:mm' }}</p>
-              <p class="refund-status">{{ r.statutPaiement === 'REMBOURSE' ? 'Paiement remboursé' : r.statutPaiement === 'VALIDE' ? 'Remboursement en attente' : 'Aucun paiement à rembourser' }}</p>
+              <p class="refund-status">{{ r.statutPaiement === 'REMBOURSE' ? 'Paiement remboursé' : r.statutPaiement === 'VALIDE' ? 'Paiement conservé, délai de remboursement dépassé' : 'Aucun paiement à rembourser' }}</p>
             }
             <p class="guests"><span>Voyageurs</span><b>{{ r.nombrePlaces }}</b><span class="separator">·</span>{{ r.participants.join(', ') }}</p>
             @if (detailsOuverts() === r.idReservation) {
@@ -51,26 +58,31 @@
                 <span>Référence</span><b>{{ r.numeroReservation }}</b>
                 <span>Expérience</span><b>{{ r.typeReservation === 'OFFRE' ? 'Offre touristique' : 'Activité ou circuit' }}</b>
                 <span>Paiement</span><b>{{ r.statutPaiement || 'En attente' }}</b>
+                <span>Mode</span><b>{{ libelleMode(r.modePaiement) }}</b>
+                @if (r.statut === 'CONFIRMEE' && qrCodes()[r.idReservation]) {
+                  <span>Billet</span><img class="reservation-qr" [src]="qrCodes()[r.idReservation]" alt="QR code du billet de réservation">
+                }
                 @if (r.motifAnnulation) { <span>Motif d’annulation</span><b>{{ r.motifAnnulation }}</b> }
               </div>
             }
             <div class="card-actions">
-              @if (r.statut === 'EN_ATTENTE_PAIEMENT') {
+              @if (r.statut === 'EN_ATTENTE_PAIEMENT' && peutPayer(r)) {
                 <button type="button" class="action-primary" [disabled]="actionEnCours() === r.idReservation" (click)="finaliserPaiement(r)">
-                  {{ actionEnCours() === r.idReservation ? 'Traitement…' : 'Finaliser le paiement' }}
+                  {{ actionEnCours() === r.idReservation ? 'Traitement…' : 'Payer maintenant · ' + tempsRestant(r) }}
                 </button>
                 @if (peutAnnuler(r)) {
                   <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
                 } @else {
-                  <p class="cancel-deadline">Le délai d’annulation de 10 h après la réservation est dépassé.</p>
+                  <p class="cancel-deadline">L’expérience est déjà passée.</p>
                 }
               }
+              @if (r.statut === 'EN_ATTENTE_PAIEMENT' && !peutPayer(r)) { <p class="cancel-deadline">Le délai de paiement est écoulé.</p> }
               @if (r.statut === 'CONFIRMEE' && !estTerminee(r)) {
-                <button type="button" class="action-secondary" (click)="basculerDetails(r.idReservation)">Voir le détail</button>
+                <button type="button" class="action-secondary" (click)="basculerDetails(r.idReservation)">Voir mon e-billet</button>
                 @if (peutAnnuler(r)) {
                   <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
                 } @else {
-                  <p class="cancel-deadline">Le délai d’annulation de 10 h après la réservation est dépassé.</p>
+                  <p class="cancel-deadline">L’expérience est déjà passée.</p>
                 }
                 <button type="button" class="action-secondary" (click)="imprimerRecu(r)">Reçu</button>
               }
@@ -105,8 +117,10 @@
           <div><span>Montant</span><b>{{ reservation.montantTotal | number:'1.0-2' }} TND</b></div>
         </div>
 
-        @if (reservation.statutPaiement === 'VALIDE') {
-          <div class="refund-preview"><span>↻</span><p>Un remboursement de <b>{{ reservation.montantTotal | number:'1.0-2' }} TND</b> sera enregistré. En mode démonstration, aucun transfert bancaire réel n’est lancé.</p></div>
+        @if (peutRembourser(reservation)) {
+          <div class="refund-preview"><span>↻</span><p>Un remboursement de <b>{{ reservation.montantTotal | number:'1.0-2' }} TND</b> sera enregistré car l’annulation intervient plus de 48 h avant l’expérience. Aucun transfert bancaire réel n’est lancé.</p></div>
+        } @else if (reservation.statutPaiement === 'VALIDE') {
+          <div class="refund-preview no-refund-preview"><span>ℹ</span><p>L’annulation sera enregistrée, mais le délai de 48 h n’est pas respecté. Aucun remboursement ne sera déclenché.</p></div>
         }
 
         <label class="reason-label" for="cancel-reason">Motif d’annulation <span>(facultatif)</span></label>

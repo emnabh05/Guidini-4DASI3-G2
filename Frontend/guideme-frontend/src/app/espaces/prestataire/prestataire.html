@@ -100,15 +100,23 @@
 <section class="card res">
   <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2" /></svg>
   <h2>Mes dernières réservations</h2>
-  <a href="#" class="all">Voir tout <svg width="17" height="13" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
-  @for (r of reservations; track r.title; let i = $index) {
+  <a routerLink="/prestataire/reservations" class="all">Voir tout <svg width="17" height="13" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
+  @if (erreurReservations()) { <p class="reservation-empty error">{{ erreurReservations() }}</p> }
+  @else if (!reservations().length) { <p class="reservation-empty">Aucune réservation réelle pour le moment.</p> }
+  @for (r of reservations(); track r.id; let i = $index) {
     <div class="rv" [style.top.px]="i * 80 + 63">
       <img [src]="r.img" alt="" />
-      <b [style.left.px]="i ? 161 : 164">{{ r.title }}</b>
-      <span class="dt" [style.left.px]="i ? 372 : 368"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2" /></svg>{{ r.date }}</span>
-      <span class="pe" [style.left.px]="i ? 532 : 526"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3" /><path d="M3 20c0-5 12-5 12 0M16 5a3 3 0 010 6M18 15c2 .8 3 2.5 3 5" /></svg>{{ r.people }}</span>
-      <b class="price" [style.left.px]="i ? 699 : 711">{{ r.price }}</b>
-      <span class="pill st" [class]="'pill st ' + r.cls">{{ r.status }}</span>
+      <div class="rv-main">
+        <b class="rv-title" [title]="r.title">{{ r.title }}</b>
+        <div class="rv-meta">
+          <span class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2" /></svg>{{ r.date ? (r.date | date:'d MMM y') : 'Date à confirmer' }}</span>
+          <span class="pe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3" /><path d="M3 20c0-5 12-5 12 0M16 5a3 3 0 010 6M18 15c2 .8 3 2.5 3 5" /></svg>{{ r.people }}</span>
+        </div>
+      </div>
+      <div class="rv-aside">
+        <b class="price">{{ r.price | currency:'TND':'symbol':'1.0-2' }}</b>
+        <span class="pill st" [class]="'pill st ' + r.cls">{{ r.status }}</span>
+      </div>
     </div>
   }
   <i class="hr"></i>

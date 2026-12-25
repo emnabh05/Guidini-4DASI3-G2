@@ -38,6 +38,15 @@ public class Paiement {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private StatutPaiement statut;
 
+    @Column(length = 20)
+    private String marqueCarte;
+
+    @Column(length = 4)
+    private String quatreDerniersChiffres;
+
+    @Column(unique = true, length = 64)
+    private String cleIdempotence;
+
     @PrePersist
     void avantCreation() {
         if (datePaiement == null) {

@@ -9,7 +9,6 @@ import { CarteLieux, PointCarte, lienItineraire } from '../../carte/carte-lieux'
 import { couleurJour, iconeEtape, titreEtape } from '../../programme/programme';
 import { ProgrammeCircuit } from '../programme-circuit/programme-circuit';
 import { DepartInfos, departSurCarte } from '../depart-infos/depart-infos';
-import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 
 /** Icônes au trait (tracés SVG 24 × 24). */
 const ICONES = {
@@ -38,7 +37,7 @@ function dateLabel(p: Produit) {
 /** /catalogue/produits/:id : fiche publique (produits publiés seulement). */
 @Component({
   selector: 'app-produit-fiche',
-  imports: [NgTemplateOutlet, RouterLink, ReservationDialog, CarteLieux, ProgrammeCircuit, DepartInfos],
+  imports: [NgTemplateOutlet, RouterLink, CarteLieux, ProgrammeCircuit, DepartInfos],
   templateUrl: './produit-fiche.html',
   styleUrl: './produit-fiche.scss',
 })
