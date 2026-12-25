@@ -69,7 +69,7 @@ export class ApiMs4 {
   }
 
   professionnels(type: TypePrestation, langue: string) {
-    return firstValueFrom(this.http.get<{ idUtilisateur: number; nom: string; prenom: string; langues: string }[]>(
+    return firstValueFrom(this.http.get<{ idUtilisateur: number; nom: string; prenom: string; langues: string; experienceAns: number | null }[]>(
       '/api/professionnels', { params: { type, langue } },
     ));
   }

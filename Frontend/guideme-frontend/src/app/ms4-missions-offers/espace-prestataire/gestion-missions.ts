@@ -1,3 +1,4 @@
+import { CatalogueOffres } from './catalogue-offres';
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +29,7 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  imports: [CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
@@ -40,16 +41,12 @@ export class GestionMissions {
   readonly page = signal(0);
   readonly invitations = signal<InvitationMs4[]>([]);
   readonly offres = signal<OffreMs4[]>([]);
+  readonly listeOffres = viewChild(CatalogueOffres);
   readonly offreSelectionnee = signal<OffreMs4 | null>(null);
   readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
   readonly messageProfil = signal('');
-  readonly rechercheOffre = signal('');
-  readonly offresFiltrees = computed(() => {
-    const terme = this.rechercheOffre().trim().toLowerCase();
-    return this.offres().filter(offre =>
-      [offre.services, offre.typePrestation, offre.localisation, offre.langue]
-        .some(champ => champ.toLowerCase().includes(terme)));
-  });
+  readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
+  readonly chargement = signal(true);
   readonly missionsPourOffre = computed(() => {
     const offre = this.offreSelectionnee();
     if (!offre) return [];
@@ -119,7 +116,7 @@ export class GestionMissions {
   constructor() {
     void this.charger();
     const route = inject(ActivatedRoute);
-    if (route.snapshot.queryParamMap.get('action') === 'creer') {
+    if (!this.catalogue && route.snapshot.queryParamMap.get('action') === 'creer') {
       afterNextRender(() => this.ouvrir(this.dialogue().nativeElement, 'creation'));
     }
   }
@@ -208,6 +205,10 @@ export class GestionMissions {
     await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
   }
 
+  periodeOffre(offre: OffreMs4) {
+    return dates.formatRange(new Date(offre.disponibleDu), new Date(offre.disponibleAu));
+  }
+
   ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
     this.offreSelectionnee.set(offre);
     this.profilOffre.set(null);
@@ -273,7 +274,7 @@ export class GestionMissions {
   private async charger() {
     try {
       const [missions, invitations, offres] = await Promise.all([
-        this.api.missions(), this.api.invitations(), this.api.offres(),
+        this.api.missions(), this.api.invitations(), this.catalogue ? this.api.offres() : [],
       ]);
       this.invitations.set(invitations);
       this.offres.set(offres);
@@ -283,6 +284,8 @@ export class GestionMissions {
       this.page.update(page => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
     } catch {
       this.message.set('Impossible de charger MS4. Vérifiez votre connexion prestataire.');
+    } finally {
+      this.chargement.set(false);
     }
   }
 

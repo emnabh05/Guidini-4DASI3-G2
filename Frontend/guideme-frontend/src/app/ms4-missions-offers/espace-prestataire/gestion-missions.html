@@ -5,6 +5,10 @@
 
 <app-navbar-prestataire />
 
+@if (catalogue) {
+  <app-catalogue-offres [offres]="offres()" [chargement]="chargement()" [message]="message()"
+    (ouvrir)="ouvrirOffre(dialogue, $event)" />
+} @else {
 <main>
   <section class="banniere">
     <h1>Gestion des missions</h1>
@@ -94,54 +98,64 @@
         </section>
       </aside>
     </div>
-    <section class="panneau" aria-labelledby="offres-ms4">
-      <h2 id="offres-ms4">Offres de prestation publiées</h2>
-      <label>Rechercher une offre
-        <input type="search" [ngModel]="rechercheOffre()" (ngModelChange)="rechercheOffre.set($event)">
-      </label>
-      <ul class="profils">
-        @for (offre of offresFiltrees(); track offre.id) {
-          <li><span><b>{{ offre.services }}</b><small>{{ offre.typePrestation }} · {{ offre.localisation }} · {{ offre.langue }}</small></span>
-            <span>{{ offre.tarifPropose }} DT · {{ offre.disponibleDu }} au {{ offre.disponibleAu }}</span>
-            <button type="button" class="secondaire" (click)="ouvrirOffre(dialogue, offre)">Voir l’offre et inviter</button></li>
-        } @empty { <li>Aucune offre correspondante.</li> }
-      </ul>
-    </section>
     @if (message()) { <p role="status">{{ message() }}</p> }
   </div>
 </main>
+}
 
-<dialog #dialogue aria-labelledby="titre-gestion-dialogue">
+<dialog #dialogue [class.fiche]="modeDialogue() === 'offre'" aria-labelledby="titre-gestion-dialogue">
   @if (modeDialogue() === 'offre' && offreSelectionnee(); as offre) {
-    <h2 id="titre-gestion-dialogue">{{ offre.services }}</h2>
-    <p>{{ offre.typePrestation }} · {{ offre.localisation }} · {{ offre.langue }}</p>
-    <p>{{ offre.tarifPropose }} DT · {{ offre.disponibleDu }} au {{ offre.disponibleAu }}</p>
-    @if (offre.message) { <p>{{ offre.message }}</p> }
-    <button type="button" class="secondaire" (click)="consulterProfilOffre(offre)">Consulter le profil professionnel</button>
-    @if (messageProfil()) { <p role="status">{{ messageProfil() }}</p> }
-    @if (profilOffre(); as profil) {
-      <p>{{ profil.description }}</p>
-      <p>{{ profil.disponibilite }} · {{ profil.langues }}</p>
-      @if (profil.experienceAns !== null) { <p>{{ profil.experienceAns }} an(s) d’expérience</p> }
-    }
-    @if (missionsPourOffre().length) {
-      <label>Mission à proposer
-        <select [(ngModel)]="missionOffreId">
-          <option [ngValue]="null">Choisir une mission</option>
-          @for (mission of missionsPourOffre(); track mission.id) {
-            <option [ngValue]="mission.id">{{ mission.titre }}</option>
-          }
-        </select>
-      </label>
-    } @else {
-      <p>Aucune mission ouverte compatible disponible pour cette offre.</p>
-    }
-    @if (erreur) { <p role="alert">{{ erreur }}</p> }
-    <div class="dialogue-actions">
-      <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
-      <button type="button" class="principal" [disabled]="missionOffreId === null || operationEnCours()"
-              (click)="inviterDepuisOffre(dialogue)">Inviter le professionnel</button>
-    </div>
+    <section class="dialogue detail-offre">
+      <header>
+        <span>{{ offre.typePrestation === 'GUIDE' ? 'Guide' : 'Chauffeur' }}</span>
+        <button type="button" aria-label="Fermer la fiche" (click)="dialogue.close()">×</button>
+      </header>
+      <div>
+        <h2 id="titre-gestion-dialogue">{{ offre.services }}</h2>
+        @let auteur = listeOffres()?.profils()?.get(offre.prestataireId);
+        <p class="auteur">
+          @if (auteur) { {{ auteur.prenom }} {{ auteur.nom }} }
+          @else { Professionnel n°{{ offre.prestataireId }} }
+        </p>
+        <p>{{ offre.localisation }} · {{ offre.langue }}</p>
+      </div>
+      <div class="conditions">
+        <strong>{{ offre.tarifPropose }} DT <small>/ jour</small></strong>
+        <span>{{ periodeOffre(offre) }}</span>
+      </div>
+      @if (offre.message) { <p>{{ offre.message }}</p> }
+      <button class="profil" type="button" [attr.aria-expanded]="!!profilOffre()"
+        (click)="profilOffre() ? profilOffre.set(null) : consulterProfilOffre(offre)">
+        {{ profilOffre() ? 'Masquer le profil' : 'Consulter le profil professionnel' }}
+        <span aria-hidden="true">{{ profilOffre() ? '−' : '+' }}</span>
+      </button>
+      @if (messageProfil()) { <p role="status">{{ messageProfil() }}</p> }
+      @if (profilOffre(); as profil) {
+        <div class="resume">
+          <p>{{ profil.description }}</p>
+          <p>{{ profil.disponibilite }} · {{ profil.langues }}</p>
+          @if (profil.experienceAns !== null) { <p>{{ profil.experienceAns }} an{{ profil.experienceAns > 1 ? 's' : '' }} d’expérience</p> }
+        </div>
+      }
+      @if (missionsPourOffre().length) {
+        <label>Mission à proposer
+          <select [(ngModel)]="missionOffreId">
+            <option [ngValue]="null">Choisir une mission</option>
+            @for (mission of missionsPourOffre(); track mission.id) {
+              <option [ngValue]="mission.id">{{ mission.titre }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <p class="resume">Aucune mission ouverte compatible avec cette offre.</p>
+      }
+      @if (erreur) { <p role="alert">{{ erreur }}</p> }
+      <div class="dialogue-actions">
+        <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
+        <button type="button" class="principal" [disabled]="missionOffreId === null || operationEnCours()"
+          (click)="inviterDepuisOffre(dialogue)">Envoyer l’invitation</button>
+      </div>
+    </section>
   }
   @if (modeDialogue() === 'creation' || modeDialogue() === 'modification') {
     <form class="dialogue" (ngSubmit)="creer(dialogue)">
