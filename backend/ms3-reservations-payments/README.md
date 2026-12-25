@@ -29,7 +29,7 @@ flowchart LR
 | OpenFeign | Requête synchrone de MS3 vers le catalogue MS2 |
 | Apache Kafka | Transport asynchrone des confirmations/annulations vers MS7 |
 | Swagger / OpenAPI | Exploration des routes REST |
-| Angular | Dialogue de réservation, paiement et liste « Mes réservations » |
+| Angular | Pages séparées de réservation et paiement, billet QR et liste « Mes réservations » |
 
 ## Démarrage local
 
@@ -83,7 +83,7 @@ Les routes exposées par la Gateway sont :
 | `/api/paiements/**` | `ms3-reservations-payments` |
 | `/ms3/v3/api-docs` | Documentation OpenAPI de MS3 |
 
-La Gateway vérifie le JWT MS1 et transmet les informations d’identité dans les en-têtes internes `X-User-Id` et `X-User-Role`. Les routes de MS3 demandent une authentification. MS3 utilise `X-User-Id` pour s’assurer que la réservation annulée appartient au compte connecté.
+La Gateway et MS3 valident le JWT Keycloak. MS3 lit l’identifiant métier `guidini_id` et les rôles dans le jeton; il ne fait pas confiance à un identifiant client fourni seul par le navigateur.
 
 ## Appel synchrone OpenFeign vers MS2
 
@@ -91,7 +91,7 @@ Lors de la consultation des disponibilités et à la création d’une réservat
 
 | Type | Route MS2 utilisée | Données récupérées |
 |---|---|---|
-| Activité | `GET /api/produits/{id}` | Prix adulte et capacité maximale |
+| Activité | `GET /api/produits/{id}` | Prix adulte/enfant et capacité maximale; date prévue si le DTO MS2 la fournit |
 | Offre | `GET /api/offresTouristiques/{id}` | Prix global et produits de l’offre |
 
 Pour une offre composée de plusieurs produits, MS3 prend la capacité du produit ayant le moins de places. Les places occupées sont calculées dans MS3 en additionnant les réservations de l’activité ou de l’offre qui sont `EN_ATTENTE_PAIEMENT` ou `CONFIRMEE`. Les réservations annulées ou expirées ne comptent donc plus dans les places prises.
@@ -102,14 +102,15 @@ Il s’agit d’un appel **synchrone** : MS3 attend la réponse de MS2 pour conn
 
 ## Cycle de réservation et paiement
 
-1. MS3 vérifie le type de réservation, l’identifiant réel de la publication MS2, la date future et le nombre de noms de participants.
-2. MS3 consulte le prix et la capacité MS2 via Feign, puis calcule la disponibilité et le total (`prix unitaire × nombre de voyageurs`).
-3. MS3 crée dans une transaction une réservation `EN_ATTENTE_PAIEMENT` et un paiement `EN_ATTENTE`. Une référence lisible du type `GDN-2026-00042` est attribuée.
-4. Le frontend transmet le mode choisi : carte, PayPal ou paiement sur place.
-5. Si le paiement simulé est accepté, le paiement passe à `VALIDE` et la réservation à `CONFIRMEE`. Le paiement sur place confirme aussi la réservation, mais son paiement reste `EN_ATTENTE`. En cas d’échec simulé, le paiement passe à `ECHOUE` et la réservation reste à payer : l’utilisateur peut réessayer.
-6. À la confirmation, MS3 enregistre un événement de notification. Kafka le transmet ensuite à MS7.
+1. Le frontend réserve depuis `/touriste/reservation/:produitId`, puis passe à `/touriste/paiement/:reservationId` après la création.
+2. MS3 consulte MS2 via Feign. Il calcule le total adulte/enfant à partir des prix publiés et vérifie la capacité.
+3. Si MS2 renvoie `datePrevue`, MS3 l’enregistre comme date d’expérience. Sinon la réservation n’invente aucune date et l’interface indique « Date à confirmer ».
+4. MS3 crée dans une transaction une réservation `EN_ATTENTE_PAIEMENT` avec une expiration par défaut à 15 minutes, et un paiement `EN_ATTENTE`. Une référence lisible du type `GDN-2026-00042` est attribuée.
+5. Le frontend transmet le mode choisi : carte, PayPal ou paiement sur place, avec un en-tête `Idempotency-Key` unique par tentative.
+6. Si le paiement simulé est accepté, le paiement passe à `VALIDE` et la réservation à `CONFIRMEE`. Le paiement sur place confirme aussi la réservation, mais son paiement reste `EN_ATTENTE`. En cas d’échec simulé, le paiement passe à `ECHOUE` et la réservation reste à payer : l’utilisateur peut réessayer.
+7. À la confirmation, MS3 enregistre un événement de notification. Kafka le transmet ensuite à MS7.
 
-Les modes carte et PayPal proposés par le frontend sont **des simulations de démonstration** : MS3 n’intègre pas de prestataire de paiement réel et ne débite aucune carte ni aucun compte PayPal. Les données de carte saisies dans le dialogue ne sont pas envoyées à l’API de paiement ; l’API reçoit l’identifiant de réservation, le mode et éventuellement le drapeau d’échec de simulation.
+Les modes carte et PayPal sont des simulations : aucun débit réel n’est effectué. MS3 ne reçoit ni le numéro complet ni le CVV; seuls la marque et les quatre derniers chiffres sont conservés pour une carte.
 
 ### Statuts
 
@@ -119,14 +120,17 @@ Les modes carte et PayPal proposés par le frontend sont **des simulations de d�
 | Paiement carte/PayPal simulé accepté | `CONFIRMEE` | `VALIDE` |
 | Paiement refusé en simulation | `EN_ATTENTE_PAIEMENT` | `ECHOUE` |
 | Règlement prévu sur place | `CONFIRMEE` | `EN_ATTENTE` |
-| Annulation après paiement valide | `ANNULEE` | `REMBOURSE` (statut métier simulé) |
-| Réservation laissée impayée plus de 30 minutes | `EXPIREE` | dernier statut conservé |
+| Annulation plus de 48 h avant l’expérience, paiement valide | `ANNULEE` | `REMBOURSE` (statut métier simulé) |
+| Annulation dans les 48 h, paiement valide | `ANNULEE` | `VALIDE`, sans remboursement |
+| Réservation laissée impayée plus de 15 minutes | `EXPIREE` | dernier statut conservé |
 
-Une tâche planifiée passe les réservations impayées de plus de 30 minutes à `EXPIREE` (vérification par défaut chaque minute). Leur capacité est libérée parce que seules les réservations en attente de paiement et confirmées entrent dans le calcul des places occupées.
+Une tâche planifiée vérifie chaque minute le champ `dateExpiration`; la durée est configurable par `MS3_EXPIRATION_MINUTES` (15 minutes par défaut). Leur capacité est libérée parce que seules les réservations en attente de paiement et confirmées entrent dans le calcul des places occupées.
 
 ### Annulation
 
-`PATCH /api/reservations/{id}/cancel` annule une réservation si elle appartient à l’utilisateur identifié, si elle est `CONFIRMEE` ou `EN_ATTENTE_PAIEMENT`, et si la demande arrive dans les 10 heures suivant la création de la réservation. Le motif est facultatif. Une réservation payée (`VALIDE`) passe au statut métier `REMBOURSE`. Le remboursement est enregistré dans MS3, mais aucun prestataire bancaire réel n’est appelé. L’API renvoie la réservation mise à jour. Les places sont libérées dans le calcul de disponibilité, sans modification de capacité dans MS2.
+`PATCH /api/reservations/{id}/cancel` annule la réservation du client avant la date de l’expérience. Si un paiement est validé et que l’annulation intervient plus de 48 heures avant l’expérience, MS3 l’enregistre comme remboursé. Sinon le paiement reste validé. Le remboursement est simulé; aucun prestataire bancaire réel n’est appelé. Les places sont libérées dans le calcul de disponibilité.
+
+`PATCH /api/paiements/{id}/regler` permet à l’administrateur ou au propriétaire prestataire de confirmer un règlement en espèces. MS7 reçoit alors l’événement de paiement confirmé; son dédoublonnage empêche de recréer la notification de réservation.
 
 ## Communication asynchrone avec Kafka et MS7
 
@@ -148,11 +152,14 @@ Les routes peuvent être appelées avec le préfixe `http://localhost:8080` via 
 | `GET` | `/api/reservations/disponibilite?typeReservation=OFFRE&idOffre={id}` | Disponibilité d’une offre |
 | `POST` | `/api/reservations` | Créer une réservation et son paiement initial en attente |
 | `GET` | `/api/reservations/client/{idClient}` | Lister les réservations du touriste |
+| `GET` | `/api/reservations/prestataire` | Lister les réservations des publications appartenant au prestataire connecté |
 | `GET` | `/api/reservations/{id}` | Détail d’une réservation |
 | `GET` | `/api/reservations?statut=CONFIRMEE` | Lister/filtrer les réservations |
 | `PUT` | `/api/reservations/{id}/participants` | Modifier les participants si la réservation le permet |
 | `PATCH` | `/api/reservations/{id}/cancel` | Annuler avec un motif facultatif |
 | `DELETE` | `/api/reservations/{id}` | Supprimer une réservation annulée ou expirée |
+
+La route prestataire exige le rôle Keycloak `PRESTATAIRE`. MS3 vérifie le propriétaire de chaque activité ou offre auprès de MS2 avec Feign, en utilisant l’identifiant métier du jeton; un identifiant envoyé par le navigateur ne détermine jamais le périmètre. La réponse contient les informations de réservation, les participants et l’état du paiement. L’espace agence affiche les réservations réelles dans `/prestataire/reservations`.
 
 Exemple de création — remplacer les identifiants par ceux du compte MS1 et du catalogue MS2 utilisés dans l’environnement :
 
@@ -187,6 +194,8 @@ Exemple de paiement simulé :
 ```
 
 Valeurs de `mode` : `CARTE_BANCAIRE`, `PAYPAL`, `ESPECES`. Pour vérifier le scénario refusé en Swagger, mettre `simulationEchec` à `true` ; la réservation doit rester `EN_ATTENTE_PAIEMENT`.
+
+Dans la page de démonstration, la carte `4242 4242 4242 4242` passe et le CVV `000` simule un refus. Le code 3-D Secure alphanumérique est généré pour chaque réservation et affiché à l’écran. PayPal est également simulé. Aucune de ces options ne débite un compte réel. La page affiche aussi un QR code de billet après confirmation.
 
 ### Migration MySQL des statuts de paiement
 
@@ -242,3 +251,12 @@ src/main/java/com/guideme/ms3_reservations_payments/
 ```
 
 Frontend : `Frontend/guideme-frontend/src/app/ms3-reservations-payments/`.
+
+
+### Validations de saisie (simulation)
+
+- Le nom du titulaire doit contenir un prénom et un nom, 2 à 26 caractères; les voyageurs doivent avoir un nom complet de 2 à 50 caractères, sans doublon. Il faut au moins un adulte et un nom par place.
+- L’expiration est au format MM/AA, doit couvrir le mois courant et rester dans les dix prochaines années. Le CVV doit avoir exactement 3 chiffres.
+- Les cartes sont validées par marque, longueur et algorithme de Luhn. Numéros de démonstration valides : Visa 4242 4242 4242 4242, Visa 4000 0566 5566 5556, Mastercard 5555 5555 5555 4444, Mastercard série 2 2223 0031 2200 3222. CVV 000 simule un refus; les autres CVV de trois chiffres sont acceptés en simulation.
+- Un code 3-D Secure alphanumérique de six caractères, mêlant lettres et chiffres, est généré pour chaque réservation. Il expire après cinq minutes; trois essais sont possibles et un renvoi est disponible après 30 secondes.
+- Le navigateur envoie le numéro complet et le CVV à MS3 uniquement pour vérifier la simulation. Ils ne sont ni enregistrés en base ni renvoyés en réponse. MS3 ne conserve que la marque et les quatre derniers chiffres. Ne pas utiliser de vraies informations bancaires.

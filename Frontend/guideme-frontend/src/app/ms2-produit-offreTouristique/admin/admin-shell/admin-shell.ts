@@ -44,7 +44,7 @@ export class AdminShell {
     },
     { label: 'Missions', link: '/admin', icon: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },
     { label: 'Réservations', link: '/admin', icon: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4'] },
-    { label: 'Réclamations', link: '/admin', icon: ['M12 3L2 21h20z', 'M12 10v5M12 18h.01'] },
+    { label: 'Réclamations', link: '/admin/reclamations', icon: ['M12 3L2 21h20z', 'M12 10v5M12 18h.01'] },
   ];
 
   private readonly url = signal(this.router.url);

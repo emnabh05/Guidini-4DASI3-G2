@@ -66,6 +66,72 @@ class CataloguePublicTest {
         mvc.perform(get("/api/produits/" + brouillon.getIdProduit())).andExpect(status().isNotFound());
         mvc.perform(get("/api/produits/" + p.getIdProduit() + "/etapes")).andExpect(status().isBadRequest());
     }
+    @Test void datePrevueVisibleParLesTouristes() throws Exception {
+        Produit p = produit("Musee", StatutPublication.PUBLIEE, 25);
+        p.setDatePrevue(LocalDate.of(2027, 1, 15)); produits.save(p);
+        mvc.perform(get("/api/produits/" + p.getIdProduit())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.datePrevue").value("2027-01-15"));
+    }
+    static final String CIRCUIT = """
+            {"categorie":"CIRCUIT","titre":"Sud","description":"Desert","destination":"Douz","prixAdulte":100,"capaciteMax":10,
+             "dureeJours":2,"titresJours":["Tunis - Douz",""],"typeDepart":"PRISE_EN_CHARGE","modePriseEnCharge":"ARRETS",
+             "confirmationDepart":"LA_VEILLE","minutesAvance":10,"arrets":%s,"zone":%s,
+             "etapes":[{"numeroJour":1,"ordre":1,"lieu":"Zaafrane","titre":"Pique-nique","type":"REPAS","dureeMinutes":90,"tempsFort":true}]}""";
+    static final String ARRETS = """
+            [{"nom":"Tunis","heure":"06:00","latitude":36.8,"longitude":10.18},{"nom":"Sousse","heure":"08:15"}]""";
+
+    @Test void programmeEtArretsEnregistresPublicsEtDupliques() throws Exception {
+        String cree = mvc.perform(post("/api/produits").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content(CIRCUIT.formatted(ARRETS, "[]"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.arrets.length()").value(2)).andReturn().getResponse().getContentAsString();
+        int id = com.jayway.jsonpath.JsonPath.read(cree, "$.idProduit");
+        mvc.perform(post("/api/produits/" + id + "/publier").with(acteur("ADMIN"))).andExpect(status().isOk());
+        mvc.perform(get("/api/produits/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.titresJours[0]").value("Tunis - Douz")).andExpect(jsonPath("$.titresJours.length()").value(2))
+                .andExpect(jsonPath("$.arrets[0].nom").value("Tunis")).andExpect(jsonPath("$.arrets[1].heure").value("08:15:00"))
+                .andExpect(jsonPath("$.etapes[0].type").value("REPAS")).andExpect(jsonPath("$.etapes[0].dureeMinutes").value(90))
+                .andExpect(jsonPath("$.etapes[0].tempsFort").value(true));
+        mvc.perform(post("/api/produits/" + id + "/dupliquer").with(acteur("ADMIN"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.arrets[1].nom").value("Sousse")).andExpect(jsonPath("$.etapes[0].titre").value("Pique-nique"));
+        // La modification remplace les listes, sans laisser d'ancien arret.
+        String copie = CIRCUIT.formatted("[{\"nom\":\"Hammamet\",\"heure\":\"07:00\"}]", "[]");
+        mvc.perform(put("/api/produits/" + id + "/complet").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(copie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.arrets.length()").value(1)).andExpect(jsonPath("$.arrets[0].nom").value("Hammamet"));
+        // Programme cache : absent de la fiche publique, conserve pour la gestion.
+        String cache = copie.replaceFirst("\\{", "{\"afficherItineraire\":false,");
+        mvc.perform(put("/api/produits/" + id + "/complet").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(cache)).andExpect(status().isOk());
+        mvc.perform(get("/api/produits/" + id)).andExpect(jsonPath("$.etapes.length()").value(0)).andExpect(jsonPath("$.titresJours.length()").value(0));
+        mvc.perform(get("/api/produits/" + id + "/gestion").with(acteur("ADMIN"))).andExpect(jsonPath("$.etapes.length()").value(1));
+    }
+
+    @Test void plusieursZonesDontUneExclue() throws Exception {
+        String z = "{\"latitude\":%s,\"longitude\":%s,\"numero\":%s,\"exclusion\":%s}";
+        String zones = "[" + String.join(",", z.formatted(36, 10, 0, false), z.formatted(35, 10, 0, false), z.formatted(35, 11, 0, false),
+                z.formatted(35.6, 10.1, 1, true), z.formatted(35.4, 10.1, 1, true), z.formatted(35.4, 10.3, 1, true)) + "]";
+        String cree = mvc.perform(post("/api/produits").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content(CIRCUIT.formatted(ARRETS, zones))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int id = com.jayway.jsonpath.JsonPath.read(cree, "$.idProduit");
+        mvc.perform(get("/api/produits/" + id + "/gestion").with(acteur("ADMIN"))).andExpect(jsonPath("$.zone.length()").value(6))
+                .andExpect(jsonPath("$.zone[5].numero").value(1)).andExpect(jsonPath("$.zone[5].exclusion").value(true));
+        // Deux coins seulement dans la seconde zone.
+        mvc.perform(post("/api/produits").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content(CIRCUIT.formatted(ARRETS, zones.replaceFirst("\"numero\":1", "\"numero\":0")))).andExpect(status().isBadRequest());
+    }
+
+    @Test void departIncoherentRefuse() throws Exception {
+        for (String corps : new String[]{
+                CIRCUIT.formatted("[{\"nom\":\" \"}]", "[]"),
+                CIRCUIT.formatted("[{\"nom\":\"A\",\"heure\":\"08:00\"},{\"nom\":\"B\",\"heure\":\"07:00\"}]", "[]"),
+                CIRCUIT.formatted("[{\"nom\":\"A\",\"latitude\":36.8}]", "[]"),
+                CIRCUIT.formatted("[]", "[{\"latitude\":36,\"longitude\":10},{\"latitude\":35,\"longitude\":10}]")})
+            mvc.perform(post("/api/produits").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(corps))
+                    .andExpect(status().isBadRequest());
+        // Brouillon sans arret : accepte, mais pas publiable.
+        String cree = mvc.perform(post("/api/produits").with(acteur("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                .content(CIRCUIT.formatted("[]", "[]"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int id = com.jayway.jsonpath.JsonPath.read(cree, "$.idProduit");
+        mvc.perform(post("/api/produits/" + id + "/publier").with(acteur("ADMIN"))).andExpect(status().isBadRequest());
+    }
     @Test void touristeInterditDeGestionEtIdentiteIssueDesEntetes() throws Exception {
         Produit p = produit("Musee", StatutPublication.BROUILLON, 25);
         mvc.perform(get("/api/produits/mes-publications")).andExpect(status().isUnauthorized());

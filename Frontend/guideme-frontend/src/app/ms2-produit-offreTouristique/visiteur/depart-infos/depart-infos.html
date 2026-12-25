@@ -1,0 +1,24 @@
+@let d = p();
+<div class="infos">
+  <h2>{{ d.typeDepart === 'RENDEZ_VOUS' ? 'Lieu de rendez-vous' : 'Prise en charge' }}</h2>
+  @if (d.typeDepart === 'RENDEZ_VOUS') {
+    @if (d.pointRendezVous) { <p class="fort">{{ d.pointRendezVous }}</p> }
+  } @else if (d.modePriseEnCharge === 'ZONE') {
+    <p>Le prestataire vient vous chercher à votre adresse, partout dans la zone verte.@if (exclusion()) { Il ne passe pas dans la zone rouge. }</p>
+  } @else {
+    <p>Le prestataire passe vous prendre à l’un de ces arrêts@if (zone().length) {, partout dans la zone verte}&nbsp;:</p>
+    <ol>
+      @for (a of d.arrets; track $index) { <li><b>{{ $index + 1 }}</b><span>{{ a.nom }}</span><time>{{ a.heure }}</time></li> }
+    </ol>
+  }
+  @if (d.heureDepart) { <p>{{ d.typeDepart === 'RENDEZ_VOUS' ? 'Départ' : d.categorie === 'CIRCUIT' ? 'Début du circuit' : 'Début de l’activité' }} à <b>{{ d.heureDepart }}</b>. {{ avance() }}</p> }
+  @else if (avance()) { <p>{{ avance() }}</p> }
+  @if (d.typeDepart === 'PRISE_EN_CHARGE' && d.confirmationDepart) {
+    <p>{{ d.confirmationDepart === 'LA_VEILLE' ? 'Les détails vous sont confirmés la veille.' : 'Les détails vous sont confirmés dès la réservation.' }}</p>
+  }
+  @if (d.descriptionDepart) { <p class="libre">{{ d.descriptionDepart }}</p> }
+  @if (d.lieuArrivee) { <p>Retour : <b>{{ d.lieuArrivee === d.lieuDepart ? 'au même endroit que le départ' : d.lieuArrivee }}</b></p> }
+  @if (d.photoDepart) { <img [src]="d.photoDepart" alt="Lieu de départ" loading="lazy" /> }
+  @if (d.typeDepart === 'RENDEZ_VOUS' && points().length) { <a [href]="itineraire(points()[0])" target="_blank" rel="noopener">Calculer mon itinéraire ↗</a> }
+</div>
+@if (surCarte()) { <app-carte-lieux [points]="points()" [zone]="zone()" /> }

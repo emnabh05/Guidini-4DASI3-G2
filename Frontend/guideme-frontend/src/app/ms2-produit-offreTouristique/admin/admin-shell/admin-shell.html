@@ -31,7 +31,7 @@
             </ul>
           }
         } @else {
-          <a class="adm-nav" [routerLink]="n.link">
+          <a class="adm-nav" [routerLink]="n.link" [routerLinkActive]="n.link === '/admin' ? '' : 'on'">
             <svg viewBox="0 0 24 24">@for (p of n.icon; track p) { <path [attr.d]="p" /> }</svg>
             <span>{{ n.label }}</span>
           </a>

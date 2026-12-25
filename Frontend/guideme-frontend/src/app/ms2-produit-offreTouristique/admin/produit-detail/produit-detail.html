@@ -124,18 +124,24 @@
 
         @if (onglet() === 'itineraire' && p.categorie === 'CIRCUIT') {
           <div class="card-b">
+            @if (p.afficherItineraire === false) { <div class="alert warn mb">Le programme est caché aux touristes.</div> }
             @for (g of jours(); track g.jour) {
               <div class="day">
-                <span class="day-tag">Jour {{ g.jour }}</span>
+                <span class="day-tag">Jour {{ g.jour }}</span> @if (p.titresJours[g.jour - 1]) { <b class="titre-jour">{{ p.titresJours[g.jour - 1] }}</b> }
                 @for (e of g.etapes; track e) {
                   <div class="stop">
-                    <h3>📍 {{ e.lieu }}</h3>
+                    <h3>📍 {{ titre(e) }}</h3>
+                    @if (titre(e) !== e.lieu || e.type || e.tempsFort || e.optionnelle) {
+                      <p class="muted">{{ e.lieu }}@if (e.type) { · {{ typeLabel(e) }} }@if (e.tempsFort) { · ★ Temps fort }@if (e.optionnelle) { · En option }</p>
+                    }
                     <div class="stop-meta">
                       <span><small>Heure de début</small>{{ e.heureDebut || '—' }}</span>
                       <span><small>Heure de fin</small>{{ e.heureFin || '—' }}</span>
+                      <span><small>Durée</small>{{ duree(e) ? minutesLabel(duree(e)) : '—' }}</span>
                       <span><small>Distance</small>{{ e.distanceKm != null ? e.distanceKm + ' km' : '—' }}</span>
                     </div>
                     @if (e.description) { <p>{{ e.description }}</p> }
+                    @if (e.imageUrl) { <img class="photo-etape" [src]="e.imageUrl" alt="" loading="lazy" /> }
                   </div>
                 }
               </div>
@@ -170,6 +176,8 @@
           </div>
         }
       </section>
+
+      @if (p.typeDepart) { <section class="card"><div class="card-b"><app-depart-infos [p]="p" /></div></section> }
 
       <section class="card">
         <div class="card-h"><h2><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>{{ prestataire ? 'Mes offres qui incluent ce produit' : 'Offres qui incluent ce produit' }}</h2></div>

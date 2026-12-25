@@ -1,50 +1,108 @@
-/* Fiche produit : mise en page rangée, en cartes. Complète fiche.scss (partagée avec les offres). */
-.visuel { min-height: 340px; justify-content: flex-end; gap: 12px; padding: 38px 44px; }
-.visuel::before { background: linear-gradient(transparent 20%, #0e201be6); }
+/* Fiche produit : fond clair, traits fins, l'orange comme seul accent. */
+:host { --encre: #262b33; --doux: #6b7280; --trait: #ebe8e4;
+  display: block; min-height: 100vh; padding-top: 68px; background: #fdfcfb; color: var(--encre); }
+.fiche { max-width: 1320px; margin: 0 auto; padding: 22px 28px 72px; }
+
+h2 { font-size: 15.5px; font-weight: 600; margin-bottom: 14px; }
 .nom { text-transform: capitalize; }
+.texte { white-space: pre-line; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.75; color: var(--doux); }
+.lien { border: 0; background: none; padding: 0; color: var(--orange-dark); font-size: 12.5px; font-weight: 500; }
+.lien:hover { text-decoration: underline; }
+svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--orange); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 
-.resume { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;
-  li { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; background: #fff; border: 1px solid #e5dfd5; border-radius: 16px; padding: 14px 16px; }
-  i { grid-row: span 2; font-style: normal; font-size: 20px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: #e8f1ec; }
-  small { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #65756c; }
-  b { font-size: 13.5px; font-weight: 600; color: #1b2b25; line-height: 1.4; } }
+.fil { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; font-size: 12.5px; color: var(--doux);
+  i { font-style: normal; opacity: .6; }
+  a:hover { color: var(--orange-dark); } }
 
-.corps { margin-top: 28px; gap: 28px; align-items: start; }
-.contenu { gap: 20px; }
-.contenu section { background: #fff; border: 1px solid #e5dfd5; border-radius: 22px; padding: 28px; scroll-margin-top: 90px;
-  h2 { font-size: 21px; margin-bottom: 16px; } }
-.texte { white-space: pre-line; overflow-wrap: anywhere; }
+/* En-tête : photo, présentation, prix. */
+.tete { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 310px; gap: 30px; align-items: start; }
+.photo { aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: #f3efea;
+  img { display: block; width: 100%; height: 100%; object-fit: cover; } }
 
-.sommaire { display: flex; flex-wrap: wrap; gap: 8px;
-  button { border: 1px solid #d1dfd6; background: #fff; color: #284739; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-  button:hover { background: #e8f1ec; }
-  .ou { background: var(--orange); border-color: var(--orange); color: #fff; }
-  .ou:hover { background: var(--orange-dark); } }
+.intro { min-width: 0;
+  h1 { font-size: clamp(21px, 1.8vw, 25px); font-weight: 600; line-height: 1.3; letter-spacing: -.4px; margin: 6px 0 10px; text-wrap: balance; overflow-wrap: anywhere; } }
+.genre { font-size: 12.5px; font-weight: 500; color: var(--orange-dark); }
+.lieu { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--doux); }
+.description { margin-top: 14px; font-size: 13.5px; line-height: 1.75; color: var(--doux); overflow-wrap: anywhere; }
+.description.coupee { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.reperes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--trait);
+  div { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 11px; align-items: center; align-content: start; }
+  svg { grid-row: span 2; }
+  dt { font-size: 11.5px; color: var(--doux); }
+  dd { font-size: 13px; font-weight: 500; } }
+.theme { display: inline-block; margin-top: 18px; padding: 4px 12px; border: 1px solid var(--trait); border-radius: 999px; font-size: 12px; color: var(--doux); }
 
-.titre-section { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.lien { border: 0; background: none; color: #ac7b27; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-.carte-approchee { display: block; width: 100%; height: 380px; border: 0; border-radius: 16px; }
-.contenu .note { font-size: 12px; margin-top: 10px; a { color: #213b30; font-weight: 700; } }
+.prix, section { background: #fff; border: 1px solid var(--trait); border-radius: 14px; }
+.prix { display: grid; gap: 5px; padding: 22px; font-size: 13px; color: var(--doux);
+  small { font-size: 12px; }
+  strong { font-size: 27px; font-weight: 600; letter-spacing: -.5px; color: var(--encre); }
+  .par { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--trait); font-size: 12px; }
+  b { font-weight: 500; color: var(--encre); } }
+.btn { display: block; margin-top: 14px; padding: 12px 20px; border: 0; border-radius: 10px; background: var(--orange); color: #fff; font-size: 13.5px; font-weight: 600; text-align: center; }
+.btn:hover { background: var(--orange-dark); }
 
-.programme { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px;
-  li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; position: relative; }
-  li:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 46px; bottom: -12px; width: 2px; background: #cbdacf; }
-  .numero { width: 32px; height: 32px; margin-top: 12px; display: grid; place-items: center; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 700; font-size: 13px; }
-  button { display: grid; gap: 3px; text-align: left; width: 100%; border: 1px solid #e5dfd5; background: #fff; border-radius: 14px; padding: 14px 16px; font: inherit; cursor: pointer; }
-  button:hover, button.actif { border-color: var(--orange); background: #fff8f1; }
-  small { font-size: 11px; font-weight: 700; color: #977129; text-transform: uppercase; letter-spacing: .06em; }
-  b { font-size: 15.5px; color: #1b2b25; }
-  span { font-size: 13px; color: #4c6155; line-height: 1.6; }
-  em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--orange); } }
+/* Sommaire : simple ligne de liens vers les sections. */
+.sommaire { display: flex; gap: 28px; margin: 30px 0 22px; border-bottom: 1px solid var(--trait); overflow-x: auto; scrollbar-width: none;
+  button { flex: none; padding: 10px 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--doux); font-size: 13px; font-weight: 500; }
+  button:hover, button:focus-visible { color: var(--encre); border-color: var(--orange); }
+  button:focus-visible { outline-offset: -3px; } }
 
-.colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px;
-  > div { border-radius: 16px; padding: 16px 18px; background: #f6f4ee; }
-  .oui { background: #e8f1ec; }
-  .non { background: #fbeee9; }
-  h3 { margin: 0 0 6px; font-size: 13px; color: #1b2b25; }
-  p { font-size: 13.5px; line-height: 1.7; } }
+.corps { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
+.contenu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.large { grid-column: 1 / -1; }
+section { min-width: 0; padding: 20px 22px; scroll-margin-top: 88px; }
+aside { display: grid; gap: 16px; min-width: 0; }
 
-.prix strong { font-size: 36px; }
-.prix .par { border-top: 1px solid #e5dfd5; padding-top: 12px; font-size: 12px; }
+/* Circuit : programme à gauche, carte qui reste visible à droite. */
+.itineraire { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.plan { position: sticky; top: 88px; min-width: 0; scroll-margin-top: 88px; }
+.plan app-carte-lieux ::ng-deep .carte-zone { height: min(560px, 70vh); border: 1px solid var(--trait); }
+.legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; list-style: none; font-size: 12px; color: var(--doux);
+  i { display: inline-block; width: 18px; height: 3px; margin-right: 6px; border-radius: 3px; vertical-align: middle; } }
 
-@media (max-width: 860px) { .contenu section { padding: 20px; } .visuel { padding: 24px; min-height: 280px; } }
+.titre-section { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.carte-approchee { display: block; width: 100%; height: 290px; border: 0; border-radius: 10px; background: #f3efea; }
+.large .carte-approchee { height: 360px; }
+.note { margin-top: 10px; font-size: 12px; line-height: 1.6; color: var(--doux);
+  a { font-weight: 500; color: var(--encre); }
+  a:hover { color: var(--orange-dark); } }
+
+.infos { font-size: 13px;
+  div { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; }
+  div + div { border-top: 1px solid var(--trait); }
+  dt { flex: none; color: var(--doux); }
+  dd { min-width: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; } }
+
+.liste { list-style: none; display: grid; gap: 7px; font-size: 13px; color: var(--doux);
+  + h2 { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--trait); }
+  li { position: relative; padding-left: 22px; overflow-wrap: anywhere; }
+  li::before { position: absolute; left: 0; } }
+.oui li::before { content: '✓'; color: #4b8a66; }
+.non li::before { content: '✕'; color: #a8a29e; }
+
+.prevoir { background: #fdf6f0; border-color: #f6e6d9;
+  h2 { margin-bottom: 6px; } }
+.lies a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 13px;
+  span { min-width: 0; overflow-wrap: anywhere; }
+  b { flex: none; font-weight: 500; }
+  &:hover { color: var(--orange-dark); }
+  + a { border-top: 1px solid var(--trait); } }
+
+.absent { text-align: center; padding: 100px 24px;
+  h1 { font-size: 24px; font-weight: 600; }
+  p { margin: 10px 0; color: var(--doux); }
+  .btn { display: inline-block; } }
+
+@media (max-width: 1180px) {
+  .tete { grid-template-columns: minmax(0, 1fr) 310px; }
+  .photo { grid-column: 1 / -1; aspect-ratio: 21 / 9; }
+  .contenu, .itineraire { grid-template-columns: minmax(0, 1fr); }
+  .plan { position: static; }
+}
+@media (max-width: 800px) {
+  .fiche { padding: 18px 16px 56px; }
+  .tete, .corps { grid-template-columns: minmax(0, 1fr); }
+  .photo { aspect-ratio: 4 / 3; }
+  .sommaire { gap: 22px; }
+}

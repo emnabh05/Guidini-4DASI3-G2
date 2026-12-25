@@ -4,6 +4,8 @@ import com.guideme.ms3_reservations_payments.dto.PaiementRequest;
 import com.guideme.ms3_reservations_payments.dto.PaiementResponse;
 import com.guideme.ms3_reservations_payments.entity.Paiement;
 import com.guideme.ms3_reservations_payments.entity.Reservation;
+import com.guideme.ms3_reservations_payments.client.Ms2CatalogueClient;
+import com.guideme.ms3_reservations_payments.client.dto.ProduitCatalogueResponse;
 import com.guideme.ms3_reservations_payments.enums.ModePaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
@@ -40,6 +42,9 @@ class PaiementServiceTest {
 
     @Mock
     private ReservationRepository reservationRepository;
+
+    @Mock
+    private Ms2CatalogueClient ms2CatalogueClient;
 
     @Mock
     private ReservationEventPublisher eventPublisher;
@@ -102,5 +107,50 @@ class PaiementServiceTest {
         assertThatThrownBy(() -> service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.ESPECES)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("déjà payée");
+    }
+
+    @Test
+    void effectuerPaiement_echecNeConfirmePasEtNEmetPasEvenement() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+
+        PaiementResponse rep = service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.CARTE_BANCAIRE, true), "echec-1");
+
+        assertThat(rep.statut()).isEqualTo(StatutPaiement.ECHOUE);
+        assertThat(r.getStatut()).isEqualTo(StatutReservation.EN_ATTENTE_PAIEMENT);
+        verify(eventPublisher, never()).publierReservationConfirmee(any(), any());
+    }
+
+    @Test
+    void memeCleIdempotenceRetourneLePaiementDejaTraite() {
+        Paiement precedent = Paiement.builder().idPaiement(4L).idReservation(1L)
+                .montant(new BigDecimal("150")).mode(ModePaiement.CARTE_BANCAIRE)
+                .statut(StatutPaiement.ECHOUE).cleIdempotence("cle-1").build();
+        when(paiementRepository.findByCleIdempotence("cle-1")).thenReturn(Optional.of(precedent));
+
+        PaiementResponse rep = service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.CARTE_BANCAIRE), "cle-1");
+
+        assertThat(rep.idPaiement()).isEqualTo(4L);
+        assertThat(rep.statut()).isEqualTo(StatutPaiement.ECHOUE);
+        verify(reservationRepository, never()).findById(any());
+    }
+
+    @Test
+    void prestataireProprietaireConfirmeReglementEspecesEtDeclencheNotificationPaiement() {
+        Reservation r = reservation(StatutReservation.CONFIRMEE);
+        Paiement p = Paiement.builder().idPaiement(2L).idReservation(1L).montant(new BigDecimal("150"))
+                .mode(ModePaiement.ESPECES).statut(StatutPaiement.EN_ATTENTE).build();
+        when(paiementRepository.findById(2L)).thenReturn(Optional.of(p));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(ms2CatalogueClient.getProduitPublie(10L)).thenReturn(new ProduitCatalogueResponse(
+                10L, new BigDecimal("50"), 20, null, null, 7L));
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+
+        PaiementResponse rep = service.reglerEspeces(2L, 7L, false);
+
+        assertThat(rep.statut()).isEqualTo(StatutPaiement.VALIDE);
+        verify(eventPublisher).publierReservationConfirmee(r, StatutPaiement.VALIDE);
     }
 }

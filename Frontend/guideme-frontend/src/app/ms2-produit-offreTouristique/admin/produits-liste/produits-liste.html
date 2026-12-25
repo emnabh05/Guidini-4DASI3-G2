@@ -20,9 +20,9 @@
     </h1>
     <p>
       @if (prestataire) {
-        {{ nbParCategorie().TOUS }} produit(s) · créez vos activités et circuits, puis soumettez-les à l’administrateur pour publication
+        Créez vos activités et circuits, puis soumettez-les à l’administrateur pour publication
       } @else {
-        {{ compteurs()['TOUS'] }} élément(s) · {{ estCircuit() ? 'programmes sur plusieurs jours, avec étapes' : 'expériences de quelques heures' }}
+        {{ estCircuit() ? 'Programmes sur plusieurs jours, avec étapes' : 'Expériences de quelques heures' }}
       }
     </p>
   </div>
@@ -65,10 +65,10 @@
     <div class="tabs" role="tablist">
       <button type="button" [class.on]="statut() === 'TOUS'" (click)="statut.set('TOUS')">Tous statuts<span>{{ compteurs()['TOUS'] }}</span></button>
       @for (s of statuts; track s.value) {
-        <button type="button" [class.on]="statut() === s.value" (click)="statut.set(s.value)">{{ s.label }}<span>{{ compteurs()[s.value] ?? 0 }}</span></button>
+        <button type="button" [class.on]="statut() === s.value" [class.vide]="!compteurs()[s.value]" (click)="statut.set(s.value)">{{ s.label }}<span>{{ compteurs()[s.value] ?? 0 }}</span></button>
       }
     </div>
-    <div class="count">{{ liste().length }} résultat(s)</div>
+    @if (recherche().trim()) { <div class="count" role="status">{{ liste().length }} résultat{{ liste().length > 1 ? 's' : '' }}</div> }
   </div>
 
   @if (liste().length) {
@@ -78,9 +78,10 @@
           <tr>
             <th>{{ prestataire ? 'Produit' : estCircuit() ? 'Circuit' : 'Activité' }}</th>
             @if (prestataire) { <th>Type</th> }
-            <th>Durée</th>
+            <th [attr.aria-sort]="ordre('duree')"><button type="button" class="tri" (click)="trier('duree')">Durée<svg viewBox="0 0 24 24"><path class="h" d="M8 10l4-4 4 4" /><path class="b" d="M8 14l4 4 4-4" /></svg></button></th>
+            <th [attr.aria-sort]="ordre('date')"><button type="button" class="tri" (click)="trier('date')">Date<svg viewBox="0 0 24 24"><path class="h" d="M8 10l4-4 4 4" /><path class="b" d="M8 14l4 4 4-4" /></svg></button></th>
             @if (estCircuit()) { <th>Étapes</th> }
-            <th>Prix adulte</th>
+            <th [attr.aria-sort]="ordre('prix')"><button type="button" class="tri" (click)="trier('prix')">Prix adulte<svg viewBox="0 0 24 24"><path class="h" d="M8 10l4-4 4 4" /><path class="b" d="M8 14l4 4 4-4" /></svg></button></th>
             <th>Capacité</th>
             <th>Statut</th>
             <th class="r">Actions</th>
@@ -94,12 +95,13 @@
                   @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" alt="" /> } @else { <span class="ph"></span> }
                   <div>
                     <a [routerLink]="lien(p)">{{ p.titre || 'Sans titre' }}</a>
-                    <small><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>{{ p.destination || '—' }}@if (!prestataire) { · {{ p.prestataire || '—' }} }</small>
+                    <small><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>{{ majuscule(p.destination) }}@if (!prestataire) { · {{ p.prestataire || '—' }} }</small>
                   </div>
                 </div>
               </td>
               @if (prestataire) { <td><span class="badge" [class]="p.categorie">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span></td> }
               <td class="nw">{{ dureeLabel(p) }}</td>
+              <td class="nw" [class.muted]="!p.datePrevue">{{ dateLabel(p) || 'Au choix' }}</td>
               @if (estCircuit()) { <td>{{ p.etapes.length }}</td> }
               <td class="money">{{ p.prixAdulte != null ? p.prixAdulte + ' TND' : '—' }}</td>
               <td class="nw">{{ p.capaciteMax ? (p.capaciteMin ?? 1) + '–' + p.capaciteMax + ' pers.' : '—' }}</td>
@@ -119,13 +121,16 @@
                   @if (!prestataire && p.statut === 'ARCHIVEE') {
                     <button type="button" class="btn sm blue" (click)="republier(p)">Publier</button>
                   }
-                  <button type="button" class="btn sm icon" (click)="dupliquer(p)" title="Dupliquer" aria-label="Dupliquer"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg></button>
-                  @if (p.statut !== 'ARCHIVEE') {
-                    <button type="button" class="btn sm icon danger" (click)="archiver(p)" title="Archiver" aria-label="Archiver"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg></button>
-                  }
-                  @if (supprimable(p.statut)) {
-                    <button type="button" class="btn sm icon danger" (click)="supprimer(p)" title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
-                  }
+                  <button #plus type="button" class="btn sm icon" [attr.popovertarget]="'menu-' + p.idProduit" (click)="placerMenu(plus, menu)" title="Plus d’actions" [attr.aria-label]="'Plus d’actions pour ' + (p.titre || 'ce produit')"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" /></svg></button>
+                  <div #menu class="menu-actions" popover [id]="'menu-' + p.idProduit" (click)="menu.hidePopover()">
+                    <button type="button" (click)="dupliquer(p)"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg> Dupliquer</button>
+                    @if (p.statut !== 'ARCHIVEE') {
+                      <button type="button" class="danger" (click)="archiver(p)"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg> Archiver</button>
+                    }
+                    @if (supprimable(p.statut)) {
+                      <button type="button" class="danger" (click)="supprimer(p)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg> Supprimer</button>
+                    }
+                  </div>
                 </div>
               </td>
             </tr>

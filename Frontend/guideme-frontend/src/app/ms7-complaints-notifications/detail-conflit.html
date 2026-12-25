@@ -1,0 +1,79 @@
+<main class="page large">
+  <nav class="fil"><a [routerLink]="liste">Conflits</a> › <b>CNF-{{ id }}</b></nav>
+  @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+
+  @if (conflit(); as c) {
+    <div class="colonnes">
+      <section class="carte bloc">
+        <div class="titre"><h1>{{ c.objet }}</h1>
+          <span class="statut" [attr.data-statut]="c.statut">{{ statuts[c.statut] }}</span></div>
+        <dl>
+          <div><dt>Plaignant</dt><dd>{{ nom(c.plaignantId) }}</dd></div>
+          <div><dt>Partie adverse</dt><dd>{{ nom(c.defendeurId) }}</dd></div>
+          <div><dt>Type</dt><dd>{{ types[c.type] }}</dd></div>
+          @if (c.referenceId) { <div><dt>Réservation</dt><dd>n° {{ c.referenceId }}</dd></div> }
+        </dl>
+        <h3>Description</h3>
+        <p class="long">{{ c.description }}</p>
+        @if (c.decisionAdmin) { <p class="long reponse"><b>Décision de l'administrateur</b>{{ c.decisionAdmin }}</p> }
+
+        <h3>Échanges</h3>
+        <div class="fil-messages">
+          @for (m of c.messages; track m.id) {
+            <div class="message" [class.moi]="m.auteurId === moi()">
+              <small>{{ nom(m.auteurId) }} · {{ m.creeLe | date: 'dd/MM HH:mm' }}</small>
+              <p>{{ m.contenu }}</p>
+            </div>
+          } @empty { <p class="intro">Aucun message pour le moment.</p> }
+        </div>
+
+        @if (ouvert()) {
+          <form (ngSubmit)="ecrire()">
+            <label>Votre message
+              <textarea name="message" [(ngModel)]="message" maxlength="2000" rows="3"></textarea>
+            </label>
+            <div class="boutons"><span></span>
+              <button type="submit" class="principal" [disabled]="envoi()">Envoyer</button></div>
+          </form>
+
+          @if (admin()) {
+            <h3>Arbitrage</h3>
+            @if (c.statut === 'OUVERT') {
+              <button type="button" class="secondaire" [disabled]="envoi()" (click)="arbitrer('EN_MEDIATION')">Démarrer la médiation</button>
+            } @else {
+              <label>Décision
+                <textarea [(ngModel)]="decision" maxlength="4000" rows="3"></textarea>
+              </label>
+              <div class="boutons">
+                <button type="button" class="principal" [disabled]="envoi()" (click)="arbitrer('RESOLU')">✓ Résoudre</button>
+                <button type="button" class="danger" [disabled]="envoi()" (click)="arbitrer('REJETE')">× Rejeter</button>
+              </div>
+            }
+          } @else if (c.plaignantId === moi()) {
+            <div class="boutons" role="alert">
+              @if (confirmation()) {
+                <span>Retirer définitivement ce conflit ?</span>
+                <button type="button" class="secondaire" (click)="confirmation.set(false)">Non</button>
+                <button type="button" class="danger" [disabled]="envoi()" (click)="retirer()">Oui, retirer</button>
+              } @else {
+                <button type="button" class="danger" (click)="confirmation.set(true)">× Retirer le conflit</button>
+              }
+            </div>
+          }
+        }
+      </section>
+
+      <aside class="carte bloc">
+        <h2>Historique</h2>
+        <ol class="frise">
+          @for (h of c.historique; track h.id) {
+            <li><b>{{ statuts[h.nouveauStatut] }}</b><small>{{ h.creeLe | date: 'dd/MM/yyyy HH:mm' }}</small>
+              @if (h.commentaire) { <span>{{ h.commentaire }}</span> }</li>
+          }
+        </ol>
+      </aside>
+    </div>
+  } @else if (!erreur()) {
+    <p class="etat">{{ connecte() ? 'Chargement…' : 'Connectez-vous pour voir ce conflit.' }}</p>
+  }
+</main>

@@ -72,13 +72,32 @@ public class OffreProduitService {
 
     @Transactional
     public OffreProduit modifierOffre(Long id, OffreProduit donnees) {
+        return modifierOffre(id, donnees, false);
+    }
+
+    /**
+     * L'administrateur peut aussi corriger une offre publiee : elle reste publiee et doit rester complete.
+     * Ses produits sont alors remplaces par ceux recus, dans la meme transaction.
+     */
+    @Transactional
+    public OffreProduit modifierOffre(Long id, OffreProduit donnees, boolean administrateur) {
         OffreProduit cible = consulterOffre(id);
-        ValidationMetier.modifiable(cible.getStatut());
+        boolean publiee = administrateur && cible.getStatut() == StatutPublication.PUBLIEE;
+        if (!publiee) ValidationMetier.modifiable(cible.getStatut());
         ValidationMetier.offre(donnees, false);
         copierChamps(donnees, cible);
-        ValidationMetier.offre(cible, false);
-        remettreEnBrouillon(cible);
+        if (publiee) remplacerProduits(cible, donnees);
+        ValidationMetier.offre(cible, publiee);
+        if (!publiee) remettreEnBrouillon(cible);
         return repository.save(cible);
+    }
+
+    private void remplacerProduits(OffreProduit cible, OffreProduit donnees) {
+        List<Long> voulus = donnees.getProduits().stream().map(Produit::getIdProduit).distinct().toList();
+        ValidationMetier.exiger(voulus.stream().allMatch(Objects::nonNull), "Identifiant produit obligatoire.");
+        List<Long> actuels = cible.getProduits().stream().map(Produit::getIdProduit).toList();
+        List.copyOf(cible.getProduits()).stream().filter(p -> !voulus.contains(p.getIdProduit())).forEach(cible::retirerProduit);
+        voulus.stream().filter(p -> !actuels.contains(p)).forEach(p -> cible.ajouterProduit(chargerProduit(p)));
     }
 
     @Transactional

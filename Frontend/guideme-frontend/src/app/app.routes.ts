@@ -1,8 +1,16 @@
 import { Routes } from '@angular/router';
 import { Accueil } from './ms2-produit-offreTouristique/accueil/accueil';
 import { SeConnecter } from './ms1-users/se-connecter/se-connecter';
-import { Signup } from './ms1-users/signup/signup';
 import { Touriste } from './espaces/touriste/touriste';
+import { AdminShell } from './ms2-produit-offreTouristique/admin/admin-shell/admin-shell';
+import { AdminReclamations } from './ms7-complaints-notifications/admin-reclamations';
+import { AdminReclamation } from './ms7-complaints-notifications/admin-reclamation';
+import { ListeConflits } from './ms7-complaints-notifications/liste-conflits';
+import { NouveauConflit } from './ms7-complaints-notifications/nouveau-conflit';
+import { DetailConflit } from './ms7-complaints-notifications/detail-conflit';
+import { MesReclamations } from './ms7-complaints-notifications/mes-reclamations';
+import { FormulaireReclamation } from './ms7-complaints-notifications/formulaire-reclamation';
+import { DetailReclamation } from './ms7-complaints-notifications/detail-reclamation';
 import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
 import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
@@ -12,9 +20,9 @@ import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { roleGuard } from './ms1-users/auth.guard';
-import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
+import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -36,7 +44,28 @@ export const routes: Routes = [
   {
     path: 'touriste/reservations',
     component: TouristeShell,
-    children: [{ path: '', component: MesReservations, title: 'Mes réservations · Guidini' }],
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/mes-reservations').then((m) => m.MesReservations), title: 'Mes réservations · Guidini' }],
+  },
+  {
+    path: 'touriste/reservation/:produitId',
+    component: TouristeShell,
+    canActivateChild: [chargerCatalogue],
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/reservation-page').then((m) => m.ReservationPage), title: 'Réservation · Guidini' }],
+  },
+  {
+    path: 'touriste/paiement/:reservationId',
+    component: TouristeShell,
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/paiement-page').then((m) => m.PaiementPage), title: 'Paiement · Guidini' }],
+  },
+  {
+    path: 'touriste/reclamations',
+    component: TouristeShell,
+    children: [
+      { path: '', component: MesReclamations, title: 'Mes réclamations · Guidini' },
+      { path: 'nouvelle', component: FormulaireReclamation, title: 'Déposer une réclamation · Guidini' },
+      { path: ':id', component: DetailReclamation, title: 'Réclamation · Guidini' },
+      { path: ':id/modifier', component: FormulaireReclamation, title: 'Modifier la réclamation · Guidini' },
+    ],
   },
   {
     path: 'touriste/communaute',
@@ -44,10 +73,12 @@ export const routes: Routes = [
     children: [{ path: '', component: Communaute, title: 'Communauté · Guidini' }],
   },
   { path: 'login', component: SeConnecter },
-  { path: 'register', component: Signup },
-  { path: 'signup', component: Signup },
+  { path: 'register', loadComponent: () => import('./ms1-users/signup/signup').then(m => m.Signup) },
+  { path: 'signup', loadComponent: () => import('./ms1-users/signup/signup').then(m => m.Signup) },
+  { path: 'prestataire/reservations', loadComponent: () => import('./espaces/prestataire/prestataire-reservations').then((m) => m.PrestataireReservations), title: 'Réservations agence · Guidini' },
   { path: 'touriste', component: Touriste, canActivate: [chargerCatalogue] },
   { path: 'prestataire', component: Prestataire, canActivate: [chargerCatalogue] },
+  { path: 'reservation-test', component: ReservationTest },
   {
     path: 'prestataire/hub',
     canActivate: [roleGuard('PRESTATAIRE')],
@@ -74,9 +105,38 @@ export const routes: Routes = [
   { path: 'admin', loadComponent: () => import('./espaces/admin/admin-dashboard-precedent/admin-dashboard').then((m) => m.AdminDashboard), canActivate: [roleGuard('ADMIN')] },
   { path: 'admin/historique', loadComponent: () => import('./ms1-users/admin-historique/admin-historique').then((m) => m.AdminHistorique), canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
   { path: 'admin-legacy', loadComponent: () => import('./espaces/admin/admin-accueil/admin-accueil').then((m) => m.AdminAccueil), canActivate: [roleGuard('ADMIN')] },
-  { path: 'reservation-test', component: ReservationTest },
+  {
+    path: 'admin/reclamations',
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    children: [
+      { path: '', component: AdminReclamations, title: 'Réclamations · Guidini Admin' },
+      { path: ':id', component: AdminReclamation, title: 'Réclamation · Guidini Admin' },
+    ],
+  },
+  {
+    path: 'admin/conflits',
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    children: [
+      { path: '', component: ListeConflits, data: { base: '/admin' }, title: 'Conflits · Guidini Admin' },
+      { path: ':id', component: DetailConflit, data: { base: '/admin' }, title: 'Conflit · Guidini Admin' },
+    ],
+  },
+  {
+    path: 'touriste/conflits',
+    component: TouristeShell,
+    children: [
+      { path: 'nouveau', component: NouveauConflit, data: { base: '/touriste' }, title: 'Ouvrir un conflit · Guidini' },
+      { path: ':id', component: DetailConflit, data: { base: '/touriste' }, title: 'Conflit · Guidini' },
+    ],
+  },
+  { path: 'prestataire/conflits', component: ListeConflits, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Mes conflits · Guidini' },
+  { path: 'prestataire/conflits/nouveau', component: NouveauConflit, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Ouvrir un conflit · Guidini' },
+  { path: 'prestataire/conflits/:id', component: DetailConflit, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Conflit · Guidini' },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
+    { path: 'profil', loadComponent: () => import('./ms1-users/profil/profil').then(m => m.Profil), canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN')], title: 'Mon profil · Guidini' },
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
   { path: '**', redirectTo: '' },

@@ -36,23 +36,27 @@ async function traiterEvenementMs3(evenement, notifications, flux) {
     console.warn('Evenement MS3 ignore : type inconnu.');
     return;
   }
-  const details = `${evenement.nombrePlaces} place(s) · ${montant} TND`;
+  const date = new Date(evenement.dateConfirmation).toLocaleString('fr-TN', { dateStyle: 'long', timeStyle: 'short' });
+  const reference = `réservation n°${id}`;
+  const montantFormate = montant.toLocaleString('fr-TN', { maximumFractionDigits: 2 });
+  const detailPaiement = evenement.statutPaiement === 'EN_ATTENTE'
+    ? 'Le règlement est à effectuer sur place.'
+    : 'Le paiement est validé.';
   const aCreer = annulation
-    ? [{ suffixe: 'annulation', type: 'RESERVATION_CANCELLED', titre: 'Reservation annulee',
-        message: 'Votre reservation a ete annulee. Les places ont ete liberees.' }]
-    : [{ suffixe: 'reservation', type: 'RESERVATION_CONFIRMED', titre: 'Reservation confirmee',
-        message: `Votre reservation est confirmee · ${details}.` }];
+    ? [{ suffixe: 'annulation', type: 'RESERVATION_CANCELLED', titre: 'Réservation annulée',
+        message: `La ${reference} a été annulée le ${date}. ${evenement.nombrePlaces} place(s) ont été libérées. Montant de la réservation : ${montantFormate} TND.${evenement.motifAnnulation ? ` Motif : ${evenement.motifAnnulation}` : ' Aucun motif particulier n’a été renseigné.'}` }]
+    : [{ suffixe: 'reservation', type: 'RESERVATION_CONFIRMED', titre: 'Réservation confirmée',
+        message: `Votre ${reference} a été confirmée le ${date}. ${evenement.nombrePlaces} place(s) réservée(s), pour un montant total de ${montantFormate} TND. ${detailPaiement}` }];
   const remboursementEffectue = evenement.remboursementEffectue === true
     || evenement.statutPaiement === 'REMBOURSE';
   if (annulation && remboursementEffectue) {
-    aCreer.push({ suffixe: 'remboursement', type: 'PAYMENT_REFUNDED', titre: 'Paiement rembourse',
-      message: `Votre paiement de ${montant} TND a ete rembourse.` });
+    aCreer.push({ suffixe: 'remboursement', type: 'PAYMENT_REFUNDED', titre: 'Paiement remboursé',
+      message: `Le remboursement simulé de ${montantFormate} TND pour la ${reference} a été enregistré le ${date}. Aucun virement bancaire réel n’est déclenché.` });
   }
   if (!annulation && (!evenement.statutPaiement || evenement.statutPaiement === 'VALIDE')) {
-    aCreer.push({ suffixe: 'paiement', type: 'PAYMENT_CONFIRMED', titre: 'Paiement confirme',
-      message: `Votre paiement de ${montant} TND est valide.` });
+    aCreer.push({ suffixe: 'paiement', type: 'PAYMENT_CONFIRMED', titre: 'Paiement confirmé',
+      message: `Votre paiement de ${montantFormate} TND a été validé le ${date} pour la ${reference}. La réservation est confirmée et les places sont bloquées.` });
   }
-
   for (const item of aCreer) {
     const creee = await notifications.enregistrer({
       id: `ms3:${id}:${item.suffixe}`, type: item.type, titre: item.titre, message: item.message,

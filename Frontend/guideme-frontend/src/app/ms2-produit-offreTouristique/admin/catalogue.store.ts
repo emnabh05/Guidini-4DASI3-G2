@@ -1,3 +1,4 @@
+import { avecZones, zonesArrets } from '../carte/zones';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -91,6 +92,7 @@ export class CatalogueStore {
       langues: 'Français', accessiblePMR: false, niveauDifficulte: 'Facile', transport: '',
       inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
       statut: 'BROUILLON', prestataire: proprietaire, createdAt: now, updatedAt: now, etapes: [],
+      afficherItineraire: true, titresJours: [], arrets: [], zone: [],
     };
   }
 
@@ -229,7 +231,10 @@ export class CatalogueStore {
       inclus: o.inclus, nonInclus: o.nonInclus, conditions: o.conditions,
     };
     try {
-      if (o.idOffre) {
+      if (o.idOffre && o.statut === 'PUBLIEE') {
+        // Offre en ligne : champs et produits changent ensemble, elle reste publiée.
+        await this.envoyer('put', `/offresTouristiques/${o.idOffre}`, { ...corps, produits: o.produitIds.map((idProduit) => ({ idProduit })) });
+      } else if (o.idOffre) {
         const url = `/offresTouristiques/${o.idOffre}`;
         const actuels = (await this.envoyer<OffreApi>('put', url, corps)).produits.map((p) => p.idProduit);
         for (const id of actuels.filter((x) => !o.produitIds.includes(x))) await this.envoyer('delete', `${url}/produits/${id}`);
@@ -298,10 +303,14 @@ export function versProduit(p: ProduitApi): Produit {
     transport: '', niveauDifficulte: '', langues: '', inclus: '', nonInclus: '', conditions: '', equipement: '', imagePrincipale: '',
     dureeMinutes: null, dureeJours: null, distanceKm: null, prixAdulte: null, prixEnfant: null,
     capaciteMin: null, capaciteMax: null, ageMinimum: null, accessiblePMR: false,
+    afficherItineraire: true, titresJours: [], arrets: [], zone: [], heureDepart: '', minutesAvance: null, descriptionDepart: '', photoDepart: '',
   };
   return {
     ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId), imagePrincipale: adresseImage(p.imagePrincipale),
-    etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '' })),
+    photoDepart: adresseImage(p.photoDepart), heureDepart: p.heureDepart?.slice(0, 5) ?? '',
+    arrets: avecZones((p.arrets ?? []).map((a) => ({ ...a, heure: a.heure?.slice(0, 5) ?? '' })), p.modePriseEnCharge === 'ARRETS' ? (p.zone ?? []) : []),
+    zone: p.modePriseEnCharge === 'ZONE' ? (p.zone ?? []) : [],
+    etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '', imageUrl: adresseImage(e.imageUrl) })),
   };
 }
 
@@ -319,10 +328,10 @@ function corpsProduit(p: Produit) {
   return {
     ...champs,
     datePrevue: p.datePrevue || null,
-    etapes: trierEtapes(etapes).map((e) => ({
-      numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
-      distanceKm: e.distanceKm ?? null, description: e.description ?? null, latitude: e.latitude ?? null, longitude: e.longitude ?? null,
-    })),
+    heureDepart: p.heureDepart || null,
+    arrets: p.arrets.map((a) => ({ nom: a.nom.trim(), heure: a.heure || null, latitude: a.latitude ?? null, longitude: a.longitude ?? null })),
+    zone: p.modePriseEnCharge === 'ARRETS' ? zonesArrets(p.arrets) : p.zone,
+    etapes: trierEtapes(etapes).map(corpsEtape),
   };
 }
 
@@ -332,6 +341,8 @@ function corpsEtape(e: EtapeCircuit) {
     numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu.trim(), heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
     distanceKm: e.distanceKm ?? null, description: e.description || null,
     latitude: e.latitude ?? null, longitude: e.longitude ?? null,
+    titre: e.titre?.trim() || null, type: e.type ?? null, dureeMinutes: e.dureeMinutes || null,
+    tempsFort: !!e.tempsFort, optionnelle: !!e.optionnelle, imageUrl: e.imageUrl || null,
   };
 }
 
@@ -376,6 +387,7 @@ export function validerProduit(p: Produit, publication: boolean) {
   exiger(p.capaciteMin == null || p.capaciteMax == null || p.capaciteMin <= p.capaciteMax, 'Capacités incohérentes : le minimum dépasse le maximum.');
   exiger(p.ageMinimum == null || p.ageMinimum >= 0, 'Âge minimum invalide.');
   distance(p.distanceKm);
+  depart(p, publication);
   if (publication) {
     texte(p.titre, 'Le titre');
     texte(p.description, 'La description');
@@ -394,6 +406,22 @@ export function validerProduit(p: Produit, publication: boolean) {
     exiger(!positions.has(cle), `Deux étapes occupent la même position (jour ${e.numeroJour}, ordre ${e.ordre}).`);
     positions.add(cle);
   }
+}
+
+/** Mêmes règles que MS2 (ValidationMetier.depart). */
+function depart(p: Produit, publication: boolean) {
+  exiger(p.minutesAvance == null || (p.minutesAvance >= 0 && p.minutesAvance <= 1440), 'Avance au départ invalide.');
+  let precedente = '';
+  for (const a of p.arrets) {
+    texte(a.nom, 'Le lieu de chaque arrêt');
+    if (!a.heure) continue;
+    exiger(a.heure > precedente, `L’arrêt « ${a.nom} » doit suivre l’ordre des heures de passage.`);
+    precedente = a.heure;
+  }
+  if (!publication || p.typeDepart !== 'PRISE_EN_CHARGE') return;
+  exiger(!!p.modePriseEnCharge, 'Choisissez des arrêts ou une zone de prise en charge.');
+  if (p.modePriseEnCharge === 'ARRETS') exiger(p.arrets.length > 0 && p.arrets.every((a) => !!a.heure), 'Ajoutez au moins un arrêt, chacun avec son heure de passage.');
+  else exiger(p.zone.some((z) => !z.exclusion), 'Dessinez au moins une zone de prise en charge.');
 }
 
 function etape(e: EtapeCircuit, p: Produit) {

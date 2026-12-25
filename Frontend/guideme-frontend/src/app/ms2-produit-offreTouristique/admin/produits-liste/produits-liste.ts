@@ -7,6 +7,14 @@ import { CatalogueStore } from '../catalogue.store';
 import { CATALOGUE_CTX } from '../catalogue.context';
 import { CategorieProduit, Produit, STATUTS, StatutPublication, dureeLabel, statutLabel } from '../catalogue.model';
 
+type CleTri = 'duree' | 'prix' | 'date';
+const VALEUR_TRI: Record<CleTri, (p: Produit) => number | null | undefined> = {
+  duree: (p) => (p.categorie === 'CIRCUIT' ? (p.dureeJours ?? 0) * 1440 : p.dureeMinutes) || null,
+  prix: (p) => p.prixAdulte,
+  date: (p) => (p.datePrevue ? Date.parse(p.datePrevue) : null),
+};
+const FORMAT_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
 /**
  * Liste des produits.
  * - Admin : activités OU circuits (data.categorie de la route), tous prestataires confondus.
@@ -16,6 +24,8 @@ import { CategorieProduit, Produit, STATUTS, StatutPublication, dureeLabel, stat
   selector: 'app-produits-liste',
   imports: [RouterLink],
   templateUrl: './produits-liste.html',
+  styleUrl: './produits-liste.scss',
+  host: { '(window:scroll)': 'fermerMenu()', '(window:resize)': 'fermerMenu()' },
 })
 export class ProduitsListe {
   private readonly dialogues = inject(Dialogues);
@@ -39,6 +49,8 @@ export class ProduitsListe {
   readonly dureeLabel = dureeLabel;
 
   recherche = signal('');
+  /** Colonne triée ; sans tri, les derniers modifiés viennent en premier. */
+  readonly tri = signal<{ cle: CleTri; sens: 1 | -1 } | null>(null);
   statut = signal<StatutPublication | 'TOUS'>('TOUS');
 
   /** Produits visibles : ceux du prestataire connecté, ou tous pour l'admin. */
@@ -62,13 +74,55 @@ export class ProduitsListe {
   readonly liste = computed(() => {
     const q = this.recherche().trim().toLowerCase();
     const s = this.statut();
+    const tri = this.tri();
     return this.duType()
       .filter((p) => s === 'TOUS' || p.statut === s)
       .filter((p) => !q || [p.titre, p.destination, p.prestataire, p.sousCategorie].some((v) => v?.toLowerCase().includes(q)))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => {
+        if (tri) {
+          const x = VALEUR_TRI[tri.cle](a), y = VALEUR_TRI[tri.cle](b);
+          // Une valeur absente reste en bas dans les deux sens.
+          if ((x == null) !== (y == null)) return x == null ? 1 : -1;
+          if (x != null && y != null && x !== y) return (x - y) * tri.sens;
+        }
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
   });
 
   readonly titre = computed(() => (this.prestataire ? 'Mes produits' : this.estCircuit() ? 'Circuits' : 'Activités'));
+
+  /** Croissant, puis décroissant, puis retour à l'ordre habituel. */
+  trier(cle: CleTri) {
+    this.tri.update((t) => (t?.cle !== cle ? { cle, sens: 1 } : t.sens === 1 ? { cle, sens: -1 } : null));
+  }
+
+  ordre(cle: CleTri) {
+    const t = this.tri();
+    return t?.cle !== cle ? 'none' : t.sens === 1 ? 'ascending' : 'descending';
+  }
+
+  dateLabel(p: Produit) {
+    return p.datePrevue ? FORMAT_DATE.format(new Date(`${p.datePrevue}T00:00`)) : '';
+  }
+
+  /** « douz » s'affiche « Douz » ; la valeur enregistrée ne change pas. */
+  majuscule(t: string | undefined) {
+    return t ? t.charAt(0).toLocaleUpperCase('fr') + t.slice(1) : '—';
+  }
+
+  /** Place le menu « ⋯ » sous son bouton, ou au-dessus s'il manque de place en bas. */
+  placerMenu(bouton: HTMLElement, menu: HTMLElement) {
+    const r = bouton.getBoundingClientRect();
+    const enHaut = window.innerHeight - r.bottom < 110;
+    menu.style.right = `${document.documentElement.clientWidth - r.right}px`;
+    menu.style.top = enHaut ? 'auto' : `${r.bottom + 6}px`;
+    menu.style.bottom = enHaut ? `${window.innerHeight - r.top + 6}px` : 'auto';
+  }
+
+  /** Le menu est fixe à l'écran : on le ferme quand la page défile. */
+  fermerMenu() {
+    document.querySelector<HTMLElement>('.menu-actions:popover-open')?.hidePopover();
+  }
 
   /** L'administrateur peut aussi modifier un produit publié. */
   editable(s: StatutPublication) {

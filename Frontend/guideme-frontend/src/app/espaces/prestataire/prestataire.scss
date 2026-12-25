@@ -28,7 +28,7 @@ b { font-weight: 700; }
 .card { background: #fff; border-radius: 16px; box-shadow: 0 5px 20px rgba(11,42,111,.09), 0 0 0 1px rgba(11,42,111,.03);
   h2 { margin: 0; font-weight: 700; letter-spacing: -.5px; white-space: nowrap; line-height: 1; }
   .all { display: flex; align-items: center; gap: 8px; color: #1a56db; font-weight: 600; font-size: 16.3px; white-space: nowrap; &:hover { color: var(--orange); } }
-  .pill { display: grid; place-items: center; border-radius: 999px; font-weight: 600; white-space: nowrap; &.run { background: #dbeafb; color: #1a63d0; } &.wait { background: #fdeed9; color: #e07a10; } &.ok { background: #dcf3e1; color: #1f8a3a; } }
+  .pill { display: grid; place-items: center; border-radius: 999px; font-weight: 600; white-space: nowrap; &.run { background: #dbeafb; color: #1a63d0; } &.wait { background: #fdeed9; color: #e07a10; } &.ok { background: #dcf3e1; color: #1f8a3a; } &.cancel { background: #edf0f5; color: #64748b; } }
   .ax { font-size: 15px; fill: #0b2a6f; font-weight: 500; } }
 
 .evo { left: 36px; top: 266px; width: 672px; height: 270px;
@@ -56,13 +56,19 @@ b { font-weight: 700; }
 .res { left: 692px; top: 553px; width: 952px; height: 226px;
   .ico-t { left: 25px; top: 16px; width: 33px; height: 33px; } h2 { left: 75px; top: 19px; font-size: 23.5px; }
   .all { left: 835px; top: 19px; }
-  .rv { left: 0; width: 952px; height: 66px;
-    img { position: absolute; left: 24px; top: 0; width: 115px; height: 66px; border-radius: 6px; object-fit: cover; }
-    b { position: absolute; top: 8px; font-size: 18.2px; letter-spacing: -.4px; white-space: nowrap; }
-    .dt, .pe { position: absolute; top: 20px; display: flex; align-items: center; gap: 10px; font-size: 14.8px; font-weight: 500; line-height: 22px; white-space: nowrap; svg { width: 22px; height: 22px; } }
-    .price { top: 19px; font-size: 21px; color: #f26a1b; letter-spacing: -.3px; }
-    .st { position: absolute; left: 801px; top: 14px; width: 133px; height: 34px; font-size: 16.4px; font-weight: 700; } }
+  .rv { left: 0; width: 100%; height: 66px; box-sizing: border-box; padding: 0 18px 0 24px;
+    display: grid; grid-template-columns: 115px minmax(0, 1fr) 150px; align-items: center; gap: 16px;
+    img { position: static; width: 115px; height: 66px; border-radius: 8px; object-fit: cover; }
+    .rv-main { min-width: 0; display: grid; gap: 7px; }
+    .rv-title { position: static; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.3; letter-spacing: -.2px; }
+    .rv-meta { display: grid; align-content: center; gap: 4px; min-width: 0; }
+    .dt, .pe { position: static; display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; color: #61738b; font-size: 11px; font-weight: 500; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+      svg { width: 17px; height: 17px; } }
+    .rv-aside { display: grid; justify-items: end; align-content: center; gap: 5px; }
+    .price { position: static; font-size: 17px; color: #f26a1b; letter-spacing: -.2px; }
+    .st { position: static; display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 25px; padding: 0 10px; font-size: 11px; font-weight: 700; white-space: nowrap; } }
   .hr { left: 24px; top: 135px; width: 910px; height: 1px; background: #e8edf6; } }
+.reservation-empty { position: absolute; left: 28px; top: 82px; margin: 0; color: #71829a; font-size: 14px; &.error { color: #a62929; } }
 
 /* Indicateurs reliés au catalogue MS2 : ouvrent la liste correspondante. */
 .kpi.link { cursor: pointer; transition: transform .15s, box-shadow .15s;

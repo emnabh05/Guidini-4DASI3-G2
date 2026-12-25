@@ -33,6 +33,7 @@ export class PrestataireShell {
     { label: 'Mes Produits', link: '/prestataire/produits', exact: false, icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'] },
     { label: 'Offre touristique', link: '/prestataire/offres', exact: false, icon: ['M3 12V4h8l10 10-8 8z', 'M7.5 8.5h.01'] },
     { label: 'Mes Missions', link: '/prestataire', exact: true, icon: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18'] },
+    { label: 'Conflits', link: '/prestataire/conflits', exact: false, icon: ['M12 3L2 21h20z', 'M12 10v5M12 18h.01'] },
     { label: 'Réservations', link: '/prestataire', exact: true, icon: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4'] },
   ];
 

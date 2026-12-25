@@ -17,6 +17,22 @@ public class EtapeCircuit {
 
     private String lieu;
 
+    /** Ce que l'on y fait ; sans titre, le lieu sert de titre. */
+    private String titre;
+
+    @Enumerated(EnumType.STRING)
+    private TypeEtape type;
+
+    /** Temps sur place, ou duree du trajet. */
+    private Integer dureeMinutes;
+
+    private Boolean tempsFort;
+
+    /** Activite proposee en option. */
+    private Boolean optionnelle;
+
+    private String imageUrl;
+
     /** Point exact sur la carte. Les deux sont renseignes, ou aucun. */
     private Double latitude;
 
@@ -115,6 +131,54 @@ public class EtapeCircuit {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getTitre() {
+        return titre;
+    }
+
+    public void setTitre(String titre) {
+        this.titre = titre;
+    }
+
+    public TypeEtape getType() {
+        return type;
+    }
+
+    public void setType(TypeEtape type) {
+        this.type = type;
+    }
+
+    public Integer getDureeMinutes() {
+        return dureeMinutes;
+    }
+
+    public void setDureeMinutes(Integer dureeMinutes) {
+        this.dureeMinutes = dureeMinutes;
+    }
+
+    public Boolean getTempsFort() {
+        return tempsFort;
+    }
+
+    public void setTempsFort(Boolean tempsFort) {
+        this.tempsFort = tempsFort;
+    }
+
+    public Boolean getOptionnelle() {
+        return optionnelle;
+    }
+
+    public void setOptionnelle(Boolean optionnelle) {
+        this.optionnelle = optionnelle;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public Double getLatitude() {

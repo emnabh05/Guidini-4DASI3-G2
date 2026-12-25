@@ -60,6 +60,11 @@ export class OffresListe {
     return s === 'BROUILLON' || s === 'REFUSEE';
   }
 
+  /** L'administrateur peut aussi modifier une offre publiée. */
+  editable(s: StatutPublication) {
+    return this.modifiable(s) || (!this.prestataire && s === 'PUBLIEE');
+  }
+
   peutPublier(o: OffreProduit) {
     return !this.prestataire && o.prestataire === ADMIN_PROPRIETAIRE && this.modifiable(o.statut);
   }
