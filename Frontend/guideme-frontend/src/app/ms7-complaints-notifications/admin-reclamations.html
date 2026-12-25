@@ -1,0 +1,35 @@
+<div class="page large">
+  <h1>Réclamations</h1>
+  <p class="intro">Prenez en charge, répondez et clôturez les demandes des utilisateurs.</p>
+
+  <div class="onglets" role="tablist">
+    @for (f of filtres; track f[0]) {
+      <button type="button" role="tab" [attr.aria-selected]="filtre() === f[0]" (click)="filtrer(f[0])">{{ f[1] }}</button>
+    }
+  </div>
+
+  @if (erreur()) {
+    <div class="etat" role="alert">
+      <p>{{ erreur() }}</p>
+      <button type="button" class="secondaire" (click)="charger()">Réessayer</button>
+    </div>
+  } @else if (!liste().length) {
+    <p class="etat">{{ chargement() ? 'Chargement…' : 'Aucune réclamation.' }}</p>
+  }
+
+  @for (r of liste(); track r.id) {
+    <a class="carte ligne" [routerLink]="[r.id]">
+      <span class="texte">
+        <b>{{ r.sujet }}</b>
+        <small>{{ numero(r.id) }} · {{ auteur(r.auteurId) }} · {{ categorie(r.categorie).libelle }}</small>
+        <small>{{ r.creeLe | date: 'dd/MM/yyyy HH:mm' }}</small>
+      </span>
+      @if (r.priorite === 'HAUTE') { <span class="statut" data-statut="REJETEE">Priorité haute</span> }
+      <span class="statut" [attr.data-statut]="r.statut">{{ statuts[r.statut] }}</span>
+      <span class="chevron" aria-hidden="true">›</span>
+    </a>
+  }
+  @if (encore() && !erreur()) {
+    <button type="button" class="secondaire plus" [disabled]="chargement()" (click)="suite()">Voir plus</button>
+  }
+</div>

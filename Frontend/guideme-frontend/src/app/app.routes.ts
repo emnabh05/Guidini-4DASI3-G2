@@ -3,6 +3,12 @@ import { Accueil } from './ms2-produit-offreTouristique/accueil/accueil';
 import { SeConnecter } from './ms1-users/se-connecter/se-connecter';
 import { Signup } from './ms1-users/signup/signup';
 import { Touriste } from './espaces/touriste/touriste';
+import { AdminShell } from './ms2-produit-offreTouristique/admin/admin-shell/admin-shell';
+import { AdminReclamations } from './ms7-complaints-notifications/admin-reclamations';
+import { AdminReclamation } from './ms7-complaints-notifications/admin-reclamation';
+import { MesReclamations } from './ms7-complaints-notifications/mes-reclamations';
+import { FormulaireReclamation } from './ms7-complaints-notifications/formulaire-reclamation';
+import { DetailReclamation } from './ms7-complaints-notifications/detail-reclamation';
 import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
 import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
@@ -51,6 +57,16 @@ export const routes: Routes = [
     children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/paiement-page').then((m) => m.PaiementPage), title: 'Paiement · Guidini' }],
   },
   {
+    path: 'touriste/reclamations',
+    component: TouristeShell,
+    children: [
+      { path: '', component: MesReclamations, title: 'Mes réclamations · Guidini' },
+      { path: 'nouvelle', component: FormulaireReclamation, title: 'Déposer une réclamation · Guidini' },
+      { path: ':id', component: DetailReclamation, title: 'Réclamation · Guidini' },
+      { path: ':id/modifier', component: FormulaireReclamation, title: 'Modifier la réclamation · Guidini' },
+    ],
+  },
+  {
     path: 'touriste/communaute',
     component: TouristeShell,
     children: [{ path: '', component: Communaute, title: 'Communauté · Guidini' }],
@@ -75,6 +91,15 @@ export const routes: Routes = [
   { path: 'admin', loadComponent: () => import('./espaces/admin/admin-dashboard-precedent/admin-dashboard').then((m) => m.AdminDashboard), canActivate: [roleGuard('ADMIN')] },
   { path: 'admin/historique', loadComponent: () => import('./ms1-users/admin-historique/admin-historique').then((m) => m.AdminHistorique), canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
   { path: 'admin-legacy', loadComponent: () => import('./espaces/admin/admin-accueil/admin-accueil').then((m) => m.AdminAccueil), canActivate: [roleGuard('ADMIN')] },
+  {
+    path: 'admin/reclamations',
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    children: [
+      { path: '', component: AdminReclamations, title: 'Réclamations · Guidini Admin' },
+      { path: ':id', component: AdminReclamation, title: 'Réclamation · Guidini Admin' },
+    ],
+  },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
     { path: 'profil', component: Profil, canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN')], title: 'Mon profil · Guidini' },
