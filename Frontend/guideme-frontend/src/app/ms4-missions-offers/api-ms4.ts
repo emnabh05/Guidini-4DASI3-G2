@@ -54,6 +54,13 @@ export interface OffreMs4 {
   statut: string;
 }
 
+export interface ProfilHub extends ProfilOffreMs4 {
+  idUtilisateur: number;
+  nom: string;
+  prenom: string;
+  typeProfessionnel: TypePrestation;
+}
+
 export interface ProfilOffreMs4 {
   description: string | null;
   disponibilite: string;
@@ -79,6 +86,10 @@ export class ApiMs4 {
 
   changerMission(id: number, action: 'publier' | 'annuler' | 'terminer') {
     return firstValueFrom(this.http.post<MissionMs4>(`/api/missions/${id}/${action}`, null));
+  }
+
+  annuaire() {
+    return firstValueFrom(this.http.get<ProfilHub[]>('/api/professionnels'));
   }
 
   professionnels(type: TypePrestation, langue: string) {

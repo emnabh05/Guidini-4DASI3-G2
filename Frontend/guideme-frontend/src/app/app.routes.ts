@@ -49,6 +49,13 @@ export const routes: Routes = [
   { path: 'touriste', component: Touriste, canActivate: [chargerCatalogue] },
   { path: 'prestataire', component: Prestataire, canActivate: [chargerCatalogue] },
   {
+    path: 'prestataire/hub',
+    canActivate: [roleGuard('PRESTATAIRE')],
+    data: { catalogue: true, hub: true },
+    title: 'Professional Hub | Guidini',
+    loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then(m => m.GestionMissions),
+  },
+  {
     path: 'prestataire/offres-pro',
     data: { catalogue: true },
     title: 'Offres professionnelles | Guidini',

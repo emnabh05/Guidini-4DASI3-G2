@@ -1,0 +1,62 @@
+:host {display:block;background:#f4f7fc;color:#0c2456;font:14px 'Plus Jakarta Sans',sans-serif;min-height:100vh}
+main {max-width:1700px;margin:auto;padding:22px 3%}
+header,.filtres,label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header {justify-content:space-between}
+h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(24px,3vw,34px);letter-spacing:-1px}
+h2 {font-size:17px;margin-bottom:12px}
+p,small {display:block;color:#50627c;margin:7px 0;line-height:1.55}
+.filtres {margin:16px 0}
+select,input,button {border-radius:22px;background:white;border:1px solid #dbe4f4;padding:10px 14px;color:inherit;font:inherit}
+input[type=number] {width:105px}
+input[type=search] {width:min(100%,390px)}
+button,summary {color:#0955ce;font-weight:650;cursor:pointer}
+button:hover,.inviter {background:#075bea;color:white}
+.grille {display:grid;grid-template-columns:1.85fr 1fr;gap:20px;height:clamp(500px,70vh,900px)}
+.carte,article {border-radius:20px;overflow:hidden;background:white;box-shadow:0 4px 14px #102d6310}
+.carte {position:relative;background:#122952}
+.globe {position:absolute;inset:0}
+.centrer,.legende,.carte p {position:absolute;left:14px;top:14px;box-shadow:0 3px 10px #16336a24}
+.legende,.carte p {top:auto;bottom:36px;padding:9px 14px;background:white;border-radius:20px;font-size:12px}
+.legende span {color:#0856da;font-weight:bold}
+.legende span+span {color:#c94c00;margin-left:8px}
+.carte p {bottom:82px;color:#ae3817}
+.liste {overflow:auto;padding:3px 8px 8px 2px}
+article {--accent:#0856da;margin-bottom:14px;padding:18px;overflow-wrap:anywhere}
+.chauffeur {--accent:#c64a00}
+article header {justify-content:flex-start;flex-wrap:nowrap}
+b {display:grid;place-items:center;background:var(--accent);color:white;border-radius:50%;width:44px;height:44px;flex:none}
+strong {color:var(--accent);font-size:13px}
+i {width:11px;height:11px;border-radius:50%;background:#0eb477;margin-left:auto}
+summary {margin-bottom:8px}
+.offre {border-top:1px solid #e8edf6;margin-top:12px;padding-top:12px}
+.offre header {justify-content:space-between}
+.offre button {font-size:13px;padding:7px 12px}
+
+.carte {
+  background:
+    radial-gradient(1px 1px at 13px 40px,#ffffff80,transparent) 0 0/91px 113px,
+    radial-gradient(1px 1px at 62px 16px,#fff9,transparent) 0 0/131px 79px,
+    radial-gradient(1px 1px at 28px 24px,#fff5,transparent) 0 0/53px 67px,
+    radial-gradient(ellipse at center,#507998,#294967);
+}
+:host ::ng-deep .globe canvas {
+  filter:drop-shadow(0 0 3px white) drop-shadow(0 0 9px #e0f3ff) drop-shadow(0 0 22px #a5d7ff);
+}
+:host ::ng-deep .repere {
+  width:30px;height:38px;padding:0 0 9px;cursor:pointer;
+  border:none;background:transparent;color:white;font:bold 13px Arial;
+  filter:drop-shadow(0 2px 2px #10294b55);
+}
+:host ::ng-deep .repere::before {
+  content:'';position:absolute;z-index:-1;left:1px;top:0;width:26px;height:26px;
+  border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+  background:#3788fd;border:1.5px solid #1e61c4;
+}
+:host ::ng-deep .repere:empty::after {
+  content:'';position:absolute;left:10px;top:9px;width:10px;height:10px;
+  background:#bce4ff;border-radius:50%;box-shadow:inset 0 0 0 1.5px #2057ac;
+}
+:host ::ng-deep .repere:hover::before {background:#0856da}
+.legende span {color:#2677eb}
+@media(max-width:850px){.grille {grid-template-columns:100%;height:auto}.carte {height:52vh;min-height:330px}.liste{overflow:visible}.filtres>*{flex:auto}}

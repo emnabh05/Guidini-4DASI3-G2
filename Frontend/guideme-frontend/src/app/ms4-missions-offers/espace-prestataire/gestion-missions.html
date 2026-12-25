@@ -5,7 +5,10 @@
 
 <app-navbar-prestataire />
 
-@if (catalogue) {
+@if (hub) {
+  <app-professional-hub [offres]="offres()" [chargement]="chargement()" [message]="message()"
+    (recharger)="charger()" (ouvrir)="ouvrirOffre(dialogue, $event)" />
+} @else if (catalogue) {
   <app-catalogue-offres [offres]="offres()" [chargement]="chargement()" [message]="message()"
     (ouvrir)="ouvrirOffre(dialogue, $event)" />
 } @else {
@@ -112,7 +115,7 @@
       </header>
       <div>
         <h2 id="titre-gestion-dialogue">{{ offre.services }}</h2>
-        @let auteur = listeOffres()?.profils()?.get(offre.prestataireId);
+        @let auteur = listeOffres()?.profils()?.get(offre.prestataireId) ?? annuaire()?.profils()?.get(offre.prestataireId);
         <p class="auteur">
           @if (auteur) { {{ auteur.prenom }} {{ auteur.nom }} }
           @else { Professionnel n°{{ offre.prestataireId }} }
@@ -142,7 +145,7 @@
           <select [(ngModel)]="missionOffreId">
             <option [ngValue]="null">Choisir une mission</option>
             @for (mission of missionsPourOffre(); track mission.id) {
-              <option [ngValue]="mission.id">{{ mission.titre }}</option>
+              <option [ngValue]="mission.id">{{ mission.titre }} · {{ (offre.typePrestation === 'GUIDE' ? mission.tarifGuide : mission.tarifChauffeur) ?? 'À négocier' }} {{ (offre.typePrestation === 'GUIDE' ? mission.tarifGuide : mission.tarifChauffeur) ? 'DT/jour' : '' }}</option>
             }
           </select>
         </label>

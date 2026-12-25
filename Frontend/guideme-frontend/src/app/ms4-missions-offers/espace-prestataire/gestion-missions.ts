@@ -1,5 +1,6 @@
 import { Negociation } from '../negociation';
 import { NotificationsService } from '../../ms7-complaints-notifications/notifications.service';
+import { ProfessionalHub } from './professional-hub';
 import { CatalogueOffres } from './catalogue-offres';
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, effect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
@@ -35,7 +36,7 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  imports: [ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
@@ -51,6 +52,8 @@ export class GestionMissions {
   readonly offreSelectionnee = signal<OffreMs4 | null>(null);
   readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
   readonly messageProfil = signal('');
+  readonly hub = inject(ActivatedRoute).snapshot.data['hub'] === true;
+  readonly annuaire = viewChild(ProfessionalHub);
   readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
   readonly chargement = signal(true);
   readonly missionsPourOffre = computed(() => {
@@ -295,6 +298,7 @@ export class GestionMissions {
         this.api.missions(), this.api.invitations(), this.catalogue ? this.api.offres() : [],
       ]);
       if (lecture !== this.lecture) return;
+      if (this.message().startsWith('Impossible de charger MS4')) this.message.set('');
       this.invitations.set(invitations);
       this.offres.set(offres);
       this.missions.set(missions.map(m => this.convertir(m)));
