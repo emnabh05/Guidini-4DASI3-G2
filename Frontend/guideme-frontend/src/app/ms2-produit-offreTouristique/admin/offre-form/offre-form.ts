@@ -40,8 +40,24 @@ export class OffreForm {
   readonly retour = this.ctx.base + '/offres';
 
   get verrouille() {
-    const s = this.store.offre(this.o.idOffre)?.statut ?? this.o.statut;
-    return this.edition && s !== 'BROUILLON' && s !== 'REFUSEE';
+    const s = this.statutActuel;
+    return this.edition && s !== 'BROUILLON' && s !== 'REFUSEE' && !this.enLigne;
+  }
+
+  /** Offre publiée ouverte par l'administrateur : modifiable, et elle reste publiée. */
+  get enLigne() {
+    return this.edition && !this.prestataire && this.statutActuel === 'PUBLIEE';
+  }
+
+  /** Les touristes ne voient une offre que pendant sa période de validité. */
+  get visibilite() {
+    const { dateDebut, dateFin } = this.o;
+    const d = new Date();
+    const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fr = (v: string) => v.split('-').reverse().join('/');
+    if (dateDebut && dateDebut > jour) return `Les touristes la verront à partir du ${fr(dateDebut)}.`;
+    if (dateFin && dateFin < jour) return `Période terminée le ${fr(dateFin)} : les touristes ne la voient plus.`;
+    return 'Visible par les touristes en ce moment.';
   }
 
   get statutActuel() {
@@ -109,7 +125,7 @@ export class OffreForm {
     let id = 0;
     const ok = await this.store.essayer(
       async () => (id = await this.store.enregistrerOffre(this.o, soumettre)),
-      soumettre ? 'Offre envoyée à la validation.' : 'Brouillon enregistré.',
+      soumettre ? 'Offre envoyée à la validation.' : this.enLigne ? 'Offre mise à jour.' : 'Brouillon enregistré.',
     );
     if (ok) {
       this.erreur.set(null);
