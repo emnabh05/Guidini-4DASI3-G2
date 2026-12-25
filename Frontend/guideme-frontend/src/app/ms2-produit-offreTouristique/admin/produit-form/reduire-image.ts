@@ -7,7 +7,7 @@ export async function reduireImage(fichier: File): Promise<File> {
   if (fichier.size <= LEGER && /^image\/(jpeg|png|webp)$/.test(fichier.type)) return fichier;
 
   const image = await createImageBitmap(fichier).catch(() => {
-    throw new Error('Ce fichier n’est pas une image lisible. Choisissez une photo JPG, PNG ou WebP.');
+    throw new Error('Ce fichier n’est pas une image lisible. Choisissez une photo JPG, JPEG, PNG, WebP, GIF, BMP ou AVIF (le format HEIC n’est pas pris en charge).');
   });
   const echelle = Math.min(1, COTE_MAX / Math.max(image.width, image.height));
   const toile = document.createElement('canvas');

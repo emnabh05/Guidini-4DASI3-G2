@@ -51,7 +51,8 @@ class UtilisateurServiceTest {
     void init() {
         service = new UtilisateurService(repository, profilTouristeService, prestataireService,
                 profilProfessionnelService, keycloak, acces);
-            when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
+
+        when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
             Utilisateur u = i.getArgument(0);
             if (u.getIdUtilisateur() == null) u.setIdUtilisateur(42L);
             return u;

@@ -1,7 +1,9 @@
-import { Component, computed, inject, ElementRef, HostListener, ViewChild, signal } from '@angular/core';
+import { Component, computed, effect, untracked, inject, ElementRef, HostListener, ViewChild, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TouristeNav } from './touriste-nav';
+import { Session } from '../../ms1-users/session';
+import { Ligne, Recommandations } from '../../ms5-ai-recommendations/recommandations';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
 import { Carte, THEMES, aTheme, cartesPubliques, correspond } from '../../ms2-produit-offreTouristique/visiteur/catalogue-public';
 
@@ -23,9 +25,6 @@ export class Touriste {
   @HostListener('window:resize') onResize() { this.zoom.set(window.innerWidth / 1672); }
 
   destination = '';
-  date = '';
-  travelers: number | null = null;
-  dateType = 'text';
   activeCat = signal<string | null>(null);
   favorites = signal<Set<string>>(new Set());
 
@@ -61,11 +60,55 @@ export class Touriste {
     return THEMES.find((t) => t.label === this.activeCat())?.cle ?? '';
   }
 
+  private readonly session = inject(Session);
+  private readonly recommandations = inject(Recommandations);
+  /** Fil personnalisé de MS5 ; vide pour un visiteur ou si MS5 ne répond pas. */
+  readonly fil = signal<Ligne[]>([]);
+
+  constructor() {
+    effect((annuler) => {
+      this.recommandations.version();
+      const id = this.idTouriste();
+      if (id === null) { untracked(() => this.fil.set([])); return; }
+      const appel = untracked(() => this.recommandations.fil(id).subscribe((lignes) => {
+        this.fil.set(lignes);
+        // Le carrousel garde sinon sur sa position la carte affichée avant le nouvel ordre.
+        requestAnimationFrame(() => this.track?.nativeElement.scrollTo({ left: 0 }));
+      }));
+      annuler(() => appel.unsubscribe());
+    });
+  }
+
+  /** Ne change pas quand le jeton est rafraîchi : le fil n'est pas rechargé pour rien. */
+  private readonly idTouriste = computed(() => {
+    const u = this.session.utilisateur();
+    return u?.role === 'TOURISTE' ? u.id : null;
+  });
+
+  /** Sans recherche en cours, les cartes suivent l'ordre du fil ; sinon, les plus récentes d'abord. */
   get filtered(): Carte[] {
+    if (!this.theme && !this.destination && this.fil().length) {
+      const parId = new Map(this.publies().map((c) => [c.id, c]));
+      const personnalisees = this.fil().flatMap((l) => parId.get(l.idProduit) ?? []);
+      if (personnalisees.length) return personnalisees;
+    }
     return this.publies().filter((c) => aTheme(c, this.theme) && correspond(c, this.destination));
   }
 
+  raison(c: Carte): string {
+    return this.fil().find((l) => l.idProduit === c.id)?.raisons ?? '';
+  }
+
+  aimer(c: Carte) {
+    const ajout = !this.favorites().has(c.titre);
+    this.toggleFav(c.titre);
+    const id = this.idTouriste();
+    if (ajout && id !== null) this.recommandations.noter(id, 'JAIME', c.id);
+  }
+
   ouvrir(c: Carte) {
+    const id = this.idTouriste();
+    if (id !== null) this.recommandations.noter(id, 'VUE', c.id);
     this.router.navigateByUrl('/touriste' + c.lien.join('/'));
   }
 
@@ -74,7 +117,16 @@ export class Touriste {
     return { theme: this.theme || null };
   }
 
-  pickCat(label: string) { this.activeCat.set(this.activeCat() === label ? null : label); }
+  pickCat(label: string) {
+    const ajout = this.activeCat() !== label;
+    this.activeCat.set(ajout ? label : null);
+    if (ajout) this.noterRecherche(label);
+  }
+
+  private noterRecherche(texte: string) {
+    const id = this.idTouriste();
+    if (id !== null && texte.trim()) this.recommandations.rechercher(id, texte.trim());
+  }
 
   toggleFav(title: string) {
     const s = new Set(this.favorites());
@@ -88,8 +140,9 @@ export class Touriste {
   }
 
   search() {
+    this.noterRecherche(this.destination);
     this.router.navigate(['/touriste/catalogue'], {
-      queryParams: { q: this.destination.trim() || null, date: this.date || null, voyageurs: this.travelers || null, ...this.filtresCatalogue },
+      queryParams: { q: this.destination.trim() || null, ...this.filtresCatalogue },
     });
   }
 }

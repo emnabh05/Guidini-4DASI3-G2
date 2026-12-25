@@ -84,6 +84,12 @@
               placeholder="Ex : Devant l’entrée des thermes d’Antonin, 9h00" />
             <span class="hint">Où les participants retrouvent le guide au début de l’activité.</span>
           </div>
+          <div class="field">
+            <span class="lbl">Emplacement exact sur la carte</span>
+            <app-carte-lieux [points]="pointActivite" [modifiable]="!verrouille" (choisir)="placerActivite($event)" />
+            <span class="hint">{{ p.latitude != null ? 'Point placé. Cliquez ailleurs pour le déplacer.' : 'Zoomez puis cliquez sur la carte : les touristes verront ce point.' }}</span>
+            @if (p.latitude != null) { <button type="button" class="btn sm" (click)="placerActivite(null)">Retirer le point</button> }
+          </div>
         }
         <div class="field">
           <label for="desc">Description <em>*</em></label>
@@ -129,6 +135,11 @@
             </div>
           </div>
         }
+        <div class="field c6">
+          <label for="date">{{ estCircuit ? 'Date de départ' : 'Date' }}</label>
+          <input id="date" class="input" type="date" [(ngModel)]="p.datePrevue" name="datePrevue" />
+          <span class="hint">Affichée dans le calendrier.</span>
+        </div>
         <div class="field c6">
           <label for="diff">Niveau de difficulté</label>
           <select id="diff" class="input" [(ngModel)]="p.niveauDifficulte" name="diff">
@@ -205,6 +216,7 @@
                       @if (e.description) { <p>{{ e.description }}</p> }
                     </div>
                     <div class="step-act">
+                      <button type="button" class="btn sm" [class.blue]="cible === e" [attr.aria-pressed]="cible === e" (click)="viser(e)">📍 {{ e.latitude != null ? 'Placée' : 'Placer' }}</button>
                       <button type="button" class="btn sm icon" (click)="deplacerEtape(e, -1)" [disabled]="first" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
                       <button type="button" class="btn sm icon" (click)="deplacerEtape(e, 1)" [disabled]="last" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
                       <button type="button" class="btn sm icon danger" (click)="supprimerEtape(e)" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
@@ -215,6 +227,21 @@
                 }
               </div>
             }
+          </div>
+
+          <div class="field mb">
+            <span class="lbl">Carte du circuit</span>
+            <p class="hint" role="status">
+              @if (cible) {
+                Cliquez sur la carte pour placer « {{ cible.lieu }} ».
+                <button type="button" class="btn sm" (click)="viser(cible)">Terminé</button>
+                @if (cible.latitude != null) { <button type="button" class="btn sm" (click)="placerEtape(null)">Retirer le point</button> }
+              } @else {
+                Cliquez sur la carte pour placer la nouvelle étape, ou sur « 📍 » d’une étape pour placer la sienne.
+                @if (etape.latitude != null) { <b>Nouvelle étape placée ✓</b> }
+              }
+            </p>
+            <app-carte-lieux [points]="pointsEtapes" [relier]="true" [modifiable]="!verrouille" (choisir)="placerEtape($event)" />
           </div>
 
           <div class="add-step">
@@ -277,11 +304,11 @@
             <input class="input" [(ngModel)]="p.imagePrincipale" name="img" placeholder="… ou collez l’URL d’une image" />
           </div>
           <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px">
-            <input #fichier type="file" accept="image/*" hidden (change)="importer(fichier)" />
+            <input #fichier type="file" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif" hidden (change)="importer(fichier)" />
             <button type="button" class="btn blue" [disabled]="envoi()" (click)="fichier.click()">
               <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg> {{ envoi() ? 'Envoi en cours…' : 'Importer une image' }}
             </button>
-            <small>Les grandes photos sont réduites automatiquement.</small>
+            <small>JPG, JPEG, PNG, WebP, GIF, BMP ou AVIF. Les grandes photos sont réduites automatiquement.</small>
           </div>
           @if (erreurImage(); as message) { <small role="alert" style="color: #d93025">{{ message }}</small> }
         </div>
@@ -339,7 +366,11 @@
             {{ erreur() }}
           </div>
         }
-        @if (prestataire) {
+        @if (publie) {
+          <button type="button" class="btn primary" (click)="enregistrer(false)">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer les modifications
+          </button>
+        } @else if (prestataire) {
           <button type="button" class="btn primary" (click)="enregistrer(true)" [disabled]="verrouille">
             <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z" /></svg> Soumettre pour validation
           </button>
@@ -348,9 +379,11 @@
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> {{ edition ? 'Publier' : 'Ajouter' }}
           </button>
         }
-        <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
-          <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
-        </button>
+        @if (!publie) {
+          <button type="button" class="btn" (click)="enregistrer(false)" [disabled]="verrouille">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg> Enregistrer comme brouillon
+          </button>
+        }
         <a class="btn" [routerLink]="annuler">Annuler</a>
         <p class="hint muted">Les champs marqués <em>*</em> sont obligatoires pour {{ prestataire ? 'la soumission' : 'la publication' }}. Un brouillon peut rester incomplet.
           @if (prestataire) { Après soumission, l’administrateur valide votre produit avant qu’il soit visible par les touristes. }</p>

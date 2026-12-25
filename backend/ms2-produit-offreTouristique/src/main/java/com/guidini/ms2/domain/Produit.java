@@ -2,6 +2,7 @@ package com.guidini.ms2.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +33,11 @@ public class Produit {
 
     private String pointRendezVous;
 
+    /** Point exact sur la carte (activite). Les deux sont renseignes, ou aucun. */
+    private Double latitude;
+
+    private Double longitude;
+
     private String lieuDepart;
 
     private String lieuArrivee;
@@ -39,6 +45,9 @@ public class Produit {
     private Integer dureeMinutes;
 
     private Integer dureeJours;
+
+    /** Date de l'activite, ou date de depart du circuit. */
+    private LocalDate datePrevue;
 
     private Double distanceKm;
 
@@ -244,6 +253,14 @@ public class Produit {
         this.dureeJours = dureeJours;
     }
 
+    public LocalDate getDatePrevue() {
+        return datePrevue;
+    }
+
+    public void setDatePrevue(LocalDate datePrevue) {
+        this.datePrevue = datePrevue;
+    }
+
     public Double getDistanceKm() {
         return distanceKm;
     }
@@ -438,6 +455,22 @@ public class Produit {
     @PreUpdate
     protected void avantModification() {
         updatedAt = LocalDateTime.now();
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 }
 

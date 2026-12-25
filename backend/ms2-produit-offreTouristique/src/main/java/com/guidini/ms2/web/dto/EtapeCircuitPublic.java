@@ -15,7 +15,9 @@ public record EtapeCircuitPublic(
     LocalTime heureFin,
     Double distanceKm,
     String description,
-    Long idProduit
+    Long idProduit,
+    Double latitude,
+    Double longitude
 ) {
     public static EtapeCircuitPublic de(EtapeCircuit source) {
         return new EtapeCircuitPublic(
@@ -27,6 +29,8 @@ public record EtapeCircuitPublic(
             source.getHeureFin(),
             source.getDistanceKm(),
             source.getDescription(),
-            source.getIdProduit());
+            source.getIdProduit(),
+            source.getLatitude(),
+            source.getLongitude());
     }
 }

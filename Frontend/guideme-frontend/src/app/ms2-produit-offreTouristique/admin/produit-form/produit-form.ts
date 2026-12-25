@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { CatalogueStore, trierEtapes, validerProduit } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { CategorieProduit, DIFFICULTES, EtapeCircuit, LANGUES, Produit, dureeLabel, statutLabel } from '../catalogue.model';
+import { CarteLieux, PointCarte, Position } from '../../carte/carte-lieux';
 import { reduireImage } from './reduire-image';
 
 /** Création (/produits/nouveau?categorie=) et modification (/produits/:id/modifier) d'une activité ou d'un circuit. */
 @Component({
   selector: 'app-produit-form',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CarteLieux],
   templateUrl: './produit-form.html',
   styleUrl: './produit-form.scss',
 })
@@ -24,15 +25,13 @@ export class ProduitForm {
   readonly difficultes = DIFFICULTES;
   readonly dureeLabel = dureeLabel;
   readonly statutLabel = statutLabel;
-  readonly images = ['/img/carthage.jpg', '/img/sahara.jpg', '/img/sidi.jpg', '/img/aindraham.jpg'];
   /** Photo en cours d'envoi, et message si elle est refusée. */
   readonly envoi = signal(false);
   readonly erreurImage = signal<string | null>(null);
 
-  /** Les photos proposées, plus celle du produit si elle vient d'ailleurs. */
+  /** Seulement la photo de ce produit. */
   get vignettes() {
-    const choisie = this.p.imagePrincipale;
-    return choisie && !this.images.includes(choisie) ? [...this.images, choisie] : this.images;
+    return this.p.imagePrincipale ? [this.p.imagePrincipale] : [];
   }
 
   async importer(champ: HTMLInputElement) {
@@ -57,6 +56,8 @@ export class ProduitForm {
   p: Produit;
   readonly edition: boolean;
   readonly verrouille: boolean;
+  /** Produit déjà publié, corrigé par l'administrateur : il reste publié. */
+  readonly publie: boolean;
   erreur = signal<string | null>(null);
   tente = signal(false);
 
@@ -76,7 +77,8 @@ export class ProduitForm {
       this.p = this.store.nouveauProduit(cat, this.ctx.proprietaire);
       this.edition = false;
     }
-    this.verrouille = this.edition && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
+    this.publie = this.edition && !this.prestataire && this.p.statut === 'PUBLIEE';
+    this.verrouille = this.edition && !this.publie && !['BROUILLON', 'REFUSEE'].includes(this.p.statut);
     this.etape = this.etapeVide(1);
   }
 
@@ -162,6 +164,7 @@ export class ProduitForm {
   }
 
   supprimerEtape(e: EtapeCircuit) {
+    if (this.cible === e) this.cible = null;
     this.p.etapes = this.p.etapes.filter((x) => x !== e);
     this.renumeroter(e.numeroJour);
     this.etape = this.etapeVide(this.etape.numeroJour);
@@ -177,6 +180,36 @@ export class ProduitForm {
 
   private renumeroter(jour: number) {
     this.etapesDuJour(jour).forEach((e, i) => (e.ordre = i + 1));
+  }
+
+  // ----- Points sur la carte -----
+  /** Étape déjà ajoutée dont on place le point ; sinon le clic vise la prochaine étape. */
+  cible: EtapeCircuit | null = null;
+
+  get pointActivite(): PointCarte[] {
+    const { latitude, longitude } = this.p;
+    return latitude == null || longitude == null ? [] : [{ latitude, longitude, titre: this.p.pointRendezVous || this.p.titre || 'Activité' }];
+  }
+
+  placerActivite(position: Position | null) {
+    this.p.latitude = position?.latitude ?? null;
+    this.p.longitude = position?.longitude ?? null;
+  }
+
+  get pointsEtapes(): PointCarte[] {
+    const etapes = [...trierEtapes(this.p.etapes), ...(this.etape.latitude != null ? [this.etape] : [])];
+    return etapes.filter((e) => e.latitude != null && e.longitude != null)
+      .map((e) => ({ latitude: e.latitude!, longitude: e.longitude!, titre: e.lieu || 'Nouvelle étape', sousTitre: `Jour ${e.numeroJour}` }));
+  }
+
+  viser(e: EtapeCircuit) {
+    this.cible = this.cible === e ? null : e;
+  }
+
+  placerEtape(position: Position | null) {
+    const e = this.cible ?? this.etape;
+    e.latitude = position?.latitude ?? null;
+    e.longitude = position?.longitude ?? null;
   }
 
   // ----- Enregistrement -----
@@ -223,7 +256,7 @@ export class ProduitForm {
     let id = 0;
     const ok = await this.store.essayer(
       async () => (id = await this.store.enregistrerProduit(this.p, soumettre)),
-      soumettre ? 'Envoyé à l’administrateur pour validation.' : 'Brouillon enregistré.',
+      soumettre ? 'Envoyé à l’administrateur pour validation.' : this.publie ? 'Modifications enregistrées.' : 'Brouillon enregistré.',
     );
     if (ok) this.router.navigate([this.ctx.base, 'produits', id]);
   }

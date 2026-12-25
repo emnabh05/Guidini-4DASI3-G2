@@ -13,7 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /** Envoi des photos de produits (prestataire et administrateur). */
 @RestController
@@ -21,9 +20,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequestMapping("/api/images")
 public class ImageController {
     private final Path dossier;
+    /** Adresse vue par le navigateur (la passerelle), et non l'adresse interne de MS2. */
+    private final String urlPublique;
 
-    public ImageController(@Value("${guidini.images.dossier:./data/images}") String dossier) {
+    public ImageController(@Value("${guidini.images.dossier:./data/images}") String dossier,
+            @Value("${guidini.images.url-publique:http://localhost:8080}") String urlPublique) {
         this.dossier = Path.of(dossier);
+        this.urlPublique = urlPublique;
     }
 
     @PostMapping
@@ -36,8 +39,7 @@ public class ImageController {
         String nom = UUID.randomUUID() + "." + extension(contenu);
         Files.createDirectories(dossier);
         Files.write(dossier.resolve(nom), contenu);
-        return Map.of("url", ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/images/{nom}").buildAndExpand(nom).toUriString());
+        return Map.of("url", urlPublique + "/images/" + nom);
     }
 
     private static String extension(byte[] c) {

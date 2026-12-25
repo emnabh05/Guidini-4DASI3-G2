@@ -1,25 +1,35 @@
-<header class="tete">
-  <div class="voile"></div>
-  <div class="in">
-    <span class="sur">Catalogue Guidini</span>
-    <h1>Explorez la Tunisie</h1>
-    <p>Activités, circuits et offres proposés par des professionnels vérifiés.</p>
-    <label class="recherche">
-      <span class="sr">Destination ou mot-clé</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-      <input type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Destination ou mot-clé : Carthage, Douz, désert…" />
-    </label>
-  </div>
-</header>
+@if (type() === 'PRODUIT') {
+  <app-banniere-produits [(q)]="q" [(theme)]="theme" (rechercher)="voirResultats()" />
+} @else {
+  <header class="tete" [class.offres]="type() === 'OFFRE'">
+    <div class="voile"></div>
+    <div class="in">
+      <span class="sur">Catalogue Guidini</span>
+      <h1>{{ type() === 'OFFRE' ? 'Nos offres' : 'Explorez la Tunisie' }}</h1>
+      <p>{{ type() === 'OFFRE' ? 'Des formules avantageuses proposées' : 'Activités, circuits et offres proposés' }} par des professionnels vérifiés.</p>
+      <label class="recherche">
+        <span class="sr">Destination ou mot-clé</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Destination ou mot-clé : Carthage, Douz, désert…" />
+      </label>
+    </div>
+  </header>
+}
 
-<div class="onglets" role="group" aria-label="Type">
-  @for (t of types; track t.cle) {
-    <button type="button" [class.on]="type() === t.cle" [attr.aria-pressed]="type() === t.cle" (click)="type.set(t.cle)">{{ t.label }}</button>
-  }
-</div>
+@if (type() !== 'OFFRE') {
+  <div class="onglets" role="group" aria-label="Type">
+    @for (t of types; track t.cle) {
+      <button type="button" [class.on]="type() === t.cle" [attr.aria-pressed]="type() === t.cle" (click)="type.set(t.cle)">{{ t.label }}</button>
+    }
+  </div>
+}
 
 <div class="corps">
-  <aside class="filtres" aria-label="Filtres">
+  @if (type() === 'PRODUIT') {
+    <button type="button" class="bascule" [attr.aria-expanded]="filtresOuverts()" (click)="filtresOuverts.set(!filtresOuverts())">☰ Filtres</button>
+  }
+  <aside class="filtres" [class.ouverts]="filtresOuverts()" aria-label="Filtres">
+    @if (type() === 'PRODUIT') { <h2>Affiner</h2> }
     <label>
       <select [ngModel]="theme()" (ngModelChange)="theme.set($event)" aria-label="Thème">
         <option value="">Tous les thèmes</option>
@@ -58,24 +68,22 @@
 
     @if (erreur(); as message) { <p class="panne" role="alert">{{ message }}</p> }
 
+    @if (type() === 'PRODUIT' && cartes().length) {
+      <app-vitrine-produits [cartes]="cartes()" [base]="base" (voirTout)="type.set($event)" />
+    } @else {
     <div class="grille">
       @for (c of cartes(); track c.type + c.id) {
         <a class="carte" [routerLink]="base + c.lien.join('/')">
           <div class="visuel">
             <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
             <span [class]="'badge ' + c.type">{{ typeLabel(c.type) }}</span>
-            @if (c.prix != null) { <span class="prix"><small>dès</small> {{ c.prix }} <em>DT</em></span> }
           </div>
-          <div class="txt">
+          <div class="txt"><div class="card-summary"><span>▦ {{ c.info }}</span>@if (c.prix != null) { <span class="card-price">Dès {{ c.prix }} DT</span> }</div><span class="card-location">📍 {{ c.lieu }}</span>
             <h3>{{ c.titre }}</h3>
-            <div class="infos">
-              <span>📍 {{ c.lieu }}</span>
-              <span>⏱ {{ c.info }}</span>
-            </div>
+
             @if (c.description) { <p class="desc">{{ c.description.replaceAll('"', '') }}</p> }
             <div class="pied">
-              <span class="lien">Voir le détail <i>→</i></span>
-              @if (c.type !== 'OFFRE' && c.prix != null) { <span class="par">par adulte</span> }
+              <span class="lien">{{ c.type === 'CIRCUIT' ? 'Voir le programme' : 'Voir le détail' }}</span>
             </div>
           </div>
         </a>
@@ -88,6 +96,7 @@
         }
       }
     </div>
+    }
     @if (pages() > 1) {
       <nav class="pagination" aria-label="Pagination des résultats">
         <button type="button" class="nav" [disabled]="page() === 0 || chargement()" (click)="aller(page() - 1)" aria-label="Page précédente">‹ Précédent</button>

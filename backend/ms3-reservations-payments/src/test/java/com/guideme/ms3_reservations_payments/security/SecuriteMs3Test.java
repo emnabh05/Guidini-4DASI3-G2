@@ -65,12 +65,18 @@ class SecuriteMs3Test {
     }
 
     private static final String CORPS = "{\"idClient\":1,\"typeReservation\":\"ACTIVITE\",\"idActivite\":1,"
-            + "\"nombrePlaces\":1,\"participants\":[\"A\"],\"dateExperience\":\"2030-01-01T10:00:00\"}";
+            + "\"nombrePlaces\":1,\"nombreAdultes\":1,\"nombreEnfants\":0,\"participants\":[\"Ben Hassine\"],\"dateExperience\":\"2030-01-01T10:00:00\"}";
 
     @Test void sansJetonRefuse() throws Exception {
         mvc.perform(get("/api/reservations/10")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/reservations/10").header("X-User-Id", "1").header("X-User-Role", "ADMIN"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test void disponibiliteLisibleSansJeton() throws Exception {
+        mvc.perform(get("/api/reservations/disponibilite")
+                .param("typeReservation", "ACTIVITE").param("idActivite", "1"))
+                .andExpect(status().isOk());
     }
 
     @Test void listeCompleteReserveeAdmin() throws Exception {
@@ -89,7 +95,7 @@ class SecuriteMs3Test {
         mvc.perform(get("/api/reservations/10").with(acteur(1, "TOURISTE"))).andExpect(status().isOk());
         mvc.perform(get("/api/reservations/99").with(acteur(2, "TOURISTE"))).andExpect(status().isForbidden());
         mvc.perform(put("/api/reservations/10/participants").with(acteur(2, "TOURISTE"))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"participants\":[\"A\"]}")).andExpect(status().isForbidden());
+                .contentType(MediaType.APPLICATION_JSON).content("{\"participants\":[\"Ben Hassine\"]}")).andExpect(status().isForbidden());
         mvc.perform(patch("/api/reservations/10/cancel").with(acteur(2, "TOURISTE"))).andExpect(status().isForbidden());
         mvc.perform(delete("/api/reservations/10").with(acteur(1, "TOURISTE"))).andExpect(status().isForbidden());
         mvc.perform(delete("/api/reservations/10").with(acteur(5, "ADMIN"))).andExpect(status().isNoContent());
@@ -104,7 +110,10 @@ class SecuriteMs3Test {
     }
 
     @Test void paiementSurLaReservationDUnAutreRefuse() throws Exception {
-        String corps = "{\"idReservation\":10,\"mode\":\"CARTE_BANCAIRE\",\"simulationEchec\":false}";
+        String corps = "{\"idReservation\":10,\"mode\":\"CARTE_BANCAIRE\",\"simulationEchec\":false,"
+                + "\"numeroCarte\":\"4242424242424242\",\"titulaireCarte\":\"Ben Hassine\","
+                + "\"expirationCarte\":\"12/30\",\"cryptogramme\":\"123\",\"codeSecure\":\"A1B2C3\","
+                + "\"otpEssais\":0}";
         mvc.perform(post("/api/paiements").with(acteur(2, "TOURISTE")).contentType(MediaType.APPLICATION_JSON)
                 .content(corps)).andExpect(status().isForbidden());
         verify(paiementService, never()).effectuerPaiement(any());

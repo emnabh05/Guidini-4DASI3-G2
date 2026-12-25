@@ -3,22 +3,31 @@
     <h1 class="sr">Découvrez la Tunisie avec Guidini</h1>
     <p class="sr">Activités authentiques, circuits uniques et expériences inoubliables, en toute simplicité.</p>
 
-    <form class="search" (ngSubmit)="search()">
-      <input class="f dest" name="dest" [(ngModel)]="destination" placeholder=" " aria-label="Destination" autocomplete="off" />
-      <input class="f date" name="date" [type]="dateType" (focus)="dateType = 'date'" [(ngModel)]="date" placeholder=" " aria-label="Dates" />
-      <input class="f trav" name="trav" type="number" min="1" [(ngModel)]="travelers" placeholder=" " aria-label="Voyageurs" />
-      <button type="submit" class="go" aria-label="Rechercher"></button>
-    </form>
-
-    @for (c of categories; track c.label; let i = $index) {
-      <a class="chip" [class]="'chip c' + i" routerLink="/catalogue" [queryParams]="{ theme: c.cle }" [attr.aria-label]="c.label"></a>
-    }
   </div>
+
+    <form class="search" role="search" (ngSubmit)="search()">
+      <label class="f dest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+        <span><b>Destination</b><input name="dest" [(ngModel)]="destination" placeholder="Où voulez-vous aller ?" autocomplete="off" /></span>
+      </label>
+      <label class="f">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+        <span><b>Date</b><input name="date" type="date" [(ngModel)]="date" /></span>
+      </label>
+      <label class="f">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 7M18 14c2.5.7 4 2.5 4 6" /></svg>
+        <span><b>Voyageurs</b><input name="trav" type="number" min="1" [(ngModel)]="travelers" placeholder="Ajouter" /></span>
+      </label>
+      <button type="submit" class="go">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+        Rechercher
+      </button>
+    </form>
 </section>
 
 <section class="featured">
   <div class="head">
-    <h2>✨ Nos expériences à la une</h2>
+    <h2>Nos expériences à la une</h2>
     <a routerLink="/catalogue">Voir tout →</a>
   </div>
   <div class="grid">
@@ -27,23 +36,17 @@
         <a class="card-detail" [routerLink]="e.lien">
           <div class="photo-wrap">
             <div class="photo" [style.background-image]="e.image ? 'url(' + e.image + ')' : null"></div>
-            <span class="chip">{{ typeLabel(e.type) }}</span>
-            @if (e.prix != null) { <span class="prix-badge"><small>dès</small> {{ e.prix }} <em>DT</em></span> }
+            <span class="type-badge">{{ typeLabel(e.type) }}</span>
           </div>
-          <div class="meta">
+          <div class="meta"><div class="card-summary"><span>▦ {{ e.info }}</span>@if (e.prix != null) { <span class="card-price">Dès {{ e.prix }} DT</span> }</div><span class="card-location">📍 {{ e.lieu }}</span>
             <h3>{{ e.titre }}</h3>
-            <div class="infos">
-              <span>📍 {{ e.lieu }}</span>
-              <span>⏱ {{ e.info }}</span>
-            </div>
+
             @if (e.description) { <p class="desc">{{ e.description.replaceAll('"', '') }}</p> }
           </div>
         </a>
         <div class="actions">
-          <a class="plus" [routerLink]="e.lien">Voir le détail →</a>
-          <button class="reserver" type="button" (click)="booking.ouvrir()">Réserver</button>
+          <a class="plus" [routerLink]="e.lien">{{ e.type === 'CIRCUIT' ? 'Voir le programme' : 'Voir le détail' }}</a>
         </div>
-        <app-reservation-dialog #booking [article]="{ id: e.id, type: e.type === 'OFFRE' ? 'OFFRE' : 'ACTIVITE', titre: e.titre, lieu: e.lieu, image: e.image, prixIndicatif: e.prix }" />
       </article>
     }
   </div>
@@ -61,18 +64,13 @@
   }
 </section>
 
-<section class="block">
-  <div class="title">
-    <small>Destinations</small>
-    <h2>Explorez la Tunisie, région par région</h2>
-    <p>Des médinas millénaires aux dunes du Sahara, trouvez l’endroit qui vous ressemble.</p>
-  </div>
+<section class="block" aria-label="Les atouts de votre séjour">
   <div class="dest-grid">
-    @for (d of destinations(); track d.name) {
-      <a routerLink="/catalogue" [queryParams]="{ q: d.name }" class="dest-card" [style.background]="d.bg">
-        <span class="emoji">{{ d.emoji }}</span>
-        <div><h3>{{ d.name }}</h3><p>{{ d.count }} expérience{{ d.count > 1 ? 's' : '' }}</p></div>
-      </a>
+    @for (atout of atouts; track atout.titre) {
+      <article class="dest-card">
+        <span class="emoji" aria-hidden="true">{{ atout.icone }}</span>
+        <div><h3>{{ atout.titre }}</h3><p>{{ atout.description }}</p></div>
+      </article>
     }
   </div>
 </section>

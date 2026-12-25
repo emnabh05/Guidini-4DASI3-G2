@@ -10,6 +10,7 @@ import java.util.List;
 public record OffreCatalogueResponse(
         Long idOffre,
         BigDecimal prixGlobal,
-        List<ProduitCatalogueResponse> produits
+        List<ProduitCatalogueResponse> produits,
+        Long proprietaireId
 ) {
 }

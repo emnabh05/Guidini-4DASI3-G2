@@ -94,6 +94,45 @@ class ReservationServiceTest {
 
         assertThat(rep.montantTotal()).isEqualByComparingTo("150");
         assertThat(rep.statut()).isEqualTo(StatutReservation.EN_ATTENTE_PAIEMENT);
+        assertThat(rep.dateExpiration()).isAfter(LocalDateTime.now());
+    }
+
+    @Test
+    void creerReservation_prixAdulteEtEnfant_DateMS2EtExpirationCourte() {
+        LocalDateTime dateActivite = LocalDateTime.now().plusDays(8).toLocalDate().atTime(12, 0);
+        when(ms2CatalogueClient.getProduitPublie(10L)).thenReturn(new ProduitCatalogueResponse(
+                10L, new BigDecimal("390"), 20, new BigDecimal("250"), dateActivite.toLocalDate(), 7L));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> {
+            Reservation reservation = i.getArgument(0);
+            if (reservation.getIdReservation() == null) reservation.setIdReservation(1L);
+            return reservation;
+        });
+
+        ReservationResponse rep = service.creerReservation(new ReservationRequest(1L, TypeReservation.ACTIVITE,
+                10L, null, 2, List.of("Emna Ben Hassine", "Sami Ben Ali"), null, 1, 1));
+
+        assertThat(rep.montantTotal()).isEqualByComparingTo("640");
+        assertThat(rep.dateExperience()).isEqualTo(dateActivite);
+        assertThat(rep.nombreAdultes()).isEqualTo(1);
+        assertThat(rep.nombreEnfants()).isEqualTo(1);
+    }
+
+    @Test
+    void getReservationsPrestataire_neRetourneQueLesReservationsDeSesPublications() {
+        Reservation proprietaire = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(1));
+        Reservation autreAgence = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now());
+        autreAgence.setIdReservation(2L);
+        autreAgence.setIdActivite(11L);
+        when(reservationRepository.findAll()).thenReturn(List.of(proprietaire, autreAgence));
+        when(ms2CatalogueClient.getProduitPublie(10L)).thenReturn(new ProduitCatalogueResponse(
+                10L, new BigDecimal("50"), 20, null, null, 7L));
+        when(ms2CatalogueClient.getProduitPublie(11L)).thenReturn(new ProduitCatalogueResponse(
+                11L, new BigDecimal("80"), 20, null, null, 9L));
+
+        List<ReservationResponse> resultat = service.getReservationsPrestataire(7L);
+
+        assertThat(resultat).hasSize(1);
+        assertThat(resultat.get(0).idReservation()).isEqualTo(1L);
     }
 
     @Test
@@ -131,6 +170,23 @@ class ReservationServiceTest {
         assertThat(rep.statut()).isEqualTo(StatutReservation.ANNULEE);
         assertThat(rep.statutPaiement()).isEqualTo(StatutPaiement.REMBOURSE);
         assertThat(rep.motifAnnulation()).isEqualTo("Changement de programme");
+    }
+
+    @Test
+    void annuler_paiementValideMoinsDe48hAvant_NeRemboursePas() {
+        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(1));
+        r.setDateExperience(LocalDateTime.now().plusHours(24));
+        Paiement paiement = Paiement.builder().idReservation(1L).montant(new BigDecimal("150"))
+                .statut(StatutPaiement.VALIDE).build();
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+
+        ReservationResponse rep = service.annulerReservation(1L, 1L, null);
+
+        assertThat(rep.statut()).isEqualTo(StatutReservation.ANNULEE);
+        assertThat(rep.statutPaiement()).isEqualTo(StatutPaiement.VALIDE);
     }
     @Test
     void annuler_paiementEnAttente_neCreePasDeRemboursement() {
@@ -178,7 +234,7 @@ class ReservationServiceTest {
     @Test
     void expirer_reservationNonPayeeDepuisPlusDe15Min_PasseAExpiree() {
         Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT, LocalDateTime.now().minusMinutes(40));
-        when(reservationRepository.findByStatutAndDateReservationBefore(
+        when(reservationRepository.findByStatutAndDateExpirationBefore(
                 eq(StatutReservation.EN_ATTENTE_PAIEMENT), any(LocalDateTime.class))).thenReturn(List.of(r));
 
         int nombre = service.expirerReservationsNonPayees();

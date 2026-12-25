@@ -43,7 +43,7 @@
   <span class="sep"></span>
   <button class="user um" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
     <img src="/admin/avatar.jpg" alt="" />
-    <span><b>Admin</b><small>Super Administrateur</small></span>
+    <span><b>{{ nomAdmin() }}</b><small>Super Administrateur</small></span>
     <svg width="15" height="9" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
   </button>
   @if (menuOpen()) {
@@ -55,99 +55,86 @@
   }
 </header>
 
-<section class="hero">
-  <h1>Bonjour Admin <span>👋</span></h1>
-  <p>Gérez Guidini en toute simplicité.</p>
-</section>
+<main class="contenu">
+  <div class="entete">
+    <div>
+      <h1>Bonjour {{ prenom() }}</h1>
+      <p>{{ aujourdhui }}</p>
+    </div>
+    <div class="outils">
+      <div class="periodes" role="group" aria-label="Période analysée">
+        @for (p of periodes; track p) {
+          <button type="button" [class.on]="periode() === p" [attr.aria-pressed]="periode() === p" (click)="periode.set(p)">{{ p }} mois</button>
+        }
+      </div>
+      <button type="button" class="actualiser" [disabled]="chargement()" (click)="actualiser()">{{ chargement() ? 'Chargement…' : 'Actualiser' }}</button>
+    </div>
+  </div>
 
-@for (k of kpis; track k.label) {
-  <article [class]="'kpi ' + k.cls" [style.left.px]="k.x" [style.width.px]="k.w">
-    <img class="ic" [src]="'/admin/kpi' + ($index + 1) + '.jpg'" alt="" [style.left.px]="k.icon" />
-    <b class="v" [style.left.px]="k.val">{{ k.value }}</b>
-    <span class="l" [style.left.px]="k.val">{{ k.label }}</span>
-    <span class="up" [style.left.px]="k.badge">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5" /></svg>{{ k.trend }}
-    </span>
-  </article>
-}
+  @if (indisponibles().length) {
+    <p class="alerte" role="alert">Données indisponibles : {{ indisponibles().join(', ') }}. Les chiffres ci-dessous sont incomplets.</p>
+  }
 
-<section class="card evo">
-  <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V13M4 20h16M9 20V8M14 20V4M19 20V11" /></svg>
-  <h2>Évolution des réservations</h2>
-  <button class="period" type="button">6 derniers mois
-    <svg width="14" height="9" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
-  </button>
-  <svg class="chart" width="578" height="266" viewBox="0 0 578 266">
-    <defs><linearGradient id="adar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7cf6" stop-opacity=".45" /><stop offset="1" stop-color="#2f7cf6" stop-opacity=".06" /></linearGradient></defs>
-    @for (t of yTicks; track t[0]) {
-      <text x="74" [attr.y]="t[1] + 6" text-anchor="end" class="ax">{{ t[0] }}</text>
-      <line x1="90" x2="559" [attr.y1]="t[1]" [attr.y2]="t[1]" [attr.stroke]="t[0] === '0' ? '#c9d3e6' : '#eef2f9'" />
+  <div class="indicateurs">
+    @for (i of indicateurs(); track i.label) {
+      <article class="bloc">
+        <span>{{ i.label }}</span>
+        <b>{{ i.valeur }}</b>
+        <small [class]="i.ton">{{ i.ecart }}</small>
+      </article>
     }
-    <line x1="90" x2="90" y1="75" y2="228" stroke="#dfe6f3" />
-    <path [attr.d]="areaPath" fill="url(#adar)" />
-    <path [attr.d]="linePath" fill="none" stroke="#2f7cf6" stroke-width="2.8" stroke-linecap="round" />
-    @for (p of points; track $index) { <circle [attr.cx]="p[0]" [attr.cy]="p[1]" r="5" fill="#2f7cf6" stroke="#fff" stroke-width="1.5" /> }
-    @for (m of months; track m; let i = $index) { <text [attr.x]="points[i][0]" y="250" text-anchor="middle" class="ax">{{ m }}</text> }
-  </svg>
-</section>
+  </div>
 
-<section class="card rep">
-  <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 8v5l3 2M10 2h4M18 4l1.5 1.5" /></svg>
-  <h2>Répartition des produits</h2>
-  <svg class="donut" width="348" height="266" viewBox="0 0 348 266">
-    <g transform="translate(100 153) rotate(-90)" fill="none" stroke-width="34">
-      <circle r="67" stroke="#1a7cff" stroke-dasharray="202.1 420.9" />
-      <circle r="67" stroke="#ff9500" stroke-dasharray="113.7 420.9" stroke-dashoffset="-202.1" />
-      <circle r="67" stroke="#8b5cf6" stroke-dasharray="71.6 420.9" stroke-dashoffset="-315.8" />
-      <circle r="67" stroke="#10c98f" stroke-dasharray="33.7 420.9" stroke-dashoffset="-387.4" />
-    </g>
-  </svg>
-  <div class="center"><b>356</b><span>Produits</span></div>
-  @for (g of legend; track g.label; let i = $index) {
-    <div class="lg" [style.top.px]="i * 37 + 78"><i [style.background]="g.color"></i>{{ g.label }}</div>
-  }
-</section>
+  <div class="rangee">
+    <section class="bloc">
+      <h2>Décisions à prendre</h2>
+      <ul class="decisions">
+        @for (d of decisions(); track d.titre) {
+          <li>
+            <span class="niveau" [class]="'niveau ' + d.niveau">{{ d.niveau }}</span>
+            <div><b>{{ d.titre }}</b><small>{{ d.detail }}</small></div>
+            @if (d.lien) { <a [routerLink]="d.lien">{{ d.action }} →</a> }
+          </li>
+        } @empty {
+          <li class="vide">{{ chargement() ? 'Analyse en cours…' : indisponibles().length ? 'Analyse incomplète : certaines données manquent.' : 'Rien à signaler pour le moment.' }}</li>
+        }
+      </ul>
+    </section>
 
-<section class="card dem">
-  <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-  <h2>Demandes en attente</h2>
-  <a href="#" class="all">Voir tout <svg width="16" height="12" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
-  @for (d of demandes; track d.label; let i = $index) {
-    <div class="dr" [style.top.px]="i * 58 + 60">
-      <img [src]="'/admin/dem' + (i + 1) + '.jpg'" alt="" />
-      <span>{{ d.label }}</span>
-      <b>{{ d.count }}</b>
-    </div>
-  }
-  <i class="hr" style="top: 60px"></i><i class="hr" style="top: 118px"></i><i class="hr" style="top: 177px"></i><i class="hr" style="top: 235px"></i>
-</section>
+    <section class="bloc">
+      <h2>Réservations par mois</h2>
+      <div class="barres">
+        @for (m of evolution(); track $index) {
+          <div [title]="m.detail"><em>{{ m.nombre }}</em><span><i [style.height.%]="m.hauteur"></i></span><small>{{ m.nom }}</small></div>
+        }
+      </div>
+    </section>
+  </div>
 
-<section class="card val">
-  <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" /></svg>
-  <h2>Dernières demandes de validation</h2>
-  <a href="#" class="all">Voir tout <svg width="16" height="12" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
-  @for (v of validations; track v.title; let i = $index) {
-    <div class="vr" [style.top.px]="i * 65 + 60">
-      <img [src]="'/admin/val' + (i + 1) + '.jpg'" alt="" />
-      <b>{{ v.title }}</b>
-      <small>{{ v.sub }}</small>
-      <span class="pill">En attente</span>
-    </div>
-  }
-  <i class="hr" style="top: 119px"></i><i class="hr" style="top: 184px"></i>
-</section>
+  <div class="rangee">
+    <section class="bloc">
+      <h2>Meilleures publications</h2>
+      <table>
+        <thead><tr><th>Publication</th><th>Type</th><th>Réservations</th><th>Revenu</th></tr></thead>
+        <tbody>
+          @for (l of classement(); track $index) {
+            <tr><td>{{ l.titre }}</td><td>{{ l.type }}</td><td>{{ l.reservations }}</td><td>{{ l.montant }}</td></tr>
+          } @empty {
+            <tr><td colspan="4" class="vide">Aucune publication en ligne.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
 
-<section class="card acc">
-  <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
-  <h2>Accès rapides</h2>
-  @for (a of actions; track a.label[1]) {
-    <button type="button" class="tile" [class.primary]="a.primary" [style.left.px]="a.x" [style.width.px]="a.w">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        @for (p of a.paths; track p) { <path [attr.d]="p" /> }
-      </svg>
-      <span>{{ a.label[0] }}<br />{{ a.label[1] }}</span>
-    </button>
-  }
-</section>
+    <section class="bloc">
+      <h2>Communauté</h2>
+      <ul class="comptes">
+        @for (c of comptes(); track c.label) {
+          <li><span>{{ c.label }}</span><i><u [style.width.%]="c.part"></u></i><b>{{ c.n }}</b></li>
+        }
+      </ul>
+    </section>
+  </div>
+</main>
 
 </div>

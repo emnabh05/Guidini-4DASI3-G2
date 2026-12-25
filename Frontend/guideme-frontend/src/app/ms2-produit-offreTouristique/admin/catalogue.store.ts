@@ -96,7 +96,7 @@ export class CatalogueStore {
 
   /** Crée ou modifie, puis soumet si demandé. Retourne l'id enregistré. */
   async enregistrerProduit(p: Produit, soumettre: boolean): Promise<number> {
-    validerProduit(p, soumettre);
+    validerProduit(p, soumettre || this.produit(p.idProduit)?.statut === 'PUBLIEE');
     const corps = corpsProduit(p);
     if (p.idProduit) {
       await this.modifierProduit(p, corps);
@@ -117,6 +117,11 @@ export class CatalogueStore {
    * les étapes sont synchronisées une à une (ajout, modification, déplacement, suppression).
    */
   private async modifierProduit(p: Produit, corps: ReturnType<typeof corpsProduit>) {
+    // Publié : un seul envoi, pour que le produit reste complet à tout instant.
+    if (this.produit(p.idProduit)?.statut === 'PUBLIEE') {
+      await this.envoyer('put', `/produits/${p.idProduit}/complet`, corps);
+      return;
+    }
     const { etapes: _, ...champs } = corps;
     if (p.categorie !== 'CIRCUIT') {
       await this.envoyer('put', `/produits/${p.idProduit}`, champs);
@@ -177,6 +182,10 @@ export class CatalogueStore {
     for (const e of nouvelles) await this.ajouterEtape(idProduit, e);
   }
 
+  /** Place le produit dans le calendrier (null : l'en retire) sans changer son statut. */
+  fixerDate(id: number, date: string | null) {
+    return this.action('patch', `/produits/${id}/date${date ? `?date=${date}` : ''}`);
+  }
   soumettreProduit(id: number) { return this.action('post', `/produits/${id}/soumettre`); }
   accepterProduit(id: number) { return this.action('post', `/produits/${id}/accepter`); }
   refuserProduit(id: number, motif: string) { return this.action('post', `/produits/${id}/refuser?motif=${encodeURIComponent(motif)}`); }
@@ -279,6 +288,10 @@ const nomDe = nomProprietaire;
 
 const fusionner = <T>(publics: T[], miens: T[], id: (x: T) => number) => [...new Map([...publics, ...miens].map((x) => [id(x), x])).values()];
 
+/** Les photos envoyées sont servies par la passerelle, quelle que soit l'adresse enregistrée. */
+const adresseImage = (url: string | null | undefined) =>
+  (url ?? '').replace(/^https?:\/\/[^/]+(?=\/images\/)/, MS2_URL.replace(/\/api$/, ''));
+
 export function versProduit(p: ProduitApi): Produit {
   const vide = {
     titre: '', description: '', destination: '', sousCategorie: '', adresse: '', pointRendezVous: '', lieuDepart: '', lieuArrivee: '',
@@ -287,7 +300,7 @@ export function versProduit(p: ProduitApi): Produit {
     capaciteMin: null, capaciteMax: null, ageMinimum: null, accessiblePMR: false,
   };
   return {
-    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId),
+    ...vide, ...(sansNull(p) as Produit), prestataire: nomDe(p.proprietaireId), imagePrincipale: adresseImage(p.imagePrincipale),
     etapes: p.etapes.map((e) => ({ ...(sansNull(e) as EtapeCircuit), heureDebut: e.heureDebut?.slice(0, 5) ?? '', heureFin: e.heureFin?.slice(0, 5) ?? '' })),
   };
 }
@@ -305,9 +318,10 @@ function corpsProduit(p: Produit) {
   delete (champs as Record<string, unknown>)['validatedBy'];
   return {
     ...champs,
+    datePrevue: p.datePrevue || null,
     etapes: trierEtapes(etapes).map((e) => ({
       numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu, heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
-      distanceKm: e.distanceKm ?? null, description: e.description ?? null,
+      distanceKm: e.distanceKm ?? null, description: e.description ?? null, latitude: e.latitude ?? null, longitude: e.longitude ?? null,
     })),
   };
 }
@@ -317,6 +331,7 @@ function corpsEtape(e: EtapeCircuit) {
   return {
     numeroJour: e.numeroJour, ordre: e.ordre, lieu: e.lieu.trim(), heureDebut: e.heureDebut || null, heureFin: e.heureFin || null,
     distanceKm: e.distanceKm ?? null, description: e.description || null,
+    latitude: e.latitude ?? null, longitude: e.longitude ?? null,
   };
 }
 

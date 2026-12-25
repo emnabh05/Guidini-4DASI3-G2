@@ -1,0 +1,35 @@
+<app-navbar-prestataire [fixe]="true" [agency]="agency" />
+<main class="reservations-page">
+  <a class="back" routerLink="/prestataire">← Retour au tableau de bord</a>
+  <header class="page-head">
+    <div><span class="eyebrow">ESPACE AGENCE</span><h1>Mes réservations</h1><p>Les réservations des activités et offres dont votre agence est propriétaire.</p></div>
+    <span class="count">{{ reservations().length }} réservation(s)</span>
+  </header>
+
+  @if (chargement()) {
+    <section class="state"><span class="spinner"></span><p>Chargement des réservations…</p></section>
+  } @else if (erreur()) {
+    <section class="state error"><h2>Chargement impossible</h2><p>{{ erreur() }}</p><button type="button" (click)="recharger()">Réessayer</button></section>
+  } @else if (!reservations().length) {
+    <section class="state empty"><span class="empty-icon">▣</span><h2>Aucune réservation pour le moment</h2><p>Les réservations confirmées ou en attente apparaîtront ici.</p></section>
+  } @else {
+    <section class="reservation-list" aria-label="Réservations de l’agence">
+      @for (reservation of reservations(); track reservation.idReservation) {
+        <article class="reservation-card">
+          <header class="card-head">
+            <div><span class="reference">{{ reservation.numeroReservation }}</span><h2>{{ titre(reservation) }}</h2></div>
+            <span class="booking-status" [class.confirmed]="reservation.statut === 'CONFIRMEE'" [class.pending]="reservation.statut === 'EN_ATTENTE_PAIEMENT'" [class.closed]="reservation.statut === 'ANNULEE' || reservation.statut === 'EXPIREE'">{{ statut(reservation) }}</span>
+          </header>
+          <div class="details-grid">
+            <div class="detail"><span>Date de l’expérience</span><b>{{ reservation.dateExperience ? (reservation.dateExperience | date:'d MMMM y':'':'fr') : 'À confirmer avec le voyageur' }}</b></div>
+            <div class="detail"><span>Voyageurs</span><b>{{ reservation.nombrePlaces }}</b></div>
+            <div class="detail"><span>Paiement</span><b>{{ modePaiement(reservation) }} · {{ statutPaiement(reservation) }}</b></div>
+            <div class="detail total"><span>Montant total</span><b>{{ reservation.montantTotal | currency:'TND':'symbol':'1.0-2' }}</b></div>
+          </div>
+          <div class="participants"><span>Participants</span><div>@for (participant of participantsVisibles(reservation); track $index) { <b>{{ participant }}</b> } @if (!participantsVisibles(reservation).length) { <p class="participants-empty">Noms non renseignés pour cette réservation.</p> }</div></div>
+          <footer class="card-foot"><span>Réservation créée le {{ reservation.dateReservation | date:'d MMM y à HH:mm':'':'fr' }}</span></footer>
+        </article>
+      }
+    </section>
+  }
+</main>

@@ -2,6 +2,7 @@ package com.guideme.ms5airecommendations.web;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.guideme.ms5airecommendations.domain.Recommandation;
+import com.guideme.ms5airecommendations.service.AssistantService;
 import com.guideme.ms5airecommendations.service.RecommandationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,9 +18,11 @@ import java.util.List;
 public class RecommandationController {
 
     private final RecommandationService service;
+    private final AssistantService assistant;
 
-    public RecommandationController(RecommandationService service) {
+    public RecommandationController(RecommandationService service, AssistantService assistant) {
         this.service = service;
+        this.assistant = assistant;
     }
 
     @PostMapping
@@ -29,6 +32,13 @@ public class RecommandationController {
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(creee.getId()).toUri())
                 .body(creee);
+    }
+
+    /** Interaction textuelle avec l'IA locale ; bascule sur le moteur de score si elle ne repond pas. */
+    @PostMapping("/assistant")
+    @PreAuthorize("@acces.touristeOuAdmin(#demande.idTouriste())")
+    public ReponseAssistant assistant(@Valid @RequestBody DemandeAssistant demande) {
+        return assistant.repondre(demande);
     }
 
     @GetMapping

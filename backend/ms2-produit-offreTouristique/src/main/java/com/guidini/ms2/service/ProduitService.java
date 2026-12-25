@@ -8,6 +8,7 @@ import com.guidini.ms2.exception.RessourceIntrouvableException;
 import com.guidini.ms2.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -68,25 +69,47 @@ public class ProduitService {
 
     @Transactional
     public Produit modifierProduit(Long id, Produit donnees) {
+        return modifierProduit(id, donnees, false);
+    }
+
+    /** L'administrateur peut aussi corriger un produit publie : il reste publie et doit rester complet. */
+    @Transactional
+    public Produit modifierProduit(Long id, Produit donnees, boolean administrateur) {
         Produit cible = consulterProduit(id);
-        ValidationMetier.modifiable(cible.getStatut());
+        boolean publie = administrateur && cible.getStatut() == StatutPublication.PUBLIEE;
+        if (!publie) ValidationMetier.modifiable(cible.getStatut());
         ValidationMetier.produit(donnees, false);
         copierChamps(donnees, cible);
-        ValidationMetier.produit(cible, false);
-        remettreEnBrouillon(cible);
+        ValidationMetier.produit(cible, publie);
+        if (!publie) remettreEnBrouillon(cible);
         return repository.save(cible);
     }
 
     /** Remplace les champs et les etapes en une seule transaction. */
     @Transactional
     public Produit modifierAvecEtapes(Long id, Produit donnees) {
+        return modifierAvecEtapes(id, donnees, false);
+    }
+
+    @Transactional
+    public Produit modifierAvecEtapes(Long id, Produit donnees, boolean administrateur) {
         Produit cible = consulterProduit(id);
-        ValidationMetier.modifiable(cible.getStatut());
+        boolean publie = administrateur && cible.getStatut() == StatutPublication.PUBLIEE;
+        if (!publie) ValidationMetier.modifiable(cible.getStatut());
         ValidationMetier.produit(donnees, false);
         List.copyOf(cible.getEtapes()).forEach(cible::supprimerEtape);
         copierChamps(donnees, cible);
         donnees.getEtapes().forEach(e -> cible.ajouterEtape(EtapeCircuitService.copierEtape(e)));
-        remettreEnBrouillon(cible);
+        if (publie) ValidationMetier.produit(cible, true);
+        else remettreEnBrouillon(cible);
+        return repository.save(cible);
+    }
+
+    /** Change seulement la date : le statut de publication est conserve. Une date nulle retire le produit du calendrier. */
+    @Transactional
+    public Produit fixerDate(Long id, LocalDate date) {
+        Produit cible = consulterProduit(id);
+        cible.setDatePrevue(date);
         return repository.save(cible);
     }
 
@@ -162,9 +185,12 @@ public class ProduitService {
     public Produit publierDirectement(Long id, Long administrateurId) {
         ValidationMetier.identifiant(administrateurId);
         Produit cible = consulterProduit(id);
-        ValidationMetier.modifiable(cible.getStatut());
-        ValidationMetier.exiger(Objects.equals(cible.getCreatedBy(), administrateurId)
-                && Objects.equals(cible.getProprietaireId(), administrateurId),
+        boolean archive = cible.getStatut() == StatutPublication.ARCHIVEE;
+        if (!archive) ValidationMetier.modifiable(cible.getStatut());
+        boolean propreCreation = Objects.equals(cible.getCreatedBy(), administrateurId)
+                && Objects.equals(cible.getProprietaireId(), administrateurId);
+        // Un produit archive deja valide peut etre remis en ligne, meme s'il vient d'un prestataire.
+        ValidationMetier.exiger(propreCreation || (archive && cible.getValidatedBy() != null),
                 "La publication directe est reservee aux propres creations de l'administrateur.");
         ValidationMetier.produit(cible, true);
         return publier(cible, administrateurId);
@@ -192,10 +218,13 @@ public class ProduitService {
         cible.setDestination(source.getDestination());
         cible.setAdresse(source.getAdresse());
         cible.setPointRendezVous(source.getPointRendezVous());
+        cible.setLatitude(source.getLatitude());
+        cible.setLongitude(source.getLongitude());
         cible.setLieuDepart(source.getLieuDepart());
         cible.setLieuArrivee(source.getLieuArrivee());
         cible.setDureeMinutes(source.getDureeMinutes());
         cible.setDureeJours(source.getDureeJours());
+        cible.setDatePrevue(source.getDatePrevue());
         cible.setDistanceKm(source.getDistanceKm());
         cible.setTransport(source.getTransport());
         cible.setNiveauDifficulte(source.getNiveauDifficulte());

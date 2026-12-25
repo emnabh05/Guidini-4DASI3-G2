@@ -5,8 +5,6 @@ import { Signup } from './ms1-users/signup/signup';
 import { Touriste } from './espaces/touriste/touriste';
 import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
-import { AdminDashboard } from './espaces/admin/admin-dashboard/admin-dashboard';
-import { AdminAccueil } from './espaces/admin/admin-accueil/admin-accueil';
 import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
 import { ProduitFiche } from './ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche';
 import { OffreFiche } from './ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche';
@@ -14,11 +12,10 @@ import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { roleGuard } from './ms1-users/auth.guard';
-import { AdminHistorique } from './ms1-users/admin-historique/admin-historique';
-import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 import { Profil } from './ms1-users/profil/profil';
+import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
@@ -40,13 +37,31 @@ export const routes: Routes = [
   {
     path: 'touriste/reservations',
     component: TouristeShell,
-    children: [{ path: '', component: MesReservations, title: 'Mes réservations · Guidini' }],
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/mes-reservations').then((m) => m.MesReservations), title: 'Mes réservations · Guidini' }],
+  },
+  {
+    path: 'touriste/reservation/:produitId',
+    component: TouristeShell,
+    canActivateChild: [chargerCatalogue],
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/reservation-page').then((m) => m.ReservationPage), title: 'Réservation · Guidini' }],
+  },
+  {
+    path: 'touriste/paiement/:reservationId',
+    component: TouristeShell,
+    children: [{ path: '', loadComponent: () => import('./ms3-reservations-payments/paiement-page').then((m) => m.PaiementPage), title: 'Paiement · Guidini' }],
+  },
+  {
+    path: 'touriste/communaute',
+    component: TouristeShell,
+    children: [{ path: '', component: Communaute, title: 'Communauté · Guidini' }],
   },
   { path: 'login', component: SeConnecter },
   { path: 'register', component: Signup },
   { path: 'signup', component: Signup },
+  { path: 'prestataire/reservations', loadComponent: () => import('./espaces/prestataire/prestataire-reservations').then((m) => m.PrestataireReservations), title: 'Réservations agence · Guidini' },
   { path: 'touriste', component: Touriste, canActivate: [chargerCatalogue] },
   { path: 'prestataire', component: Prestataire, canActivate: [chargerCatalogue] },
+  { path: 'reservation-test', component: ReservationTest },
   {
     path: 'prestataire/missions',
     title: 'Gestion des missions | Guidini',
@@ -57,12 +72,9 @@ export const routes: Routes = [
     loadChildren: () => import('./ms4-missions-offers/espace-professionnel/espace-professionnel.routes')
       .then((m) => m.routesProfessionnelles),
   },
-      { path: 'admin', component: AdminDashboard, canActivate: [roleGuard('ADMIN')] },
-  { path: 'admin/historique', component: AdminHistorique, canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
-  { path: 'admin-legacy', component: AdminAccueil, canActivate: [roleGuard('ADMIN')] },
-  { path: 'admin', component: AdminDashboard },
-  { path: 'admin-legacy', component: AdminAccueil },
-  { path: 'reservation-test', component: ReservationTest },
+  { path: 'admin', loadComponent: () => import('./espaces/admin/admin-dashboard-precedent/admin-dashboard').then((m) => m.AdminDashboard), canActivate: [roleGuard('ADMIN')] },
+  { path: 'admin/historique', loadComponent: () => import('./ms1-users/admin-historique/admin-historique').then((m) => m.AdminHistorique), canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
+  { path: 'admin-legacy', loadComponent: () => import('./espaces/admin/admin-accueil/admin-accueil').then((m) => m.AdminAccueil), canActivate: [roleGuard('ADMIN')] },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
     { path: 'profil', component: Profil, canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN')], title: 'Mon profil · Guidini' },

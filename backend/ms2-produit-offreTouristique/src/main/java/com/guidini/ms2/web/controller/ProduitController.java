@@ -1,5 +1,7 @@
 package com.guidini.ms2.web.controller;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.web.dto.*;
@@ -47,6 +49,15 @@ public class ProduitController {
                 AccesUtilisateur.gestionnaire(request)));
     }
 
+    @PatchMapping("/{id}/date")
+    @Transactional
+    public Produit fixerDate(@PathVariable Long id,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             HttpServletRequest request) {
+        AccesUtilisateur.administrateur(request);
+        return ChargementReponse.produit(service.fixerDate(id, date));
+    }
+
     @GetMapping("/gestion")
     @Transactional(readOnly = true)
     public List<Produit> consulterTout(HttpServletRequest request) {
@@ -78,14 +89,14 @@ public class ProduitController {
     public Produit modifier(@PathVariable Long id, @RequestBody Produit donnees,
             HttpServletRequest request) {
         verifierAcces(id, request);
-        return ChargementReponse.produit(service.modifierProduit(id, donnees));
+        return ChargementReponse.produit(service.modifierProduit(id, donnees, AccesUtilisateur.estAdmin(request)));
     }
 
     @PutMapping("/{id}/complet")
     public Produit modifierAvecEtapes(@PathVariable Long id, @RequestBody Produit donnees,
             HttpServletRequest request) {
         verifierAcces(id, request);
-        return ChargementReponse.produit(service.modifierAvecEtapes(id, donnees));
+        return ChargementReponse.produit(service.modifierAvecEtapes(id, donnees, AccesUtilisateur.estAdmin(request)));
     }
 
     @PostMapping("/{id}/dupliquer")

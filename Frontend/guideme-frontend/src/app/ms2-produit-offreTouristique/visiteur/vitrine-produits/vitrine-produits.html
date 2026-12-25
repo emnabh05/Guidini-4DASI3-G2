@@ -1,0 +1,58 @@
+@if (activites().length) {
+  <section class="bloc activites">
+    <header>
+      <span class="pastille" aria-hidden="true">⚡</span>
+      <div><h2>Activités</h2><p>Quelques heures d’émotions</p></div>
+      <button type="button" class="tout" (click)="voirTout.emit('ACTIVITE')">Voir tout <i>→</i></button>
+      @if (activites().length > 3) {
+        <button type="button" class="fleche" (click)="defiler(-1)" aria-label="Activités précédentes">‹</button>
+        <button type="button" class="fleche" (click)="defiler(1)" aria-label="Activités suivantes">›</button>
+      }
+    </header>
+    <div class="bande" #bande>
+      @for (c of activites(); track c.id; let i = $index) {
+        <a class="act" [style.animation-delay.ms]="i * 90" [routerLink]="base() + c.lien.join('/')">
+          <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
+          <span class="duree">⏱ {{ c.info }}</span>
+          <div class="dessus">
+            <small>📍 {{ c.lieu }}</small>
+            <h3>{{ c.titre }}</h3>
+            <div class="bas">
+              @if (c.prix != null) { <span class="prix">Dès <b>{{ c.prix }}</b> DT</span> }
+              <span class="voir">Découvrir →</span>
+            </div>
+          </div>
+        </a>
+      }
+    </div>
+  </section>
+}
+
+@if (circuits().length) {
+  <section class="bloc circuits">
+    <header>
+      <span class="pastille" aria-hidden="true">🗺</span>
+      <div><h2>Circuits</h2><p>Plusieurs jours d’aventure</p></div>
+      <button type="button" class="tout" (click)="voirTout.emit('CIRCUIT')">Voir tout <i>→</i></button>
+    </header>
+    @for (c of circuits(); track c.id; let i = $index) {
+      <a class="cir" [style.animation-delay.ms]="i * 120" [routerLink]="base() + c.lien.join('/')">
+        <div class="image"><div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div><span class="duree">{{ c.info }}</span></div>
+        <div class="corps">
+          <small>📍 {{ c.lieu }}</small>
+          <h3>{{ c.titre }}</h3>
+          @if (c.description) { <p>{{ c.description }}</p> }
+          @if (c.etapes?.length) {
+            <ol class="trajet">
+              @for (e of c.etapes; track e.jour) { <li><b>J{{ e.jour }}</b><span [title]="e.lieu">{{ e.lieu }}</span></li> }
+            </ol>
+          }
+          <div class="bas">
+            @if (c.prix != null) { <span class="prix">Dès <b>{{ c.prix }}</b> DT</span> }
+            <span class="bouton">Voir le programme →</span>
+          </div>
+        </div>
+      </a>
+    }
+  </section>
+}
