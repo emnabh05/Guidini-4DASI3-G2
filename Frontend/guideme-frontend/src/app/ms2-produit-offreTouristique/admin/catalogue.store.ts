@@ -231,7 +231,10 @@ export class CatalogueStore {
       inclus: o.inclus, nonInclus: o.nonInclus, conditions: o.conditions,
     };
     try {
-      if (o.idOffre) {
+      if (o.idOffre && o.statut === 'PUBLIEE') {
+        // Offre en ligne : champs et produits changent ensemble, elle reste publiée.
+        await this.envoyer('put', `/offresTouristiques/${o.idOffre}`, { ...corps, produits: o.produitIds.map((idProduit) => ({ idProduit })) });
+      } else if (o.idOffre) {
         const url = `/offresTouristiques/${o.idOffre}`;
         const actuels = (await this.envoyer<OffreApi>('put', url, corps)).produits.map((p) => p.idProduit);
         for (const id of actuels.filter((x) => !o.produitIds.includes(x))) await this.envoyer('delete', `${url}/produits/${id}`);

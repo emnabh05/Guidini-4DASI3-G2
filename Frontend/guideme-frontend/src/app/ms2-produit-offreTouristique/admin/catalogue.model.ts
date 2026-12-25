@@ -128,5 +128,5 @@ export function dureeLabel(p: Pick<Produit, 'categorie' | 'dureeMinutes' | 'dure
   if (!m) return '—';
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${r}` : `${h} heure${h > 1 ? 's' : ''}`;
+  return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} heure${h > 1 ? 's' : ''}`;
 }

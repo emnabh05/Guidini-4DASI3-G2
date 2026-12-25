@@ -1,0 +1,13 @@
+/* Filtres sans résultat, colonnes triables et menu « ⋯ ». Le reste vient d'admin-shell.scss. */
+.tabs button.vide:not(.on) { color: #76829c; background: transparent; font-weight: 500; span { color: inherit; } }
+.tri { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer;
+  svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  path { opacity: .4; }
+  &:hover { color: var(--navy); } }
+th[aria-sort='ascending'] .tri, th[aria-sort='descending'] .tri { color: var(--blue); }
+th[aria-sort='ascending'] .h, th[aria-sort='descending'] .b { opacity: 1; }
+th[aria-sort='ascending'] .b, th[aria-sort='descending'] .h { opacity: 0; }
+.menu-actions { position: fixed; inset: auto; margin: 0; min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 10px 28px rgba(11,42,111,.16);
+  button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: var(--navy); font-weight: 600; font-size: 13.5px; text-align: left; cursor: pointer; &:hover { background: #f3f6fc; } }
+  .danger { color: #d93025; &:hover { background: #fdecea; } }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } }

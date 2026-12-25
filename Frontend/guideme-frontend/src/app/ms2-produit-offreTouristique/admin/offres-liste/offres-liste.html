@@ -81,8 +81,8 @@
                   } @else if (prestataire && modifiable(o.statut)) {
                     <button type="button" class="btn sm blue" (click)="soumettre(o)">Soumettre</button>
                   }
-                  <a class="btn sm icon" [routerLink]="lien(o)" [title]="modifiable(o.statut) ? 'Modifier' : 'Consulter'" [attr.aria-label]="modifiable(o.statut) ? 'Modifier' : 'Consulter'">
-                    @if (modifiable(o.statut)) { <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg> } @else { <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg> }
+                  <a class="btn sm icon" [routerLink]="lien(o)" [title]="editable(o.statut) ? 'Modifier' : 'Consulter'" [attr.aria-label]="editable(o.statut) ? 'Modifier' : 'Consulter'">
+                    @if (editable(o.statut)) { <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg> } @else { <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg> }
                   </a>
                   <button type="button" class="btn sm icon" (click)="dupliquer(o)" title="Dupliquer" aria-label="Dupliquer"><svg viewBox="0 0 24 24"><path d="M8 8h12v12H8z" /><path d="M16 8V4H4v12h4" /></svg></button>
                   @if (o.statut !== 'ARCHIVEE') {
