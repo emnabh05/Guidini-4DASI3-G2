@@ -1,0 +1,38 @@
+@for (j of jours(); track j.jour) {
+  <section [style.--jour]="j.couleur">
+    <header>
+      <span class="pastille">Jour {{ j.jour }}</span>
+      @if (j.total) { <span class="total">{{ minutesLabel(j.total) }} prévues</span> }
+      @if (j.titre) { <h3>{{ j.titre }}</h3> }
+    </header>
+
+    @if (j.total) {
+      <div class="rythme" aria-hidden="true">
+        @for (l of j.lignes; track l.rang) { @if (l.duree) { <i [style.flex-grow]="l.duree" [class.clair]="j.forts ? !l.e.tempsFort : l.e.type === 'TRANSFERT'" [title]="titre(l.e) + ' : ' + minutesLabel(l.duree)"></i> } }
+      </div>
+      <small class="legende">Le rythme de la journée</small>
+    }
+
+    <ol>
+      @for (l of j.lignes; track l.rang) {
+        <li>
+          <span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icone(l.e)" /></svg><b>{{ l.rang + 1 }}</b></span>
+          <div class="texte">
+            <h4>{{ titre(l.e) }}</h4>
+            <p class="infos">
+              @if (l.e.heureDebut) { <span>{{ l.e.heureDebut }}{{ l.e.heureFin ? ' – ' + l.e.heureFin : '' }}</span> }
+              @if (l.duree) { <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>{{ minutesLabel(l.duree) }}</span> }
+              @if (l.e.distanceKm) { <span>{{ l.e.distanceKm }} km</span> }
+              @if (titre(l.e) !== l.e.lieu) { <span>{{ l.e.lieu }}</span> }
+              @if (l.e.tempsFort) { <span class="fort">★ Temps fort</span> }
+              @if (l.e.optionnelle) { <span class="option">En option</span> }
+              @if (parNom() || l.e.latitude != null) { <button type="button" [attr.aria-pressed]="choisi() === l.rang" (click)="choisir.emit(l.rang)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z" /></svg>{{ choisi() === l.rang ? 'Affiché sur la carte' : 'Voir sur la carte' }}</button> }
+            </p>
+            @if (l.e.description) { <p class="description">{{ l.e.description }}</p> }
+            @if (l.e.imageUrl) { <img [src]="l.e.imageUrl" [alt]="titre(l.e)" loading="lazy" /> }
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+}

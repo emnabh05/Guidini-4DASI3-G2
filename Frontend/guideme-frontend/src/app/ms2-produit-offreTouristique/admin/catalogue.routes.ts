@@ -2,23 +2,27 @@ import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, Routes } from '@angular
 import { AdminShell } from './admin-shell/admin-shell';
 import { PrestataireShell } from './prestataire-shell/prestataire-shell';
 import { ProduitsListe } from './produits-liste/produits-liste';
-import { ProduitForm } from './produit-form/produit-form';
-import { ProduitDetail } from './produit-detail/produit-detail';
+import type { ProduitForm } from './produit-form/produit-form';
 import { OffresListe } from './offres-liste/offres-liste';
-import { OffreForm } from './offre-form/offre-form';
 import { chargerCatalogue } from './catalogue.guard';
 import { inject } from '@angular/core';
 import { Session } from '../../ms1-users/session';
 import { CATALOGUE_CTX, CTX_ADMIN, ctxPrestataire } from './catalogue.context';
 
-/** Pages communes aux deux espaces (produits et offres). */
+/** Demande confirmation avant de perdre une saisie, même en passant d'une création à l'autre (?categorie=). */
+const gardeSaisie = {
+  canDeactivate: [(page: ProduitForm) => page.peutQuitter()],
+  runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const,
+};
+
+/** Pages communes aux deux espaces (produits et offres). Les formulaires et la fiche ne sont téléchargés qu'à leur ouverture. */
 const pagesCommunes = (titre: string): Routes => [
   { path: 'offres', component: OffresListe, title: `Offres · ${titre}` },
-  { path: 'offres/nouvelle', component: OffreForm, data: { recreer: true }, title: `Nouvelle offre · ${titre}` },
-  { path: 'offres/:id/modifier', component: OffreForm, data: { recreer: true }, title: `Offre · ${titre}` },
-  { path: 'produits/nouveau', component: ProduitForm, data: { recreer: true }, title: `Nouveau produit · ${titre}` },
-  { path: 'produits/:id', component: ProduitDetail, title: `Détails du produit · ${titre}` },
-  { path: 'produits/:id/modifier', component: ProduitForm, data: { recreer: true }, title: `Modifier le produit · ${titre}` },
+  { path: 'offres/nouvelle', loadComponent: () => import('./offre-form/offre-form').then((m) => m.OffreForm), data: { recreer: true }, title: `Nouvelle offre · ${titre}` },
+  { path: 'offres/:id/modifier', loadComponent: () => import('./offre-form/offre-form').then((m) => m.OffreForm), data: { recreer: true }, title: `Offre · ${titre}` },
+  { path: 'produits/nouveau', loadComponent: () => import('./produit-form/produit-form').then((m) => m.ProduitForm), ...gardeSaisie, data: { recreer: true }, title: `Nouveau produit · ${titre}` },
+  { path: 'produits/:id', loadComponent: () => import('./produit-detail/produit-detail').then((m) => m.ProduitDetail), title: `Détails du produit · ${titre}` },
+  { path: 'produits/:id/modifier', loadComponent: () => import('./produit-form/produit-form').then((m) => m.ProduitForm), ...gardeSaisie, data: { recreer: true }, title: `Modifier le produit · ${titre}` },
 ];
 
 export const CATALOGUE_ROUTES: Routes = [

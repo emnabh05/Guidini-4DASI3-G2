@@ -41,9 +41,23 @@ public record ProduitPublic(
     String videoUrl,
     List<EtapeCircuitPublic> etapes,
     Double latitude,
-    Double longitude
+    Double longitude,
+    LocalDate datePrevue,
+    Boolean afficherItineraire,
+    TypeDepart typeDepart,
+    LocalTime heureDepart,
+    Integer minutesAvance,
+    String descriptionDepart,
+    String photoDepart,
+    ModePriseEnCharge modePriseEnCharge,
+    ConfirmationDepart confirmationDepart,
+    List<String> titresJours,
+    List<ArretDepart> arrets,
+    List<PointZone> zone
 ) {
     public static ProduitPublic de(Produit source) {
+        // Le prestataire peut cacher son programme : il n'est alors pas envoye aux touristes.
+        boolean programme = source.getCategorie() == CategorieProduit.CIRCUIT && !Boolean.FALSE.equals(source.getAfficherItineraire());
         return new ProduitPublic(
             source.getIdProduit(),
             source.getTitre(),
@@ -77,8 +91,20 @@ public record ProduitPublic(
             source.getEquipement(),
             source.getImagePrincipale(),
             source.getVideoUrl(),
-            source.getCategorie() == CategorieProduit.CIRCUIT ? source.getEtapes().stream().map(EtapeCircuitPublic::de).toList() : List.of(),
+            programme ? source.getEtapes().stream().map(EtapeCircuitPublic::de).toList() : List.of(),
             source.getLatitude(),
-            source.getLongitude());
+            source.getLongitude(),
+            source.getDatePrevue(),
+            source.getAfficherItineraire(),
+            source.getTypeDepart(),
+            source.getHeureDepart(),
+            source.getMinutesAvance(),
+            source.getDescriptionDepart(),
+            source.getPhotoDepart(),
+            source.getModePriseEnCharge(),
+            source.getConfirmationDepart(),
+            programme ? List.copyOf(source.getTitresJours()) : List.of(),
+            List.copyOf(source.getArrets()),
+            List.copyOf(source.getZone()));
     }
 }

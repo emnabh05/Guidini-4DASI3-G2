@@ -45,3 +45,5 @@
 .offer { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1px solid #e3e9f4; border-radius: 10px; margin-bottom: 8px;
   b { flex: 1; } &:hover { border-color: #b9c9e6; background: #fafcff; } }
 .link { color: #1a66dd; font-weight: 600; }
+.photo-etape { display: block; width: 160px; max-width: 100%; margin-top: 10px; border-radius: 10px; }
+.titre-jour { margin-left: 10px; }

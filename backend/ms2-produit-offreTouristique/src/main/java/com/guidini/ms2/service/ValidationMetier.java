@@ -64,6 +64,7 @@ final class ValidationMetier {
         exiger(p.getAgeMinimum() == null || p.getAgeMinimum() >= 0, "Age minimum invalide.");
         distance(p.getDistanceKm());
         position(p.getLatitude(), p.getLongitude());
+        depart(p, publication);
         if (publication) {
             texte(p.getTitre(), "Titre");
             texte(p.getDescription(), "Description");
@@ -111,6 +112,44 @@ final class ValidationMetier {
         exiger(latitude == null || (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180), "Position invalide.");
     }
 
+    /** Rendez-vous ou prise en charge : facultatif, mais coherent, et complet pour publier. */
+    static void depart(Produit p, boolean publication) {
+        exiger(p.getMinutesAvance() == null || (p.getMinutesAvance() >= 0 && p.getMinutesAvance() <= 1440),
+                "Avance invalide : entre 0 et 1440 minutes.");
+        exiger(p.getDescriptionDepart() == null || p.getDescriptionDepart().length() <= 1000,
+                "La description du depart est limitee a 1000 caracteres.");
+        exiger(p.getArrets().size() <= 20, "20 arrets au maximum.");
+        java.time.LocalTime precedente = null;
+        for (ArretDepart a : p.getArrets()) {
+            exiger(a != null, "Arret obligatoire.");
+            texte(a.getNom(), "Le lieu de chaque arret");
+            position(a.getLatitude(), a.getLongitude());
+            if (a.getHeure() != null) {
+                exiger(precedente == null || a.getHeure().isAfter(precedente),
+                        "Les arrets doivent suivre l'ordre des heures de passage.");
+                precedente = a.getHeure();
+            }
+        }
+        java.util.Map<Integer, Integer> coins = new java.util.HashMap<>();
+        for (PointZone z : p.getZone()) {
+            exiger(z != null && z.getLatitude() != null, "Coin de zone invalide.");
+            position(z.getLatitude(), z.getLongitude());
+            coins.merge(z.getNumero() == null ? 0 : z.getNumero(), 1, Integer::sum);
+        }
+        exiger(coins.size() <= 20, "20 zones au maximum.");
+        exiger(coins.values().stream().allMatch(n -> n >= 3 && n <= 100), "Une zone a entre 3 et 100 coins.");
+        if (publication && p.getTypeDepart() == TypeDepart.PRISE_EN_CHARGE) {
+            exiger(p.getModePriseEnCharge() != null, "Choisir des arrets ou une zone de prise en charge.");
+            if (p.getModePriseEnCharge() == ModePriseEnCharge.ARRETS) {
+                exiger(!p.getArrets().isEmpty() && p.getArrets().stream().allMatch(a -> a.getHeure() != null),
+                        "Au moins un arret, chacun avec son heure de passage.");
+            } else {
+                exiger(p.getZone().stream().anyMatch(z -> !Boolean.TRUE.equals(z.getExclusion())),
+                        "Dessiner au moins une zone de prise en charge.");
+            }
+        }
+    }
+
     static void etape(EtapeCircuit e, Produit p) {
         exiger(e != null, "Etape obligatoire.");
         exiger(p.getCategorie() == CategorieProduit.CIRCUIT, "Le produit doit etre un circuit.");
@@ -119,6 +158,7 @@ final class ValidationMetier {
         exiger(p.getDureeJours() == null || e.getNumeroJour() <= p.getDureeJours(),
                 "Le jour depasse la duree du circuit.");
         texte(e.getLieu(), "Lieu");
+        positif(e.getDureeMinutes(), "Duree de l'etape");
         distance(e.getDistanceKm());
         position(e.getLatitude(), e.getLongitude());
         exiger(e.getHeureDebut() == null || e.getHeureFin() == null

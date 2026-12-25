@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -149,6 +150,142 @@ public class Produit {
         if (etapes.remove(etape)) {
             etape.setProduit(null);
         }
+    }
+
+    /** Faux : le programme et sa carte sont caches aux touristes (null equivaut a vrai). */
+    private Boolean afficherItineraire;
+
+    /** Titre de chaque jour du circuit, dans l'ordre ; vide si non renseigne. */
+    @ElementCollection
+    @CollectionTable(name = "titres_jours", joinColumns = @JoinColumn(name = "id_produit"))
+    @OrderColumn(name = "rang")
+    @Column(name = "titre", nullable = false)
+    private List<String> titresJours = new ArrayList<>();
+
+    // ----- Depart : rendez-vous ou prise en charge. L'adresse est pointRendezVous, son point latitude/longitude. -----
+
+    @Enumerated(EnumType.STRING)
+    private TypeDepart typeDepart;
+
+    /** Heure du rendez-vous, ou du debut de l'activite en cas de prise en charge. */
+    private LocalTime heureDepart;
+
+    /** Avance demandee aux clients, ou avance de la prise en charge sur le debut. */
+    private Integer minutesAvance;
+
+    @Column(length = 1000)
+    private String descriptionDepart;
+
+    private String photoDepart;
+
+    @Enumerated(EnumType.STRING)
+    private ModePriseEnCharge modePriseEnCharge;
+
+    @Enumerated(EnumType.STRING)
+    private ConfirmationDepart confirmationDepart;
+
+    @ElementCollection
+    @CollectionTable(name = "arrets_depart", joinColumns = @JoinColumn(name = "id_produit"))
+    @OrderColumn(name = "rang")
+    private List<ArretDepart> arrets = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "zones_depart", joinColumns = @JoinColumn(name = "id_produit"))
+    @OrderColumn(name = "rang")
+    private List<PointZone> zone = new ArrayList<>();
+
+    public Boolean getAfficherItineraire() {
+        return afficherItineraire;
+    }
+
+    public void setAfficherItineraire(Boolean afficherItineraire) {
+        this.afficherItineraire = afficherItineraire;
+    }
+
+    public TypeDepart getTypeDepart() {
+        return typeDepart;
+    }
+
+    public void setTypeDepart(TypeDepart typeDepart) {
+        this.typeDepart = typeDepart;
+    }
+
+    public LocalTime getHeureDepart() {
+        return heureDepart;
+    }
+
+    public void setHeureDepart(LocalTime heureDepart) {
+        this.heureDepart = heureDepart;
+    }
+
+    public Integer getMinutesAvance() {
+        return minutesAvance;
+    }
+
+    public void setMinutesAvance(Integer minutesAvance) {
+        this.minutesAvance = minutesAvance;
+    }
+
+    public String getDescriptionDepart() {
+        return descriptionDepart;
+    }
+
+    public void setDescriptionDepart(String descriptionDepart) {
+        this.descriptionDepart = descriptionDepart;
+    }
+
+    public String getPhotoDepart() {
+        return photoDepart;
+    }
+
+    public void setPhotoDepart(String photoDepart) {
+        this.photoDepart = photoDepart;
+    }
+
+    public ModePriseEnCharge getModePriseEnCharge() {
+        return modePriseEnCharge;
+    }
+
+    public void setModePriseEnCharge(ModePriseEnCharge modePriseEnCharge) {
+        this.modePriseEnCharge = modePriseEnCharge;
+    }
+
+    public ConfirmationDepart getConfirmationDepart() {
+        return confirmationDepart;
+    }
+
+    public void setConfirmationDepart(ConfirmationDepart confirmationDepart) {
+        this.confirmationDepart = confirmationDepart;
+    }
+
+    public List<String> getTitresJours() {
+        return Collections.unmodifiableList(titresJours);
+    }
+
+    public void setTitresJours(List<String> valeurs) {
+        List<String> copie = valeurs == null ? List.of() : new ArrayList<>(valeurs);
+        titresJours.clear();
+        titresJours.addAll(copie);
+    }
+
+    public List<ArretDepart> getArrets() {
+        return Collections.unmodifiableList(arrets);
+    }
+
+    public void setArrets(List<ArretDepart> valeurs) {
+        List<ArretDepart> copie = valeurs == null ? List.of() : new ArrayList<>(valeurs);
+        arrets.clear();
+        arrets.addAll(copie);
+    }
+
+    public List<PointZone> getZone() {
+        return Collections.unmodifiableList(zone);
+    }
+
+    public void setZone(List<PointZone> valeurs) {
+        List<PointZone> copie = valeurs == null ? List.of() : new ArrayList<>(valeurs);
+        zone.clear();
+        zone.addAll(copie);
     }
 
     public Produit() {

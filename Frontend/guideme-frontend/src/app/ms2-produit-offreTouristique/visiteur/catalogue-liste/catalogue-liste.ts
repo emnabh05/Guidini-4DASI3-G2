@@ -117,9 +117,9 @@ export class CatalogueListe {
     document.querySelector('.resultats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  /** Vide les filtres sans quitter la page en cours (Offres, Produits…). */
   effacer() {
     this.q.set('');
-    this.type.set('TOUS');
     this.theme.set('');
     this.voyageurs.set(null);
     this.date.set('');

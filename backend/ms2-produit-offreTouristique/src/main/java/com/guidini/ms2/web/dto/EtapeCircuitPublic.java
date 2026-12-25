@@ -17,7 +17,13 @@ public record EtapeCircuitPublic(
     String description,
     Long idProduit,
     Double latitude,
-    Double longitude
+    Double longitude,
+    String titre,
+    TypeEtape type,
+    Integer dureeMinutes,
+    Boolean tempsFort,
+    Boolean optionnelle,
+    String imageUrl
 ) {
     public static EtapeCircuitPublic de(EtapeCircuit source) {
         return new EtapeCircuitPublic(
@@ -31,6 +37,12 @@ public record EtapeCircuitPublic(
             source.getDescription(),
             source.getIdProduit(),
             source.getLatitude(),
-            source.getLongitude());
+            source.getLongitude(),
+            source.getTitre(),
+            source.getType(),
+            source.getDureeMinutes(),
+            source.getTempsFort(),
+            source.getOptionnelle(),
+            source.getImageUrl());
     }
 }

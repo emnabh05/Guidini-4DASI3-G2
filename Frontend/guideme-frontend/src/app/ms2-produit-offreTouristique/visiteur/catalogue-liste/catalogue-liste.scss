@@ -6,13 +6,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* ---------- En-tête ---------- */
 .tete { position: relative; isolation: isolate; color: #fff; text-align: center; padding: 54px 24px 78px;
-  background: url('/img/sahara.jpg') center 40% / cover;
-  .voile { position: absolute; inset: 0; z-index: -1; background: linear-gradient(115deg, rgba(8,30,86,.92), rgba(18,64,160,.78) 55%, rgba(242,106,27,.55)); }
+  background: #3a2c26 url('/img/catalogue-panorama.jpg') 50% 55% / cover;
+  .voile { position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 42% 85% at 50% 48%, rgba(18,20,32,.6), rgba(18,20,32,.42) 55%, rgba(18,20,32,.04)); }
   .in { max-width: 760px; margin: 0 auto; }
   .sur { display: inline-block; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
     font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; backdrop-filter: blur(4px); }
   h1 { font-size: clamp(30px, 4.2vw, 48px); letter-spacing: -1px; margin: 14px 0 8px; }
-  p { opacity: .92; font-size: 16px; margin-bottom: 26px; } }
+  p { opacity: .92; font-size: 16px; margin-bottom: 26px; }
+  h1, p { text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+  @media (max-width: 800px) {
+    .voile { background: rgba(18,20,32,.5); } } }
 .recherche { position: relative; display: block; max-width: 640px; margin: 0 auto;
   svg { position: absolute; left: 22px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: #7a8aa8; pointer-events: none; }
   input { width: 100%; border: 0; border-radius: 999px; padding: 17px 26px 17px 54px; font: inherit; color: var(--navy);

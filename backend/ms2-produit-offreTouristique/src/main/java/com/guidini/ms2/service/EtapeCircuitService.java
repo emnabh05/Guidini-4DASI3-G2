@@ -110,6 +110,12 @@ public class EtapeCircuitService {
         cible.setNumeroJour(source.getNumeroJour());
         cible.setOrdre(source.getOrdre());
         cible.setLieu(source.getLieu());
+        cible.setTitre(source.getTitre());
+        cible.setType(source.getType());
+        cible.setDureeMinutes(source.getDureeMinutes());
+        cible.setTempsFort(source.getTempsFort());
+        cible.setOptionnelle(source.getOptionnelle());
+        cible.setImageUrl(source.getImageUrl());
         cible.setLatitude(source.getLatitude());
         cible.setLongitude(source.getLongitude());
         cible.setHeureDebut(source.getHeureDebut());
