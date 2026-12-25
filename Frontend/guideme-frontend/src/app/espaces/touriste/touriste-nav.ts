@@ -29,7 +29,8 @@ export class TouristeNav {
   get user() {
     const u = this.session.utilisateur();
     const nom = [u?.prenom, u?.nom].filter(Boolean).join(' ');
-    return { name: nom || 'Mon compte', role: 'Touriste', avatar: '/touriste/avatar.jpg' };
+    return { name: nom || 'Mon compte', role: 'Touriste',
+             avatar: this.session.photo() || '/touriste/avatar.jpg' };
   }
 
   readonly options: IsActiveMatchOptions = { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' };
