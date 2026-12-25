@@ -1,0 +1,63 @@
+<div class="page large">
+  <nav class="fil"><a routerLink="/admin/reclamations">Réclamations</a> › <b>{{ numero(id) }}</b></nav>
+
+  @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+
+  @if (reclamation(); as r) {
+    <div class="colonnes">
+      <section class="carte bloc">
+        <div class="titre"><h1>{{ r.sujet }}</h1>
+          <span class="statut" [attr.data-statut]="r.statut">{{ statuts[r.statut] }}</span></div>
+        <dl>
+          <div><dt>Auteur</dt><dd>n° {{ r.auteurId }}{{ r.auteurRole ? ' · ' + r.auteurRole : '' }}</dd></div>
+          <div><dt>Déposée le</dt><dd>{{ r.creeLe | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          <div><dt>Catégorie</dt><dd>{{ categorie(r.categorie).libelle }}</dd></div>
+          <div><dt>Priorité</dt><dd>{{ priorites[r.priorite] }}</dd></div>
+          @if (r.concerne) { <div><dt>Concerne</dt><dd>{{ r.concerne }}</dd></div> }
+        </dl>
+        <h3>Description</h3>
+        <p class="long">{{ r.description }}</p>
+        @if (r.reponse) { <p class="long reponse"><b>Dernière réponse envoyée</b>{{ r.reponse }}</p> }
+
+        @if (r.pieces?.length) {
+          <h3>Pièces jointes ({{ r.pieces!.length }})</h3>
+          @for (p of r.pieces; track p.id) {
+            <div class="piece"><span>📄</span><span class="texte"><b>{{ p.nom }}</b><small>{{ taille(p.taille) }}</small></span>
+              <button type="button" class="secondaire" (click)="telecharger(p)">Télécharger</button></div>
+          }
+        }
+
+        @if (succes) { <p class="long reponse" role="status">{{ succes }}</p> }
+        @if (r.statut === 'OUVERTE' || r.statut === 'EN_COURS') {
+          <h3>Traitement</h3>
+          <label>Réponse à l'auteur (obligatoire pour répondre ou rejeter)
+            <textarea [(ngModel)]="reponse" maxlength="4000" rows="4"></textarea>
+          </label>
+          <div class="boutons">
+            @if (r.statut === 'OUVERTE') {
+              <button type="button" class="secondaire" [disabled]="envoi()" (click)="agir('traiter')">Prendre en charge</button>
+            }
+            <button type="button" class="principal" [disabled]="envoi()" (click)="agir('repondre')">Envoyer la réponse</button>
+            <button type="button" class="secondaire" [disabled]="envoi()" (click)="agir('resoudre')">✓ Résoudre</button>
+            <button type="button" class="danger" [disabled]="envoi()" (click)="agir('rejeter')">× Rejeter</button>
+          </div>
+        }
+      </section>
+
+      <aside class="carte bloc">
+        <h2>Historique du traitement</h2>
+        <ol class="frise">
+          @for (e of etapes(); track $index) {
+            <li [attr.data-etat]="e.etat">
+              <b>{{ e.titre }}</b>
+              <small>{{ e.date ? (e.date | date: 'dd/MM/yyyy HH:mm') : '—' }}</small>
+              @if (e.date && e.texte) { <span>{{ e.texte }}</span> }
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+  } @else if (!erreur()) {
+    <p class="etat">Chargement…</p>
+  }
+</div>

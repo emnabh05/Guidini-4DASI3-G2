@@ -1,0 +1,59 @@
+<main class="page">
+  <h1>Mes réclamations</h1>
+  <p class="intro">Signalez un problème et suivez son traitement avec l'équipe Guidini.</p>
+
+  <div class="banniere">
+    <b>Une expérience touristique sereine</b>
+    <span>Votre satisfaction est notre priorité</span>
+  </div>
+
+  @if (!connecte()) {
+    <p class="etat">Connectez-vous pour voir vos réclamations.</p>
+  } @else {
+    <div class="barre"><a class="principal" routerLink="nouvelle">＋ Nouvelle réclamation</a></div>
+
+    <div class="onglets" role="tablist">
+      <button type="button" role="tab" [attr.aria-selected]="onglet() === 'reclamations'" (click)="onglet.set('reclamations')">
+        Mes réclamations ({{ liste().length }}{{ encore() ? '+' : '' }})
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="onglet() === 'conflits'" (click)="onglet.set('conflits')">
+        Mes conflits ({{ conflits().length }})
+      </button>
+    </div>
+
+    @if (onglet() === 'reclamations') {
+      @if (erreur()) {
+        <div class="etat" role="alert">
+          <p>{{ erreur() }}</p>
+          <button type="button" class="secondaire" (click)="charger()">Réessayer</button>
+        </div>
+      } @else if (!liste().length) {
+        <p class="etat">{{ chargement() ? 'Chargement…' : "Vous n'avez déposé aucune réclamation." }}</p>
+      }
+      @for (r of liste(); track r.id) {
+        <a class="carte ligne" [routerLink]="[r.id]">
+          <img [src]="categorie(r.categorie).image" alt="" />
+          <span class="texte">
+            <b>{{ r.sujet }}</b>
+            <small>{{ categorie(r.categorie).libelle }}{{ r.concerne ? ' : ' + r.concerne : '' }}</small>
+            <small>{{ r.creeLe | date: 'dd/MM/yyyy' }}</small>
+          </span>
+          <span class="statut" [attr.data-statut]="r.statut">{{ statuts[r.statut] }}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+      }
+      @if (encore() && !erreur()) {
+        <button type="button" class="secondaire plus" [disabled]="chargement()" (click)="suite()">Voir plus</button>
+      }
+    } @else {
+      @for (c of conflits(); track c.id) {
+        <div class="carte ligne">
+          <span class="texte"><b>{{ c.objet }}</b><small>{{ c.type }} · {{ c.creeLe | date: 'dd/MM/yyyy' }}</small></span>
+          <span class="statut">{{ c.statut.replaceAll('_', ' ') }}</span>
+        </div>
+      } @empty {
+        <p class="etat">Vous n'avez aucun conflit.</p>
+      }
+    }
+  }
+</main>

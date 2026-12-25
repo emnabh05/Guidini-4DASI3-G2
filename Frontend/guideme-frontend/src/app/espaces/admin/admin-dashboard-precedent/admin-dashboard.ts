@@ -51,6 +51,7 @@ export class AdminDashboard {
       this.activeSub.set(null);
     }
     this.active.set(n.label);
+    if (n.label === 'Réclamations') this.router.navigateByUrl('/admin/reclamations');
   }
 
   /** Pages du catalogue MS2 ouvertes par le sous-menu « Produits & Activités ». */
