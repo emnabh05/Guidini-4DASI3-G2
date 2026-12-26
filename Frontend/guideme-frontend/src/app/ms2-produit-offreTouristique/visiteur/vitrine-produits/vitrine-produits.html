@@ -15,7 +15,7 @@
           <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
           <span class="duree">⏱ {{ c.info }}</span>
           <div class="dessus">
-            <small>📍 {{ c.lieu }}</small>
+            <small>📍 {{ c.lieu }}<app-meteo-badge [lieu]="c.lieu" /></small>
             <h3>{{ c.titre }}</h3>
             <div class="bas">
               @if (c.prix != null) { <span class="prix">Dès <b>{{ c.prix }}</b> DT</span> }
@@ -39,7 +39,7 @@
       <a class="cir" [style.animation-delay.ms]="i * 120" [routerLink]="base() + c.lien.join('/')">
         <div class="image"><div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div><span class="duree">{{ c.info }}</span></div>
         <div class="corps">
-          <small>📍 {{ c.lieu }}</small>
+          <small>📍 {{ c.lieu }}<app-meteo-badge [lieu]="c.lieu" /></small>
           <h3>{{ c.titre }}</h3>
           @if (c.description) { <p>{{ c.description }}</p> }
           @if (c.etapes?.length) {

@@ -78,7 +78,7 @@
             <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"></div>
             <span [class]="'badge ' + c.type">{{ typeLabel(c.type) }}</span>
           </div>
-          <div class="txt"><div class="card-summary"><span>▦ {{ c.info }}</span>@if (c.prix != null) { <span class="card-price">Dès {{ c.prix }} DT</span> }</div><span class="card-location">📍 {{ c.lieu }}</span>
+          <div class="txt"><div class="card-summary"><span>▦ {{ c.info }}</span>@if (c.prix != null) { <span class="card-price">Dès {{ c.prix }} DT</span> }</div><span class="card-location">📍 {{ c.lieu }}<app-meteo-badge [lieu]="c.lieu" /></span>
             <h3>{{ c.titre }}</h3>
 
             @if (c.description) { <p class="desc">{{ c.description.replaceAll('"', '') }}</p> }

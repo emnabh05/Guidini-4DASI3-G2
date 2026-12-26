@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -6,8 +6,13 @@ import { Produit, dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore, trierEtapes } from '../../admin/catalogue.store';
 import { offreVisible, produitVisible, espace } from '../catalogue-public';
 import { CarteLieux, PointCarte, lienItineraire } from '../../carte/carte-lieux';
+import { pointsApproches } from '../../carte/points-approches';
+import { lienTrajet } from '../../carte/lien-trajet';
+import { QrCarte } from '../../carte/qr-carte';
 import { couleurJour, iconeEtape, titreEtape } from '../../programme/programme';
 import { ProgrammeCircuit } from '../programme-circuit/programme-circuit';
+import { MeteoService } from '../meteo/meteo.service';
+import { MeteoProduit } from '../meteo/meteo-produit';
 import { DepartInfos, departSurCarte } from '../depart-infos/depart-infos';
 
 /** Icônes au trait (tracés SVG 24 × 24). */
@@ -37,13 +42,14 @@ function dateLabel(p: Produit) {
 /** /catalogue/produits/:id : fiche publique (produits publiés seulement). */
 @Component({
   selector: 'app-produit-fiche',
-  imports: [NgTemplateOutlet, RouterLink, CarteLieux, ProgrammeCircuit, DepartInfos],
+  imports: [NgTemplateOutlet, RouterLink, CarteLieux, QrCarte, ProgrammeCircuit, DepartInfos, MeteoProduit],
   templateUrl: './produit-fiche.html',
   styleUrl: './produit-fiche.scss',
 })
 export class ProduitFiche {
   private readonly store = inject(CatalogueStore);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly villes = inject(MeteoService);
   readonly base = espace(inject(Router).currentNavigation()?.finalUrl?.toString() ?? inject(Router).url);
   readonly id = input.required<string>();
 
@@ -55,6 +61,9 @@ export class ProduitFiche {
   readonly duree = computed(() => (this.p() ? dureeLabel(this.p()!) : ''));
 
   readonly icones = ICONES;
+
+  /** Vrai quand la météo d'au moins un lieu est affichée. */
+  readonly meteo = linkedSignal({ source: () => this.id(), computation: () => false });
 
   /** Repères affichés sous la description. */
   readonly reperes = computed(() => {
@@ -79,7 +88,7 @@ export class ProduitFiche {
   readonly etapes = computed(() => (this.p()?.afficherItineraire === false ? [] : trierEtapes(this.p()?.etapes ?? [])));
 
   /** Jours placés sur la carte, pour sa légende. */
-  readonly joursPlaces = computed(() => [...new Set(this.etapes().filter((e) => e.latitude != null).map((e) => e.numeroJour))]);
+  readonly joursPlaces = computed(() => [...new Set(this.points().length ? this.etapes().filter((e) => e.latitude != null).map((e) => e.numeroJour) : this.approches().map((a) => this.etapes()[a.etapes[0]]?.numeroJour ?? 1))]);
   readonly couleur = couleurJour;
 
   /** La carte des lieux est inutile si celle du départ montre déjà tout. */
@@ -104,10 +113,26 @@ export class ProduitFiche {
     return [{ latitude: p.latitude, longitude: p.longitude, titre: p.pointRendezVous || p.titre, sousTitre: p.adresse || p.destination }];
   });
 
+  /** Rien n'est placé : les villes sont cherchées d'après leur nom. */
+  readonly recherche = resource({
+    params: () => (this.p() && !this.points().length && this.parcoursVisible() ? Number(this.id()) : undefined),
+    loader: ({ params }) => this.villes.produit(params),
+  });
+  readonly approches = computed(() => {
+    const p = this.p();
+    return p && !this.points().length ? pointsApproches(p, this.etapes(), this.recherche.value() ?? []) : [];
+  });
+  readonly surCarte = computed<PointCarte[]>(() => (this.points().length ? this.points() : this.approches()));
+  /** Nombre d'étapes du programme visibles sur la carte. */
+  readonly etapesPlacees = computed(() => (this.points().length || this.approches().reduce((n, a) => n + a.etapes.length, 0)));
+  /** Vrai quand la vraie route remplace les pointillés. */
+  readonly route = linkedSignal({ source: () => this.surCarte(), computation: () => false });
+
   /** Rang du marqueur de l'étape choisie, s'il est placé. */
   readonly centre = computed(() => {
     const choisi = this.choisi();
-    const rang = choisi === null ? -1 : this.points().findIndex((point) => point.numero === choisi + 1);
+    const rang = choisi === null ? -1 : this.points().length ? this.points().findIndex((point) => point.numero === choisi + 1)
+      : this.approches().findIndex((a) => a.etapes.includes(choisi));
     return rang < 0 ? null : rang;
   });
 
@@ -131,6 +156,16 @@ export class ProduitFiche {
   readonly lienApproche = computed(() => `https://www.google.com/maps?${this.requeteCarte()}`);
   /** Adresse de confiance : domaine fixe, et les textes saisis sont encodés. */
   readonly carteApprochee = computed(() => this.sanitizer.bypassSecurityTrustResourceUrl(`${this.lienApproche()}&hl=fr&output=embed`));
+
+  /** Lien du QR code : l'étape choisie, sinon tout le trajet ; pour une activité, la route depuis la position du touriste. */
+  readonly lienTelephone = computed(() => {
+    const points = this.points();
+    const centre = this.centre();
+    const choisi = this.choisi();
+    if (points.length && !this.etapes().length) return lienItineraire(points[0]);
+    if (points.length) return lienTrajet((centre === null ? points : [points[centre]]).map((point) => `${point.latitude},${point.longitude}`));
+    return lienTrajet((choisi === null ? this.lieuxApproches() : [this.etapes()[choisi].lieu]).map((lieu) => `${lieu}, Tunisie`));
+  });
 
   choisir(i: number) {
     this.choisi.set(this.choisi() === i ? null : i);

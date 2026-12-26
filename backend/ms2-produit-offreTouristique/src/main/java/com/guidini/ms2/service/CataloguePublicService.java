@@ -1,6 +1,8 @@
 package com.guidini.ms2.service;
 
 import com.guidini.ms2.domain.*;
+import com.guidini.ms2.exception.RessourceIntrouvableException;
+import com.guidini.ms2.meteo.LieuMeteo;
 import com.guidini.ms2.repository.*;
 import com.guidini.ms2.web.dto.*;
 import jakarta.persistence.criteria.*;
@@ -18,6 +20,41 @@ public class CataloguePublicService {
     public CataloguePublicService(ProduitRepository produits, OffreProduitRepository offres) {
         this.produits = produits;
         this.offres = offres;
+    }
+
+    /** Destinations des produits publies, sans doublon. */
+    public List<LieuMeteo> destinationsMeteo() {
+        return sansDoublon(produits.findByStatut(StatutPublication.PUBLIEE).stream()
+                .map(p -> new LieuMeteo(p.getDestination(), null, null)));
+    }
+
+    /** Lieux d'un produit publie : les villes traversees si son programme est visible, sinon sa destination. */
+    public List<LieuMeteo> lieuxMeteo(Long id) {
+        Produit p = produits.findById(id).filter(x -> x.getStatut() == StatutPublication.PUBLIEE)
+                .orElseThrow(() -> new RessourceIntrouvableException("Produit introuvable"));
+        if (!Boolean.FALSE.equals(p.getAfficherItineraire())) {
+            var villes = sansDoublon(p.getEtapes().stream()
+                    .sorted(Comparator.comparing(EtapeCircuit::getNumeroJour).thenComparing(EtapeCircuit::getOrdre))
+                    .map(e -> new LieuMeteo(e.getLieu(), e.getLatitude(), e.getLongitude())));
+            if (!villes.isEmpty()) return villes.stream().limit(6).toList();
+        }
+        return sansDoublon(java.util.stream.Stream.of(new LieuMeteo(p.getDestination(), p.getLatitude(), p.getLongitude())));
+    }
+
+    private static final java.util.regex.Pattern GOUVERNORAT =
+            java.util.regex.Pattern.compile("gouvernorat\\s+(?:de\\s+la\\s+|de\\s+|du\\s+|d['’]\\s*)?([^,]+)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Secours quand la destination est mal ecrite : la ville du gouvernorat cite dans l'adresse. */
+    public List<LieuMeteo> gouvernoratMeteo(Long id) {
+        return produits.findById(id).filter(x -> x.getStatut() == StatutPublication.PUBLIEE).map(Produit::getAdresse)
+                .map(GOUVERNORAT::matcher).filter(java.util.regex.Matcher::find)
+                .map(m -> List.of(new LieuMeteo(m.group(1).trim(), null, null))).orElse(List.of());
+    }
+
+    private static List<LieuMeteo> sansDoublon(java.util.stream.Stream<LieuMeteo> lieux) {
+        Map<String, LieuMeteo> uniques = new LinkedHashMap<>();
+        lieux.filter(l -> present(l.nom())).forEach(l -> uniques.putIfAbsent(l.nom().trim().toLowerCase(Locale.ROOT), l));
+        return List.copyOf(uniques.values());
     }
 
     public static Specification<OffreProduit> offresVisibles() {

@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:catalogue;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop", "eureka.client.enabled=false",
-        "ms2.kafka.publication.enabled=false"})
+        "ms2.kafka.publication.enabled=false", "guidini.meteo.active=false"})
 class CataloguePublicTest {
     @Autowired WebApplicationContext context;
     @Autowired ProduitRepository produits;
@@ -65,6 +65,27 @@ class CataloguePublicTest {
         }
         mvc.perform(get("/api/produits/" + brouillon.getIdProduit())).andExpect(status().isNotFound());
         mvc.perform(get("/api/produits/" + p.getIdProduit() + "/etapes")).andExpect(status().isBadRequest());
+    }
+    @Autowired com.guidini.ms2.service.CataloguePublicService cataloguePublic;
+    @Test void meteoPubliqueDesSeulsProduitsPublies() throws Exception {
+        Produit p = produit("Musee", StatutPublication.PUBLIEE, 25);
+        produit("Medina", StatutPublication.PUBLIEE, 30);
+        Produit brouillon = produit("Secret", StatutPublication.BROUILLON, 10);
+        brouillon.setDestination("Lieu secret"); produits.save(brouillon);
+        // Meteo desactivee pendant les tests : reponse vide, jamais une erreur.
+        mvc.perform(get("/api/produits/meteo")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/produits/meteo-carte")).andExpect(status().isOk()).andExpect(jsonPath("$.heures.length()").value(0));
+        mvc.perform(get("/api/produits/meteo?idProduit=" + p.getIdProduit())).andExpect(status().isOk());
+        mvc.perform(get("/api/produits/meteo?idProduit=" + brouillon.getIdProduit())).andExpect(status().isNotFound());
+        Assertions.assertEquals(java.util.List.of("Tunis"), cataloguePublic.destinationsMeteo().stream().map(l -> l.nom()).toList());
+    }
+    @Test void meteoDuGouvernoratSiLaDestinationEstMalEcrite() throws Exception {
+        Produit p = produit("Quad", StatutPublication.PUBLIEE, 25);
+        Assertions.assertTrue(cataloguePublic.gouvernoratMeteo(p.getIdProduit()).isEmpty());
+        p.setAdresse("Désert de Kébili, gouvernorat de Kébili, Tunisie"); produits.save(p);
+        Assertions.assertEquals("Kébili", cataloguePublic.gouvernoratMeteo(p.getIdProduit()).get(0).nom());
+        p.setStatut(StatutPublication.BROUILLON); produits.save(p);
+        Assertions.assertTrue(cataloguePublic.gouvernoratMeteo(p.getIdProduit()).isEmpty());
     }
     @Test void datePrevueVisibleParLesTouristes() throws Exception {
         Produit p = produit("Musee", StatutPublication.PUBLIEE, 25);

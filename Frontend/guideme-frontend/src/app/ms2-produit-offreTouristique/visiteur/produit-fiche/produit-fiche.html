@@ -35,6 +35,7 @@
       @if (etapes().length) { <button type="button" (click)="aller('programme')">Programme</button> }
       @if (parcoursVisible()) { <button type="button" (click)="aller('parcours')">{{ p.categorie === 'CIRCUIT' ? 'Carte & itinéraire' : 'Carte' }}</button> }
       @if (p.typeDepart) { <button type="button" (click)="aller('depart')">Départ</button> }
+      @if (meteo()) { <button type="button" (click)="aller('meteo')">Météo</button> }
       <button type="button" (click)="aller('pratique')">Infos pratiques</button>
       @if (inclus().length || nonInclus().length) { <button type="button" (click)="aller('inclus')">Inclus / Non inclus</button> }
       @if (p.conditions) { <button type="button" (click)="aller('conditions')">Conditions</button> }
@@ -63,27 +64,31 @@
 
         @if (p.typeDepart) { <section id="depart" class="large"><app-depart-infos [p]="p" /></section> }
 
+        <div id="meteo" class="large">@defer (on idle) { <app-meteo-produit [p]="p" (disponible)="meteo.set($event)" /> }</div>
+
         <ng-template #carte>
           <div class="titre-section">
             <h2>{{ p.categorie === 'CIRCUIT' ? 'Carte & itinéraire' : 'Où exactement ?' }}</h2>
             @if (choisi() !== null) { <button type="button" class="lien" (click)="choisi.set(null)">Tout le parcours</button> }
           </div>
-          @if (points().length) {
-            <app-carte-lieux [points]="points()" [relier]="etapes().length > 0" [centre]="centre()" />
-            @if (etapes().length) {
+          @if (surCarte().length || recherche.isLoading()) {
+            <app-carte-lieux [points]="surCarte()" [relier]="etapes().length > 0" [route]="true" [noms]="!points().length || !etapes().length" [zoomInitial]="!etapes().length ? 6 : null" [centre]="centre()" (routeTrouvee)="route.set($event)" />
+            @if (etapes().length && surCarte().length) {
               @if (joursPlaces().length > 1) {
                 <ul class="legende">@for (j of joursPlaces(); track j) { <li><i [style.background]="couleur(j)"></i>Jour {{ j }}</li> }</ul>
               }
-              <p class="note">La ligne pointillée indique l’ordre des étapes, pas la route suivie.
-                @if (points().length < etapes().length) { {{ points().length }} étape(s) sur {{ etapes().length }} sont placées. }
+              <p class="note">{{ route() ? 'Route conseillée en voiture, dans l’ordre des étapes.' : 'La ligne pointillée indique l’ordre des étapes, pas la route suivie.' }}
+                @if (etapesPlacees() < etapes().length) { {{ etapesPlacees() }} étape(s) sur {{ etapes().length }} sont placées. }
               </p>
-            } @else {
+            } @else if (points().length) {
               <p class="note"><a [href]="itineraire(points()[0])" target="_blank" rel="noopener">Calculer mon itinéraire ↗</a></p>
             }
+            @if (approches().length) { <p class="note">Position approximative, d’après les noms de lieux. <a [href]="lienApproche()" target="_blank" rel="noopener">Ouvrir dans Google Maps ↗</a></p> }
           } @else {
             <iframe class="carte-approchee" [src]="carteApprochee()" [title]="'Carte : ' + lieuxApproches().join(', ')" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
             <p class="note">Position approximative, d’après les noms de lieux. <a [href]="lienApproche()" target="_blank" rel="noopener">Ouvrir dans Google Maps ↗</a></p>
           }
+          @defer (on idle) { <app-qr-carte [lien]="lienTelephone()" [texte]="etapes().length && choisi() === null ? 'le trajet' : 'le lieu'" /> }
         </ng-template>
 
         @if (p.conditions) {
