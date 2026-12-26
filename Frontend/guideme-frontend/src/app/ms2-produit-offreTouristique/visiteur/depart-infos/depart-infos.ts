@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { Produit } from '../../admin/catalogue.model';
 import { enZones, zonesArrets } from '../../carte/zones';
 import { CarteLieux, PointCarte, lienItineraire } from '../../carte/carte-lieux';
+import { QrCarte } from '../../carte/qr-carte';
 
 /** Points du départ : les arrêts numérotés, ou le lieu de rendez-vous. */
 function pointsDepart(p: Produit): PointCarte[] {
@@ -21,7 +22,7 @@ export const departSurCarte = (p: Produit) => pointsDepart(p).length > 0 || zone
 /** Départ vu par le client : rendez-vous, arrêts avec leurs heures, ou zone de prise en charge. */
 @Component({
   selector: 'app-depart-infos',
-  imports: [CarteLieux],
+  imports: [CarteLieux, QrCarte],
   templateUrl: './depart-infos.html',
   styleUrl: './depart-infos.scss',
 })

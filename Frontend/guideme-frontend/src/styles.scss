@@ -13,6 +13,9 @@ body { font-family: 'Poppins', sans-serif; color: var(--navy); background: var(-
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
+/* Logo Guidini : version « clair » (texte blanc) sur les fonds foncés. */
+.logo-guidini { display: block; flex: none; width: auto; }
+
 /* ===== Mode sombre (toute l'application) =====
    La page entière est inversée ; les photos et les zones déjà foncées sont ré-inversées pour garder leurs couleurs. */
 html.sombre {
@@ -22,7 +25,7 @@ html.sombre {
   --garde: invert(1) hue-rotate(180deg);
   img, video, iframe,
   [style*='background-image'],
-  app-accueil .stage,
+  app-accueil :is(.stage, .envie, .promo),
   app-se-connecter .visual,
   app-signup .decor,
   app-catalogue-liste .tete,
@@ -36,7 +39,10 @@ html.sombre {
   app-touriste .hero,
   app-footer .footer { filter: var(--garde); }
 
+  /* Les barres claires deviennent foncées : le logo passe en texte blanc. */
+  img.logo-guidini { content: url('/logo-guidini-clair.svg'); }
+
   /* Un élément situé dans une zone déjà ré-inversée ne doit pas l'être une seconde fois. */
-  :is([style*='background-image'], app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero)
+  :is([style*='background-image'], app-se-connecter .visual, app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero, app-accueil .envie, app-accueil .promo)
     :is(img, video, [style*='background-image']) { filter: none; }
 }

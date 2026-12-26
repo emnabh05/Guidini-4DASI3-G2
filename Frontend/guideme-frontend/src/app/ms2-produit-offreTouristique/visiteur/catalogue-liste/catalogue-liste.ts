@@ -6,6 +6,7 @@ import { message } from '../../admin/catalogue.store';
 import { Carte, THEMES, TypeCarte, typeLabel, espace } from '../catalogue-public';
 import { CatalogueRecherche, FiltresCatalogue } from '../catalogue-recherche';
 import { BanniereProduits } from '../banniere-produits/banniere-produits';
+import { MeteoBadge } from '../meteo/meteo-badge';
 import { VitrineProduits } from '../vitrine-produits/vitrine-produits';
 
 /**
@@ -14,7 +15,7 @@ import { VitrineProduits } from '../vitrine-produits/vitrine-produits';
  */
 @Component({
   selector: 'app-catalogue-liste',
-  imports: [FormsModule, RouterLink, VitrineProduits, BanniereProduits],
+  imports: [FormsModule, RouterLink, VitrineProduits, BanniereProduits, MeteoBadge],
   host: { '[class.vitrine]': "type() === 'PRODUIT'" },
   templateUrl: './catalogue-liste.html',
   styleUrl: './catalogue-liste.scss',

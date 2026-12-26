@@ -51,7 +51,9 @@ export class ProduitsListe {
   recherche = signal('');
   /** Colonne triée ; sans tri, les derniers modifiés viennent en premier. */
   readonly tri = signal<{ cle: CleTri; sens: 1 | -1 } | null>(null);
-  statut = signal<StatutPublication | 'TOUS'>('TOUS');
+  /** `?statut=EN_ATTENTE` (liens du tableau de bord) ouvre la liste déjà filtrée. */
+  statut = signal<StatutPublication | 'TOUS'>(
+    STATUTS.find((s) => s.value === inject(ActivatedRoute).snapshot.queryParamMap.get('statut'))?.value ?? 'TOUS');
 
   /** Produits visibles : ceux du prestataire connecté, ou tous pour l'admin. */
   private readonly perimetre = computed(() =>

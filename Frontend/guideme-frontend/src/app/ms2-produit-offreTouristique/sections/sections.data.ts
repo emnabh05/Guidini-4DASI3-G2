@@ -18,10 +18,18 @@ export interface Section {
 }
 
 const IMG = {
-  carthage: '/img/carthage.jpg',
-  sidi: '/img/sidi.jpg',
-  sahara: '/img/sahara.jpg',
-  nature: '/img/aindraham.jpg',
+  carthage: '/img/sections/carthage.jpg',
+  sidi: '/img/sections/sidi-bou-said.jpg',
+  sahara: '/img/sections/sahara.jpg',
+  nature: '/img/sections/ain-draham.jpg',
+};
+
+/** Auteurs des photos (Wikimedia Commons) : leur licence impose de les citer. Photos redimensionnées. */
+export const CREDITS: Record<string, { lieu: string; auteur: string; licence: string; urlLicence: string; source: string }> = {
+  [IMG.sidi]: { lieu: 'Sidi Bou Saïd', auteur: 'Habib M’henni', licence: 'CC BY 4.0', urlLicence: 'https://creativecommons.org/licenses/by/4.0/', source: 'https://commons.wikimedia.org/wiki/File:Sidi_Bou_Said,_Tunisia,_19_March_2018_DSC_8004.jpg' },
+  [IMG.carthage]: { lieu: 'Carthage', auteur: 'Institute for the Study of the Ancient World', licence: 'CC BY 2.0', urlLicence: 'https://creativecommons.org/licenses/by/2.0/', source: 'https://commons.wikimedia.org/wiki/File:Antonine_Baths_at_Carthage.jpg' },
+  [IMG.nature]: { lieu: 'Aïn Draham', auteur: 'Eyakaddour', licence: 'CC BY-SA 4.0', urlLicence: 'https://creativecommons.org/licenses/by-sa/4.0/', source: 'https://commons.wikimedia.org/wiki/File:For%C3%AAt_de_Ain_Draham.jpg' },
+  [IMG.sahara]: { lieu: 'Sahara', auteur: 'Dennis G. Jarvis', licence: 'CC BY-SA 2.0', urlLicence: 'https://creativecommons.org/licenses/by-sa/2.0/', source: 'https://commons.wikimedia.org/wiki/File:Tunisia-3658_-_Here_come_the_rides......_(7847620450).jpg' },
 };
 
 /** Contenu éditorial des entrées du menu public : il présente Guidini et son offre. */

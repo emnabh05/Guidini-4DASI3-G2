@@ -19,6 +19,9 @@
   @if (d.descriptionDepart) { <p class="libre">{{ d.descriptionDepart }}</p> }
   @if (d.lieuArrivee) { <p>Retour : <b>{{ d.lieuArrivee === d.lieuDepart ? 'au même endroit que le départ' : d.lieuArrivee }}</b></p> }
   @if (d.photoDepart) { <img [src]="d.photoDepart" alt="Lieu de départ" loading="lazy" /> }
-  @if (d.typeDepart === 'RENDEZ_VOUS' && points().length) { <a [href]="itineraire(points()[0])" target="_blank" rel="noopener">Calculer mon itinéraire ↗</a> }
+  @if (d.typeDepart === 'RENDEZ_VOUS' && points().length) {
+    <a [href]="itineraire(points()[0])" target="_blank" rel="noopener">Calculer mon itinéraire ↗</a>
+    @defer (on idle) { <app-qr-carte [lien]="itineraire(points()[0])" texte="la route vers le rendez-vous" /> }
+  }
 </div>
 @if (surCarte()) { <app-carte-lieux [points]="points()" [zone]="zone()" /> }

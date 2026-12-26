@@ -6,7 +6,8 @@ b { font-weight: 700; }
 .page > *, .card > * { position: absolute; }
 .card .mi, .card .rv { position: absolute; }
 
-.page > app-navbar-prestataire { inset: 0 0 auto; }
+/* La barre est hors du zoom (même taille sur toutes les pages) : on retire la place que la maquette lui réservait. */
+.page { margin-top: -58px; }
 
 /* ===== Bandeau de bienvenue : 78 → 262 ===== */
 .hero { left: 0; top: 58px; width: 1672px; height: 116px; background: url('/prestataire/hero.jpg') center / 100% 100% no-repeat; }

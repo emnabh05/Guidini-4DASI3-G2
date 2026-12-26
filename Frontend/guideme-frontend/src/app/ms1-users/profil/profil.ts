@@ -41,7 +41,9 @@ export class Profil implements OnInit {
   erreur = signal('');
   retour = signal<{ ok: boolean; texte: string } | null>(null);
   moi = signal<Moi | null>(null);
-  photo = signal<string | null>(null);
+  /** Photo partagée avec la barre : elle y change en même temps que sur cette page. */
+  photo = this.session.photo;
+  accueil = computed(() => this.session.redirectionPour(this.session.utilisateur()?.role ?? ''));
   
 
   roleLibelle = computed(() => LIBELLES[this.moi()?.role ?? ''] ?? '');
@@ -121,8 +123,8 @@ export class Profil implements OnInit {
 
   private chargerPhoto(id: number) {
     this.http.get<{ photo: string | null }>(`${API}/${id}/photo`).subscribe({
-      next: (r) => this.photo.set(r.photo),
-      error: () => this.photo.set(null),
+      next: (r) => this.session.majPhoto(id, r.photo),
+      error: () => this.session.majPhoto(id, null),
     });
   }
 
@@ -185,8 +187,7 @@ export class Profil implements OnInit {
       const reduite = await this.reduire(fichier, 256);
       this.http.put<{ photo: string }>(`${API}/${m.idUtilisateur}/photo`, { photo: reduite }).subscribe({
         next: (r) => {
-          this.photo.set(r.photo);
-        this.session.majPhoto(m.idUtilisateur, r.photo);
+          this.session.majPhoto(m.idUtilisateur, r.photo);
           this.signaler(true, 'Photo de profil mise à jour ✓');
         },
         error: (e) => this.signaler(false, this.messageErreur(e, "Échec de l'envoi de la photo.")),
@@ -201,7 +202,6 @@ export class Profil implements OnInit {
     if (!m) return;
     this.http.delete(`${API}/${m.idUtilisateur}/photo`).subscribe({
       next: () => {
-        this.photo.set(null);
         this.session.majPhoto(m.idUtilisateur, null);
         this.signaler(true, 'Photo supprimée ✓');
       },
