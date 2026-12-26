@@ -14,8 +14,6 @@ import { DetailReclamation } from './ms7-complaints-notifications/detail-reclama
 import { Prestataire } from './espaces/prestataire/prestataire';
 import { SectionPage } from './ms2-produit-offreTouristique/sections/section-page';
 import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogue-liste/catalogue-liste';
-import { ProduitFiche } from './ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche';
-import { OffreFiche } from './ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche';
 import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
@@ -28,8 +26,8 @@ export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
   // Catalogue public (visiteur / touriste).
   { path: 'catalogue', component: CatalogueListe, canActivate: [chargerCatalogueSaufListe], title: 'Catalogue · Guidini' },
-  { path: 'catalogue/produits/:id', component: ProduitFiche, canActivate: [chargerCatalogue], title: 'Produit · Guidini' },
-  { path: 'catalogue/offres/:id', component: OffreFiche, canActivate: [chargerCatalogue], title: 'Offre · Guidini' },
+  { path: 'catalogue/produits/:id', loadComponent: () => import('./ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche').then((m) => m.ProduitFiche), canActivate: [chargerCatalogue], title: 'Produit · Guidini' },
+  { path: 'catalogue/offres/:id', loadComponent: () => import('./ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche').then((m) => m.OffreFiche), canActivate: [chargerCatalogue], title: 'Offre · Guidini' },
   // Même catalogue, vu depuis l'espace touriste (en-tête touriste conservé).
   {
     path: 'touriste/catalogue',
@@ -37,8 +35,8 @@ export const routes: Routes = [
     canActivateChild: [chargerCatalogueSaufListe],
     children: [
       { path: '', component: CatalogueListe, title: 'Catalogue · Guidini' },
-      { path: 'produits/:id', component: ProduitFiche, title: 'Produit · Guidini' },
-      { path: 'offres/:id', component: OffreFiche, title: 'Offre · Guidini' },
+      { path: 'produits/:id', loadComponent: () => import('./ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche').then((m) => m.ProduitFiche), title: 'Produit · Guidini' },
+      { path: 'offres/:id', loadComponent: () => import('./ms2-produit-offreTouristique/visiteur/offre-fiche/offre-fiche').then((m) => m.OffreFiche), title: 'Offre · Guidini' },
     ],
   },
   {
