@@ -141,3 +141,5 @@ b { font-weight: 600; }
 .acc { h2 { font-size: 18px; } .tile { font-size: 14px; font-weight: 400; box-shadow: none; background: #f8faff;
   svg { width: 30px; height: 30px; margin-bottom: 4px; } &.primary { background: #1366dd; box-shadow: none; } } }
 .val .vide { position: absolute; left: 61px; top: 75px; margin: 0; font-size: 13.5px; color: #6b778f; }
+.avatar-photo { border-radius: 50%; object-fit: cover; }
+.profil-lien { text-decoration: none; display: flex; align-items: center; gap: 8px; }

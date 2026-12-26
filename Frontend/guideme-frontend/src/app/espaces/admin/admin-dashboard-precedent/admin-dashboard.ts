@@ -2,7 +2,7 @@ import { Component, HostListener, computed, inject, signal } from '@angular/core
 import { HttpClient } from '@angular/common/http';
 import { catchError, expand, firstValueFrom, of, EMPTY, reduce } from 'rxjs';
 import { MS2_URL } from '../../../ms2-produit-offreTouristique/api';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Theme } from '../../../core/theme/theme';
 import { AGENDA_GOOGLE } from '../../../ms2-produit-offreTouristique/admin/agenda-google';
 import { Session } from '../../../ms1-users/session';
@@ -20,12 +20,12 @@ interface Publication {
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [ClocheNotifications],
-  templateUrl: './admin-dashboard.html',
+  imports: [ClocheNotifications, RouterLink],
+    templateUrl: './admin-dashboard.html',
   styleUrl: './admin-dashboard.scss',
 })
 export class AdminDashboard {
-  private readonly session = inject(Session);
+protected readonly session = inject(Session);
   private readonly router = inject(Router);
 
   /** Maquette dessinée sur 1672 px de large : mise à l'échelle par `zoom`. */
@@ -36,6 +36,7 @@ export class AdminDashboard {
   readonly theme = inject(Theme);
 
   menuOpen = signal(false);
+  photoProfil = signal<string | null>(null);
   active = signal('Tableau de bord');
 
   /** Sous-menu déroulant ouvert (label du parent) et choix courant. */
@@ -44,6 +45,7 @@ export class AdminDashboard {
   private readonly subItemH = 42;
 
   clickNav(n: { label: string; sub?: string[] }) {
+     if (n.label === 'Utilisateurs') { this.router.navigateByUrl('/admin/utilisateurs'); return; }
     if (n.sub) {
       this.openSub.set(this.openSub() === n.label ? null : n.label);
     } else {
@@ -110,6 +112,13 @@ export class AdminDashboard {
     void this.charger(`${MS2_URL}/offresTouristiques/gestion`, this.offres);
     void this.charger(`${MS2_URL}/reservations`, this.reservations);
     void this.compterReclamations();
+        this.http.get<{ idUtilisateur: number }>('/api/utilisateurs/moi').subscribe({
+      next: (moi) => this.http.get<{ photo: string | null }>(`/api/utilisateurs/${moi.idUtilisateur}/photo`).subscribe({
+        next: (r) => this.photoProfil.set(r.photo),
+        error: () => this.photoProfil.set(null),
+      }),
+      error: () => this.photoProfil.set(null),
+    });
   }
 
   private async charger<T>(url: string, cible: { set(v: T | null): void }) {
