@@ -83,7 +83,7 @@ public class OffreController {
     public OffreProduit modifier(@PathVariable Long id, @RequestBody OffreProduit donnees,
             HttpServletRequest request) {
         verifierAcces(id, request);
-        return ChargementReponse.offre(service.modifierOffre(id, donnees));
+        return ChargementReponse.offre(service.modifierOffre(id, donnees, AccesUtilisateur.estAdmin(request)));
     }
 
     @PostMapping("/{id}/dupliquer")

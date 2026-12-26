@@ -1,11 +1,12 @@
 import { Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { MeteoBadge } from '../meteo/meteo-badge';
 import { Carte } from '../catalogue-public';
 
 /** Page « Produits » : les activités en bande à faire défiler, les circuits en grandes cartes avec leurs étapes. */
 @Component({
   selector: 'app-vitrine-produits',
-  imports: [RouterLink],
+  imports: [RouterLink, MeteoBadge],
   templateUrl: './vitrine-produits.html',
   styleUrl: './vitrine-produits.scss',
 })

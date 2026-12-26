@@ -55,6 +55,46 @@ class ServicesTest {
     }
 
     @Test
+    void offrePublieeModifiableParLAdministrateurSeulement() {
+        OffreProduitRepository repo = mock(OffreProduitRepository.class);
+        ProduitRepository produits = mock(ProduitRepository.class);
+        Produit ancien = activite(), nouveau = activite(), brouillon = activite();
+        ancien.setIdProduit(1L); nouveau.setIdProduit(2L); brouillon.setIdProduit(3L);
+        ancien.setStatut(StatutPublication.PUBLIEE);
+        nouveau.setStatut(StatutPublication.PUBLIEE);
+        when(produits.findById(2L)).thenReturn(Optional.of(nouveau));
+        when(produits.findById(3L)).thenReturn(Optional.of(brouillon));
+        OffreProduit o = offre("Offre", ancien);
+        o.setStatut(StatutPublication.PUBLIEE);
+        when(repo.findById(1L)).thenReturn(Optional.of(o));
+        when(repo.save(any(OffreProduit.class))).thenAnswer(i -> i.getArgument(0));
+        OffreProduitService service = new OffreProduitService(repo, produits,
+                mock(org.springframework.context.ApplicationEventPublisher.class));
+
+        assertThrows(IllegalStateException.class, () -> service.modifierOffre(1L, offre("Prestataire", ancien), false));
+        assertEquals("Offre", o.getTitre());
+
+        service.modifierOffre(1L, offre("Corrigee", nouveau), true);
+        assertEquals(StatutPublication.PUBLIEE, o.getStatut());
+        assertEquals("Corrigee", o.getTitre());
+        assertEquals(java.util.List.of(2L), o.getProduits().stream().map(Produit::getIdProduit).toList());
+
+        assertThrows(RuntimeException.class, () -> service.modifierOffre(1L, offre("Non publie", brouillon), true));
+        assertThrows(RuntimeException.class, () -> service.modifierOffre(1L, offre("Vide"), true));
+    }
+
+    private OffreProduit offre(String titre, Produit... produits) {
+        OffreProduit o = new OffreProduit();
+        o.setTitre(titre);
+        o.setDescription("Description");
+        o.setPrixGlobal(new BigDecimal("50.00"));
+        o.setDateDebut(java.time.LocalDate.of(2026, 12, 25));
+        o.setDateFin(java.time.LocalDate.of(2026, 12, 31));
+        for (Produit p : produits) o.ajouterProduit(p);
+        return o;
+    }
+
+    @Test
     void soumissionPuisAcceptationEtModificationInterdite() {
         ProduitRepository repo = mock(ProduitRepository.class);
         Produit p = activite();

@@ -9,7 +9,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.Instant;
+import java.util.Set;
 
 @Entity
 @Table(name = "missions")
@@ -48,6 +53,45 @@ public class Mission {
     private Integer nombreProfessionnels;
     private Integer nombreGuides;
     private Integer nombreChauffeurs;
+
+    private Integer dureeInvitationMinutes;
+    private LocalTime heureDebut;
+
+    public int getDureeInvitationMinutes() {
+        return dureeInvitationMinutes == null ? 1440 : dureeInvitationMinutes;
+    }
+
+    public LocalTime getHeureDebut() {
+        return heureDebut == null ? LocalTime.of(9, 0) : heureDebut;
+    }
+
+    public void configurerDelai(Integer minutes, LocalTime heure) {
+        if (minutes != null && !Set.of(1, 15, 60, 360, 1440, 2880).contains(minutes)) {
+            throw new IllegalArgumentException("Durée d’invitation non autorisée.");
+        }
+        dureeInvitationMinutes = minutes;
+        heureDebut = heure;
+    }
+
+    public Instant debut() {
+        return dateDebut.atTime(getHeureDebut()).atZone(ZoneId.of("Africa/Tunis")).toInstant();
+    }
+
+    @Column(precision = 12, scale = 3)
+    private BigDecimal tarifGuide;
+    @Column(precision = 12, scale = 3)
+    private BigDecimal tarifChauffeur;
+
+    public void definirTarifs(BigDecimal guide, BigDecimal chauffeur) {
+        if (guide != null) Tarif.verifier(guide);
+        if (chauffeur != null) Tarif.verifier(chauffeur);
+        tarifGuide = placesPour(TypePrestation.GUIDE) > 0 ? guide : null;
+        tarifChauffeur = placesPour(TypePrestation.CHAUFFEUR) > 0 ? chauffeur : null;
+    }
+
+    public BigDecimal tarifPour(TypePrestation type) {
+        return type == TypePrestation.GUIDE ? tarifGuide : tarifChauffeur;
+    }
 
     protected Mission() {
     }

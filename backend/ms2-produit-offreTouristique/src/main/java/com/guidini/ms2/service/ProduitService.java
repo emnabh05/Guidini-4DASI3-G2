@@ -241,6 +241,19 @@ public class ProduitService {
         cible.setEquipement(source.getEquipement());
         cible.setImagePrincipale(source.getImagePrincipale());
         cible.setVideoUrl(source.getVideoUrl());
+        cible.setAfficherItineraire(source.getAfficherItineraire());
+        cible.setTypeDepart(source.getTypeDepart());
+        cible.setHeureDepart(source.getHeureDepart());
+        cible.setMinutesAvance(source.getMinutesAvance());
+        cible.setDescriptionDepart(source.getDescriptionDepart());
+        cible.setPhotoDepart(source.getPhotoDepart());
+        cible.setModePriseEnCharge(source.getModePriseEnCharge());
+        cible.setConfirmationDepart(source.getConfirmationDepart());
+        cible.setTitresJours(source.getTitresJours().stream().map(t -> t == null ? "" : t).toList());
+        cible.setArrets(source.getArrets().stream()
+                .map(a -> new ArretDepart(a.getNom().trim(), a.getHeure(), a.getLatitude(), a.getLongitude())).toList());
+        cible.setZone(source.getZone().stream()
+                .map(z -> new PointZone(z.getLatitude(), z.getLongitude(), z.getNumero(), z.getExclusion())).toList());
     }
 
     public List<Produit> rechercherParDestination(String destination) {

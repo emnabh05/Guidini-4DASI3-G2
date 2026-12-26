@@ -55,7 +55,7 @@
               <h3>Connectez-vous pour réserver</h3>
               <p>Votre réservation sera enregistrée dans votre espace voyageur.</p>
               @if (erreur()) { <p class="form-error" role="alert">{{ erreur() }}</p> }
-              <a class="primary link-button" routerLink="/login" (click)="fermer()">Se connecter</a>
+              <a class="primary link-button" routerLink="/login" [queryParams]="{ retour: retour() }" (click)="fermer()">Se connecter</a>
               <a class="signup-link" routerLink="/register" (click)="fermer()">Créer un compte voyageur</a>
             </div>
           } @else {

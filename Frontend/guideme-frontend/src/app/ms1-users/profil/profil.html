@@ -1,5 +1,5 @@
 <section class="page">
-  <a routerLink="/" class="retour">← Retour</a>
+  <a [routerLink]="accueil()" class="retour">← Retour</a>
   <h1>Mon profil</h1>
 
   @if (retour(); as r) {

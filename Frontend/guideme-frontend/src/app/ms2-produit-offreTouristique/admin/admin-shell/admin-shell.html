@@ -1,11 +1,7 @@
 <div class="adm" [class.nav-open]="menuMobile()">
   <aside class="adm-side">
     <a routerLink="/admin" class="adm-brand">
-      <svg width="34" height="44" viewBox="0 0 40 46" aria-hidden="true">
-        <path d="M20 0C9 0 1 8 1 18c0 12 19 28 19 28s19-16 19-28C39 8 31 0 20 0z" fill="#f59a0c" />
-        <path d="M29 11l-7 7-10-3-2 2 8 4-3 6-3 .5 1 2 4-1 4 1 .5-3 4-3 3 6 2-2-3-9 6-6c1-1 0-3-2-2z" fill="#fff" transform="translate(0 1) scale(.9)" />
-      </svg>
-      <span><b>Guidini</b><small>Administration</small></span>
+      <span><img class="logo-guidini" src="/logo-guidini-clair.svg" alt="Guidini" width="156" height="58" /><small>Administration</small></span>
     </a>
 
     <nav>
@@ -13,7 +9,7 @@
         @if (n.sub) {
           <button type="button" class="adm-nav" [class.on]="dansCatalogue()" (click)="catalogueOuvert.set(!catalogueOuvert())"
             [attr.aria-expanded]="catalogueOuvert()">
-            <svg viewBox="0 0 24 24">@for (p of n.icon; track p) { <path [attr.d]="p" /> }</svg>
+            <svg viewBox="0 0 24 24">@for (p of n.paths; track p) { <path [attr.d]="p" /> }</svg>
             <span>{{ n.label }}</span>
             <svg class="chev" [class.up]="catalogueOuvert()" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
           </button>
@@ -31,13 +27,18 @@
             </ul>
           }
         } @else {
-          <a class="adm-nav" [class.on]="actif(n)" [routerLink]="n.link">
-            <svg viewBox="0 0 24 24">@for (p of n.icon; track p) { <path [attr.d]="p" /> }</svg>
+          <a class="adm-nav" [routerLink]="n.link" [routerLinkActive]="n.link === '/admin' ? '' : 'on'">
+            <svg viewBox="0 0 24 24">@for (p of n.paths; track p) { <path [attr.d]="p" /> }</svg>
             <span>{{ n.label }}</span>
           </a>
         }
       }
     </nav>
+
+    <button type="button" class="adm-logout" (click)="logout()">
+      <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+      Se déconnecter
+    </button>
   </aside>
 
   <div class="adm-main">
@@ -45,39 +46,27 @@
       <button type="button" class="adm-burger" (click)="menuMobile.set(!menuMobile())" aria-label="Menu">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
-
-      <label class="adm-search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
-        <input #q type="search" placeholder="Rechercher un utilisateur (nom, email)..." aria-label="Rechercher"
-          (keyup.enter)="rechercher(q.value)" />
-      </label>
-
       <span class="adm-fill"></span>
       <app-cloche-notifications class="adm-bell" />
-
-      <div class="adm-um">
-        <button type="button" class="adm-userbtn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
-          <img [src]="photoProfil() ?? '/admin/avatar.jpg'" alt="" />
-          <span class="adm-user"><b>{{ nomAdmin() }}</b><small>Super Administrateur</small></span>
-          <svg class="chev" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
-        </button>
-        @if (menuOpen()) {
-          <div class="adm-menu" role="menu">
-            <a routerLink="/profil" role="menuitem" (click)="menuOpen.set(false)">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg>Mon profil
-            </a>
-            <button type="button" class="out" role="menuitem" (click)="logout()">
-              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" /></svg>Déconnexion
-            </button>
-          </div>
-        }
-      </div>
+      <button type="button" class="adm-compte" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
+        <img [src]="photo() || '/admin/avatar.jpg'" alt="" />
+        <span class="adm-user"><b>{{ nomAdmin() }}</b><small>Administrateur</small></span>
+        <svg class="chev" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
+      </button>
+      @if (menuOpen()) {
+        <div class="adm-menu" role="menu">
+          <a routerLink="/admin/profil" class="profil-l" role="menuitem" (click)="menuOpen.set(false)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg>Mon profil
+          </a>
+          <button type="button" role="menuitem" class="sortie" (click)="logout()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" /></svg>Déconnexion
+          </button>
+        </div>
+      }
     </header>
-
     <main class="adm-content">
       <router-outlet />
     </main>
-
     @if (store.toast(); as t) {
       <div class="alert toast" [class.ok]="t.type === 'ok'" [class.error]="t.type === 'error'" role="status">
         <svg viewBox="0 0 24 24">

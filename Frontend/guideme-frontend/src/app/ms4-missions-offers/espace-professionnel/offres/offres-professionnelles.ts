@@ -1,5 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Session } from '../../../ms1-users/session';
+import { MonVehicule } from './mon-vehicule';
+import { FicheVehicule } from '../../fiche-vehicule';
+import { ApiMs4 } from '../../api-ms4';
+import { MissionsEtat } from '../partage/missions-etat';
+import { resource, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OffreProfessionnelle, OffresEtat, TypeOffre } from './offres-etat';
 
@@ -18,11 +23,13 @@ function normaliser(texte: string): string {
 
 @Component({
   selector: 'app-offres-professionnelles',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, MonVehicule, FicheVehicule],
   templateUrl: './offres-professionnelles.html',
   styleUrl: './offres-professionnelles.scss',
 })
 export class OffresProfessionnelles {
+  private readonly session = inject(Session);
+  readonly chauffeur = computed(() => this.session.utilisateur()?.role === 'CHAUFFEUR');
   readonly etat = inject(OffresEtat);
   readonly joursSemaine = nomsJours;
   readonly recherche = signal('');
@@ -56,19 +63,30 @@ export class OffresProfessionnelles {
       return jour < 1 ? null : { jour, date: dateIso(annee, numero, jour) };
     });
   });
+  private readonly api = inject(ApiMs4);
+  private readonly missions = inject(MissionsEtat);
+  readonly vehicule = resource({
+    params: () => this.chauffeur() ? this.session.utilisateur()?.id : undefined,
+    loader: () => this.api.monVehicule()
+  });
+  readonly absences = resource({loader: () => this.api.absences()});
+  private libre(date:string) {
+    return (!this.chauffeur() || (this.vehicule.hasValue() && this.vehicule.value()?.disponible !== false))
+      && this.absences.hasValue() && !this.absences.value().some(a => a.debut <= date && date <= a.fin)
+      && !this.missions.invitations().some(({invitation:i}) => i?.statut === 'RETENUE'
+        && i.mission.statut !== 'TERMINEE' && i.mission.statut !== 'ANNULEE'
+        && i.mission.dateDebut <= date && date <= i.mission.dateFin);
+  }
   readonly joursDisponibles = computed(() => new Set(this.cases().flatMap(jour =>
-    jour && this.etat.offres().some(o => o.debut <= jour.date && o.fin >= jour.date) ? [jour.date] : [],
+    jour && this.libre(jour.date) && this.etat.publiees().some(o => o.debut <= jour.date && o.fin >= jour.date) ? [jour.date] : [],
   )));
   readonly resultats = computed(() => {
     const recherche = normaliser(this.recherche());
-    const { annee, numero } = this.mois();
-    const moisDebut = dateIso(annee, numero, 1);
-    const moisFin = dateIso(annee, numero + 1, 0);
     return this.etat.offres().filter((offre) => {
       if (this.type() && offre.type !== this.type()) return false;
       if (this.zone() && offre.zone !== this.zone()) return false;
       if (!normaliser([offre.titre, offre.type, offre.zone, offre.description].join(' ')).includes(recherche)) return false;
-      return this.disponibilite() !== 'mois' || !offre.debut || (offre.debut <= moisFin && offre.fin >= moisDebut);
+      return this.disponibilite() !== 'mois' || !offre.debut || (offre.statut === 'Publiée' && [...this.joursDisponibles()].some(d => offre.debut <= d && d <= offre.fin));
     });
   });
 
@@ -169,7 +187,7 @@ export class OffresProfessionnelles {
   }
 
   private nouvelleOffre(): Omit<OffreProfessionnelle, 'tarif'> & { tarif: number | null } {
-    return { id: '', titre: '', type: 'Guide touristique', zone: '', description: '', langue: 'Français', tarif: null,
+    return { id: '', titre: '', type: this.chauffeur() ? 'Chauffeur' : 'Guide touristique', zone: '', description: '', langue: 'Français', tarif: null,
       debut: '', fin: '', statut: 'Publiée', image: '' };
   }
 }

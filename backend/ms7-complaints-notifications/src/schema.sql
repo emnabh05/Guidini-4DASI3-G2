@@ -61,6 +61,30 @@ CREATE TABLE IF NOT EXISTS reclamations_historique (
 );
 CREATE INDEX IF NOT EXISTS idx_reclamations_historique ON reclamations_historique (reclamation_id, cree_le);
 
+-- Priorité, élément concerné, annulation par l'auteur et pièces jointes.
+ALTER TABLE reclamations ADD COLUMN IF NOT EXISTS priorite TEXT NOT NULL DEFAULT 'NORMALE';
+ALTER TABLE reclamations ADD COLUMN IF NOT EXISTS concerne TEXT;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'reclamations'::regclass
+                   AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%ANNULEE%') THEN
+        ALTER TABLE reclamations DROP CONSTRAINT IF EXISTS reclamations_statut_check;
+        ALTER TABLE reclamations ADD CONSTRAINT reclamations_statut_check
+            CHECK (statut IN ('OUVERTE', 'EN_COURS', 'RESOLUE', 'REJETEE', 'ANNULEE'));
+    END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS reclamations_pieces (
+    id BIGSERIAL PRIMARY KEY,
+    reclamation_id BIGINT NOT NULL REFERENCES reclamations (id) ON DELETE CASCADE,
+    nom TEXT NOT NULL,
+    type TEXT NOT NULL,
+    taille INTEGER NOT NULL,
+    contenu BYTEA NOT NULL,
+    cree_le TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_reclamations_pieces ON reclamations_pieces (reclamation_id, id);
+
 CREATE TABLE IF NOT EXISTS conflits (
     id BIGSERIAL PRIMARY KEY,
     plaignant_id BIGINT NOT NULL CHECK (plaignant_id > 0),

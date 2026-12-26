@@ -26,6 +26,11 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               {
+                "glob": "maplibre-gl.css",
+                "input": "node_modules/maplibre-gl/dist",
+                "output": "maplibre"
+              },
+              {
                 "glob": "**/*",
                 "input": "public"
               },

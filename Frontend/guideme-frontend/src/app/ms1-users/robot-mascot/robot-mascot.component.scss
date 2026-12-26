@@ -1,0 +1,4 @@
+:host { position: absolute; inset: 0; pointer-events: none; }
+canvas { display: block; width: 100%; height: 100%; }
+.secours { position: absolute; left: 8%; bottom: 4%; height: 62%; max-width: 60%; object-fit: contain; object-position: left bottom; }
+@media (max-width: 960px) { .secours { left: 3%; height: 88%; } }

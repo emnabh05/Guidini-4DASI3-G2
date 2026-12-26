@@ -1,6 +1,7 @@
 const target = process.env.GUIDINI_GATEWAY_URL || 'http://localhost:8080';
 
 module.exports = {
+  '/api/utilisateurs/**': { target },
   '/api/auth/**': { target },
   '/api/reservations': { target },
   '/api/reservations/**': { target },
@@ -8,6 +9,7 @@ module.exports = {
   '/api/paiements/**': { target },
   '/api/notifications': { target },
   '/api/notifications/**': { target },
+  '/api/messagerie/**': { target },
   '/api/missions': { target },
   '/api/missions/**': { target },
   '/api/offres': { target },

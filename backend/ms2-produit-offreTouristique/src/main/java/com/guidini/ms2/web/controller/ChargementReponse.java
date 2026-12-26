@@ -9,6 +9,9 @@ final class ChargementReponse {
 
     static Produit produit(Produit produit) {
         produit.getEtapes().size();
+        produit.getTitresJours().size();
+        produit.getArrets().size();
+        produit.getZone().size();
         return produit;
     }
 

@@ -13,6 +13,7 @@ public class MissionOutboxEvent {
     private Long id;
     private UUID eventId;
     @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     private MissionEventType eventType;
     private Long missionId;
     private Long invitationId;

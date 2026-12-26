@@ -6,12 +6,14 @@ import { DatePipe } from '@angular/common';
 import { CatalogueStore, ProduitApi, trierEtapes } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
 import { EtapeCircuit, dureeLabel, statutLabel } from '../catalogue.model';
+import { dureeEtape, minutesLabel, titreEtape, typeEtapeLabel } from '../../programme/programme';
+import { DepartInfos } from '../../visiteur/depart-infos/depart-infos';
 import { MS2_URL } from '../../api';
 
 /** Fiche détaillée d'une activité ou d'un circuit (admin : modération ; prestataire : suivi de sa demande). */
 @Component({
   selector: 'app-produit-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, DepartInfos],
   templateUrl: './produit-detail.html',
   styleUrl: './produit-detail.scss',
 })
@@ -64,6 +66,10 @@ export class ProduitDetail {
   /** Publication directe : seulement par l'admin, sur ses propres produits (règle MS2). */
   readonly peutPublier = computed(() => !this.prestataire && this.p()?.prestataire === ADMIN_PROPRIETAIRE && this.modifiable());
 
+  readonly titre = titreEtape;
+  readonly typeLabel = typeEtapeLabel;
+  readonly duree = dureeEtape;
+  readonly minutesLabel = minutesLabel;
   readonly dureeLabel = dureeLabel;
   readonly statutLabel = statutLabel;
 

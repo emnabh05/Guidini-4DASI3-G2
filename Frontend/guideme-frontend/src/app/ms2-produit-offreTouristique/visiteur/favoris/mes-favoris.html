@@ -1,0 +1,29 @@
+<section class="page">
+  <h1>Mes favoris</h1>
+  @if (cartes().length) {
+    <p class="intro">{{ cartes().length }} expérience{{ cartes().length > 1 ? 's' : '' }} enregistrée{{ cartes().length > 1 ? 's' : '' }}</p>
+    <div class="grille">
+      @for (c of cartes(); track c.id) {
+        <article>
+          <a [routerLink]="'/touriste' + c.lien.join('/')">
+            <div class="photo" [style.background-image]="c.image ? 'url(' + c.image + ')' : null"><span>{{ typeLabel(c.type) }}</span></div>
+            <div class="corps">
+              <h2>{{ c.titre }}</h2>
+              <p>📍 {{ c.lieu }} · {{ c.info }}</p>
+              @if (c.prix != null) { <b>À partir de {{ c.prix }} DT</b> }
+            </div>
+          </a>
+          <button type="button" (click)="favoris.basculer(c.id)" [attr.aria-label]="'Retirer des favoris : ' + c.titre" title="Retirer des favoris">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z" /></svg>
+          </button>
+        </article>
+      }
+    </div>
+  } @else {
+    <div class="vide">
+      <h2>Aucun favori pour le moment</h2>
+      <p>Cliquez sur le cœur d’une expérience, sur votre page d’accueil, pour la retrouver ici.</p>
+      <a routerLink="/touriste">Découvrir les expériences</a>
+    </div>
+  }
+</section>

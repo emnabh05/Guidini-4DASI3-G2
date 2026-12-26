@@ -1,10 +1,8 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Session } from '../../ms1-users/session';
 import { ReservationsApi, ReservationResponse } from '../../ms3-reservations-payments/reservations-api';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
-import { ctxPrestataire } from '../../ms2-produit-offreTouristique/admin/catalogue.context';
 import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/navbar-prestataire';
 
 @Component({
@@ -17,8 +15,6 @@ import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/
 export class PrestataireReservations {
   private readonly api = inject(ReservationsApi);
   private readonly catalogue = inject(CatalogueStore);
-  private readonly ctx = ctxPrestataire(inject(Session));
-  readonly agency = this.ctx.proprietaire;
   readonly reservations = signal<ReservationResponse[]>([]);
   readonly chargement = signal(true);
   readonly erreur = signal('');

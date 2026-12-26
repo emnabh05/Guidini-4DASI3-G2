@@ -1,0 +1,92 @@
+@if (choisi(); as m) {
+  <section aria-labelledby="titre-meteo">
+    <div class="tete">
+      <h2 id="titre-meteo">Météo à</h2>
+      @if (lieux().length > 1) {
+        <select aria-label="Ville" [value]="m.lieu" (change)="choisirVille($any($event.target).value)">
+          @for (l of lieux(); track l.lieu) { <option [value]="l.lieu" [selected]="l === m">{{ l.lieu }}</option> }
+        </select>
+      } @else { <strong>{{ m.lieu }}</strong> }
+    </div>
+
+    <div class="scene">
+      <div class="carte"><app-carte-meteo [carte]="carte()" [echelle]="echelle()" [heure]="rangCarte()" [lieux]="lieux()" [choisi]="m" (choisir)="choisi.set($event)" /></div>
+
+      <div class="couches" role="group" aria-label="Couche de la carte">
+        @for (e of echelles; track e.cle) {
+          <button type="button" [class.on]="e === echelle()" [attr.aria-pressed]="e === echelle()" (click)="echelle.set(e)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="e.icone" /></svg>{{ e.nom }}</button>
+        }
+      </div>
+      <button type="button" class="oeil" [attr.aria-pressed]="detail()" aria-label="Afficher ou masquer le détail" (click)="detail.set(!detail())">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" /></svg>
+      </button>
+
+      @if (detail() && heure(); as h) {
+        <div class="detail" aria-live="polite">
+          <p><strong>{{ nombre(h.temperature) }} °C</strong><app-icone-meteo [code]="h.icone" /></p>
+          <small>{{ h.description }} · {{ rang() ? libelle(h.heure) : 'maintenant' }}</small>
+          <dl>
+            <div><dt>Ressenti</dt><dd>{{ nombre(h.ressenti) }} °C</dd></div>
+            <div><dt>Pluie</dt><dd>{{ nombre(h.pluie) }} mm</dd></div>
+            <div><dt>Vent</dt><dd>{{ nombre(h.vent) }} km/h</dd></div>
+            <div><dt>Direction</dt><dd>{{ h.directionVent }}° {{ direction(h.directionVent) }}
+              <svg viewBox="0 0 24 24" aria-hidden="true" [style.rotate.deg]="h.directionVent + 180"><path d="M12 20V4M6 10l6-6 6 6" /></svg></dd></div>
+            <div><dt>Humidité</dt><dd>{{ h.humidite }} %</dd></div>
+            <div><dt>Nuages</dt><dd>{{ h.nuages }} %</dd></div>
+            <div><dt>Pression</dt><dd>{{ h.pression }} hPa</dd></div>
+            @if (soleil(); as s) {
+              <div><dt>Lever du soleil</dt><dd>{{ s.lever }}</dd></div>
+              <div><dt>Coucher du soleil</dt><dd>{{ s.coucher }}</dd></div>
+            }
+          </dl>
+        </div>
+      }
+
+      <div class="legende" [attr.aria-label]="'Échelle : ' + echelle().nom">
+        <div>@for (v of legende().valeurs; track $index) { <span>{{ v }}</span> }<b>{{ echelle().unite }}</b></div>
+        <i [style.background]="legende().fond"></i>
+      </div>
+
+      @if (heure(); as h) {
+        <div class="temps">
+          <button type="button" aria-label="Heure précédente" [disabled]="rang() === 0" (click)="avancer(-1)">‹</button>
+          <div>
+            <output>{{ rang() ? libelle(h.heure) : 'Maintenant' }}</output>
+            <input type="range" min="0" [max]="m.heures.length - 1" [value]="rang()" (input)="rang.set(+$any($event.target).value)"
+                   aria-label="Heure affichée" [attr.aria-valuetext]="libelle(h.heure)" />
+            <ol aria-hidden="true">@for (x of m.heures; track x.heure; let i = $index) { @if (i % 3 === 0) { <li>{{ x.heure.slice(11, 16) }}</li> } }</ol>
+          </div>
+          <button type="button" aria-label="Heure suivante" [disabled]="rang() === m.heures.length - 1" (click)="avancer(1)">›</button>
+        </div>
+      }
+    </div>
+
+    <div class="periodes" role="radiogroup" aria-label="Période">
+      @for (x of periodes; track x.cle) {
+        <label><input type="radio" name="periode-meteo" [checked]="periode() === x.cle" (change)="periode.set(x.cle)" />{{ x.nom }}</label>
+      }
+    </div>
+
+    <ul class="colonnes">
+      @if (periode() === '24h') {
+        @for (h of m.heures; track h.heure; let i = $index) {
+          <li><button type="button" [class.on]="i === rang()" [attr.aria-label]="'Voir ' + libelle(h.heure)" (click)="rang.set(i)">
+            <span>{{ h.heure.slice(11, 16) }}</span><app-icone-meteo [code]="h.icone" [title]="h.description" /><b>{{ arrondir(h.temperature) }}°</b>
+            <small [class.eau]="h.risquePluie >= 20">{{ h.risquePluie }} %</small><small>{{ arrondir(h.vent) }} km/h</small></button></li>
+        }
+      } @else {
+        @for (j of jours(); track j.date) {
+          <li class="jour" [class.prevu]="j.prevu">
+            <span>{{ j.label }}</span><app-icone-meteo [code]="j.icone" [title]="j.description" /><span><b>{{ j.max }}°</b> {{ j.min }}°</span>
+            <small [class.eau]="j.pluie > 0">{{ nombre(j.pluie) }} mm</small><small>{{ j.vent }} km/h</small>
+            @if (j.prevu) { <small class="visite">Votre visite</small> }
+          </li>
+        }
+      }
+    </ul>
+
+    <p class="note">@if (tropLoin(); as date) { Prévisions du {{ date }} disponibles environ deux semaines avant. }
+      Heure de Tunis. Données : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+  </section>
+}

@@ -9,10 +9,15 @@ import { RouterLink } from '@angular/router';
 })
 export class Footer {
   year = new Date().getFullYear();
-  cols = [
-    { title: 'Explorer', links: ['Activités', 'Circuits', 'Offres', 'Hébergements', 'Communauté'] },
-    { title: 'Guidini', links: ['À propos', 'Nos professionnels', 'Blog', 'Carrières', 'Presse'] },
-    { title: 'Aide', links: ['Centre d’aide', 'Contact', 'Conditions de réservation', 'Politique d’annulation', 'FAQ'] },
+  /** Uniquement des pages qui existent. Les pages « touriste » demandent la connexion puis reviennent au bon endroit. */
+  readonly cols: { title: string; links: { label: string; lien: string; type?: string }[] }[] = [
+    { title: 'Explorer', links: [
+      { label: 'Activités', lien: '/catalogue', type: 'ACTIVITE' }, { label: 'Circuits', lien: '/catalogue', type: 'CIRCUIT' },
+      { label: 'Offres', lien: '/catalogue', type: 'OFFRE' }, { label: 'Hébergements', lien: '/accommodation' }] },
+    { title: 'Guidini', links: [
+      { label: 'À propos', lien: '/the-camp' }, { label: 'Communauté', lien: '/communaute' }, { label: 'Créer un compte', lien: '/register' }] },
+    { title: 'Mon voyage', links: [
+      { label: 'Mes réservations', lien: '/touriste/reservations' }, { label: 'Mes favoris', lien: '/touriste/favoris' },
+      { label: 'Déposer une réclamation', lien: '/touriste/reclamations/nouvelle' }] },
   ];
-  socials = ['Facebook', 'Instagram', 'YouTube', 'TikTok'];
 }

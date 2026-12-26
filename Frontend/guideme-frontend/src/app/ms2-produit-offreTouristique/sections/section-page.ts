@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CatalogueStore } from '../admin/catalogue.store';
 import { produitVisible } from '../visiteur/catalogue-public';
-import { SECTIONS } from './sections.data';
+import { CREDITS, SECTIONS } from './sections.data';
 
 @Component({
   selector: 'app-section-page',
@@ -25,4 +25,7 @@ export class SectionPage {
 
   section = computed(() => SECTIONS.find((s) => s.key === this.key()) ?? SECTIONS[0]);
   all = SECTIONS;
+
+  /** Crédits des photos affichées sur la page, sans doublon. */
+  readonly credits = computed(() => [...new Set([this.section().hero, ...this.section().blocks.map((b) => b.img)])].map((i) => CREDITS[i]));
 }

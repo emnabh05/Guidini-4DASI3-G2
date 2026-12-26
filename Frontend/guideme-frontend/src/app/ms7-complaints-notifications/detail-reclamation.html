@@ -1,0 +1,66 @@
+<main class="page large">
+  <nav class="fil"><a routerLink="/touriste">Accueil</a> › <a routerLink="/touriste/reclamations">Mes réclamations</a> ›
+    <b>{{ numero(id) }}</b></nav>
+
+  @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+  @if (refusees.length) {
+    <p class="erreur" role="alert">Réclamation enregistrée, mais ces fichiers n'ont pas été joints : {{ refusees.join(', ') }}</p>
+  }
+
+  @if (!connecte()) {
+    <p class="etat">Connectez-vous pour voir cette réclamation.</p>
+  } @else if (reclamation(); as r) {
+    <div class="colonnes">
+      <section class="carte bloc">
+        <div class="titre"><h1>Réclamation n° {{ numero(r.id) }}</h1>
+          <span class="statut" [attr.data-statut]="r.statut">{{ statuts[r.statut] }}</span></div>
+        <h2>{{ r.sujet }}</h2>
+        <dl>
+          <div><dt>Déposée le</dt><dd>{{ r.creeLe | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          <div><dt>Catégorie</dt><dd>{{ categorie(r.categorie).libelle }}</dd></div>
+          <div><dt>Priorité</dt><dd>{{ priorites[r.priorite] }}</dd></div>
+          @if (r.concerne) { <div><dt>Concerne</dt><dd>{{ r.concerne }}</dd></div> }
+        </dl>
+        <h3>Description</h3>
+        <p class="long">{{ r.description }}</p>
+        @if (r.reponse) { <p class="long reponse"><b>Réponse de l'administrateur</b>{{ r.reponse }}</p> }
+
+        @if (r.pieces?.length) {
+          <h3>Pièces jointes ({{ r.pieces!.length }})</h3>
+          @for (p of r.pieces; track p.id) {
+            <div class="piece"><span>📄</span><span class="texte"><b>{{ p.nom }}</b><small>{{ taille(p.taille) }}</small></span>
+              <button type="button" class="secondaire" (click)="telecharger(p)">Télécharger</button></div>
+          }
+        }
+
+        @if (confirmation()) {
+          <div class="boutons" role="alert">
+            <span>Annuler définitivement cette réclamation ?</span>
+            <button type="button" class="secondaire" (click)="confirmation.set(false)">Non</button>
+            <button type="button" class="danger" [disabled]="envoi()" (click)="annuler()">Oui, annuler</button>
+          </div>
+        } @else if (r.statut === 'OUVERTE' || r.statut === 'EN_COURS') {
+          <div class="boutons">
+            @if (r.statut === 'OUVERTE') { <a class="secondaire" routerLink="modifier">✎ Modifier la réclamation</a> }
+            <button type="button" class="danger" (click)="confirmation.set(true)">× Annuler la réclamation</button>
+          </div>
+        }
+      </section>
+
+      <aside class="carte bloc">
+        <h2>Historique du traitement</h2>
+        <ol class="frise">
+          @for (e of etapes(); track $index) {
+            <li [attr.data-etat]="e.etat">
+              <b>{{ e.titre }}</b>
+              <small>{{ e.date ? (e.date | date: 'dd/MM/yyyy HH:mm') : '—' }}</small>
+              @if (e.texte) { <span>{{ e.texte }}</span> }
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+  } @else if (!erreur()) {
+    <p class="etat">Chargement…</p>
+  }
+</main>

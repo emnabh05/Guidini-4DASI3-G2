@@ -8,10 +8,10 @@ import java.time.LocalDate;
 
 public record OffreReponse(Long id, Long prestataireId, BigDecimal tarifPropose, String message,
                            StatutOffre statut, String services, String localisation, String langue,
-                           TypePrestation typePrestation, LocalDate disponibleDu, LocalDate disponibleAu) {
-    public static OffreReponse de(OffrePrestation offre) {
+                           TypePrestation typePrestation, LocalDate disponibleDu, LocalDate disponibleAu, Vehicule vehicule) {
+    public static OffreReponse de(OffrePrestation offre, Vehicule vehicule) {
         return new OffreReponse(offre.getId(), offre.getPrestataireId(), offre.getTarifPropose(),
                 offre.getMessage(), offre.getStatut(), offre.getServices(), offre.getLocalisation(),
-                offre.getLangue(), offre.getTypePrestation(), offre.getDisponibleDu(), offre.getDisponibleAu());
+                offre.getLangue(), offre.getTypePrestation(), offre.getDisponibleDu(), offre.getDisponibleAu(), vehicule);
     }
 }

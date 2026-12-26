@@ -3,11 +3,33 @@
 export type CategorieProduit = 'ACTIVITE' | 'CIRCUIT';
 export type StatutPublication = 'BROUILLON' | 'EN_ATTENTE' | 'PUBLIEE' | 'REFUSEE' | 'ARCHIVEE';
 
+/** Nature d'un moment du programme (icônes et libellés : programme/programme.ts). */
+export type TypeEtape = 'TRANSFERT' | 'VISITE' | 'ACTIVITE' | 'REPAS' | 'PAUSE' | 'NUIT';
+
+/** Arrêt où le prestataire passe chercher des clients, dans l'ordre de passage. */
+export interface ArretDepart {
+  nom: string;
+  /** Zone dessinée autour de l'arrêt. MS2 la garde dans `zone`, avec le rang de l'arrêt pour numéro. */
+  coins?: [number, number][];
+  heure?: string | null; // "HH:mm"
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/** Coin d'une zone ; `numero` regroupe les coins d'une même zone. */
+export interface PointZone { latitude: number; longitude: number; numero?: number | null; exclusion?: boolean | null; }
+
 export interface EtapeCircuit {
   idEtape?: number;
   numeroJour: number;
   ordre: number;
   lieu: string;
+  titre?: string; // sans titre, le lieu sert de titre
+  type?: TypeEtape;
+  dureeMinutes?: number | null;
+  tempsFort?: boolean;
+  optionnelle?: boolean;
+  imageUrl?: string;
   latitude?: number | null;
   longitude?: number | null;
   heureDebut?: string; // "HH:mm"
@@ -54,6 +76,19 @@ export interface Produit {
   createdAt: string;
   updatedAt: string;
   etapes: EtapeCircuit[];
+  /** false : programme caché aux touristes. */
+  afficherItineraire?: boolean;
+  titresJours: string[];
+  // Départ : l'adresse est `pointRendezVous`, son point `latitude` / `longitude`.
+  typeDepart?: 'RENDEZ_VOUS' | 'PRISE_EN_CHARGE';
+  heureDepart?: string | null; // "HH:mm"
+  minutesAvance?: number | null;
+  descriptionDepart?: string;
+  photoDepart?: string;
+  modePriseEnCharge?: 'ARRETS' | 'ZONE';
+  confirmationDepart?: 'LA_VEILLE' | 'A_LA_RESERVATION';
+  arrets: ArretDepart[];
+  zone: PointZone[];
 }
 
 export interface OffreProduit {
@@ -93,5 +128,5 @@ export function dureeLabel(p: Pick<Produit, 'categorie' | 'dureeMinutes' | 'dure
   if (!m) return '—';
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${r}` : `${h} heure${h > 1 ? 's' : ''}`;
+  return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} heure${h > 1 ? 's' : ''}`;
 }

@@ -1,3 +1,4 @@
+import { roleGuard } from '../../ms1-users/auth.guard';
 import { Routes } from '@angular/router';
 import { MissionsEtat } from './partage/missions-etat';
 
@@ -8,6 +9,18 @@ export const routesProfessionnelles: Routes = [
     loadComponent: () => import('./espace-professionnel').then((m) => m.EspaceProfessionnel),
     children: [
       {
+        path: 'professionnel/profil',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mon profil | Guidini Professionnel',
+        loadComponent: () => import('../../ms1-users/profil/profil').then(m => m.Profil),
+      },
+      {
+        path: 'professionnel/planning',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mon planning | Guidini',
+        loadComponent: () => import('./planning').then(m => m.Planning),
+      },
+      {
         path: 'professionnel',
         pathMatch: 'full',
         title: 'Accueil professionnel | Guidini',
@@ -15,7 +28,8 @@ export const routesProfessionnelles: Routes = [
       },
       {
         path: 'missions',
-        title: 'Missions disponibles | Guidini',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mes missions | Guidini',
         loadComponent: () => import('./missions/missions-disponibles').then((m) => m.MissionsDisponibles),
       },
       {
