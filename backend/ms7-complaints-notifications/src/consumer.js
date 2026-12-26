@@ -10,6 +10,7 @@ const titres = {
   INVITATION_SENT: 'Nouvelle invitation',
   INVITATION_ACCEPTED: 'Invitation acceptée',
   INVITATION_REFUSED: 'Invitation refusée',
+  PLANNING_CONFLICT: 'Invitation clôturée pour indisponibilité',
   PROFESSIONAL_SELECTED: 'Vous avez été retenu',
   PROFESSIONAL_NOT_SELECTED: 'Votre candidature n’a pas été retenue',
   MISSION_UPDATED: 'Mission modifiée',

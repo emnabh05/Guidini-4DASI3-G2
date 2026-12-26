@@ -438,6 +438,54 @@ class RecrutementIntegrationTest {
                 "{\"prestataireId\":" + pro + "}"), 201), "$.id");
     }
 
+    @Test
+    void protegeAbsencesEtBloqueLesInvitationsSurLaBorneIncluse() throws Exception {
+        String url = "/missions/planning";
+        String corps = """
+                {"debut":"2026-12-02","fin":"2026-12-04","motif":"Privé"}
+                """;
+        corps(appeler("POST", url, corps), 403);
+        corps(appeler("POST", url, corps, 901, "GUIDE"), 201);
+        corps(appeler("POST", url, corps, 901, "GUIDE"), 409);
+        int id = JsonPath.read(corps(appeler("GET", url, null, 901, "GUIDE"), 200), "$[0].id");
+        corps(appeler("DELETE", url + "/" + id, null, 902, "CHAUFFEUR"), 404);
+        String filtre = url + "/occupes?debut=2026-12-01&fin=2026-12-02";
+        assertThat(corps(appeler("GET", filtre, null), 200)).contains("901").doesNotContain("Privé");
+        int m = creerMission();
+        corps(appeler("POST", "/missions/" + m + "/publier", null), 200);
+        corps(appeler("POST", "/invitations?missionId=" + m, "{\"prestataireId\":901}"), 409);
+        corps(appeler("DELETE", url + "/" + id, null, 901, "GUIDE"), 204);
+        inviterGuide(m, 901);
+    }
+
+    @Test
+    void uneSeuleSelectionSimultaneeEtLiberationApresAnnulation() throws Exception {
+        int[] missions = {creerMission(), creerMission()};
+        int[] ids = new int[2];
+        for (int j=0; j<2; j++) {
+            corps(appeler("POST", "/missions/" + missions[j] + "/publier", null), 200);
+            ids[j] = inviterGuide(missions[j], 903);
+            corps(appeler("POST", "/invitations/" + ids[j] + "/reponse",
+                    "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}", 903, "GUIDE"), 200);
+        }
+        String url = "/missions/planning/occupes?debut=2026-12-02&fin=2026-12-02";
+        assertThat(corps(appeler("GET", url, null), 200)).doesNotContain("903");
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        var essais = java.util.Arrays.stream(ids).mapToObj(id -> java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return appeler("POST", "/invitations/" + id + "/selection", null).statusCode();
+            } catch (Exception e) { throw new RuntimeException(e); }
+        })).toList();
+        var codes = essais.stream().map(java.util.concurrent.CompletableFuture::join).toList();
+        assertThat(codes).containsExactlyInAnyOrder(200, 409);
+        int gagnant = codes.indexOf(200);
+        assertThat(outbox.existsByInvitationIdAndEventType((long) ids[1-gagnant], MissionEventType.PLANNING_CONFLICT)).isTrue();
+        assertThat(corps(appeler("GET", url, null), 200)).contains("903");
+        corps(appeler("POST", "/missions/" + missions[gagnant] + "/annuler", null), 200);
+        assertThat(corps(appeler("GET", url, null), 200)).doesNotContain("903");
+    }
+
     private int creerMission() throws Exception {
         String mission = corps(appeler("POST", "/missions", """
                 {"createurId":987,"titre":"Visite","description":"Un groupe",

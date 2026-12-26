@@ -3,8 +3,14 @@
   <header><div><h1>Professional Hub</h1><p>Trouvez les meilleurs guides et chauffeurs pour vos missions</p></div>
     <input type="search" placeholder="Nom, prénom ou ville…" aria-label="Recherche" [ngModel]="filtre().recherche" (ngModelChange)="modifier({recherche:$event})">
   </header>
+  @if (planning.attente()) { <p role="status">Vérification des disponibilités…</p> }
+  @if (planning.erreur()) { <p role="alert">Planning inaccessible. <button (click)="planning.actualiser()">Réessayer</button></p> }
   <section class="filtres" aria-label="Filtres">
-    <select aria-label="Métier" [ngModel]="filtre().type" (ngModelChange)="modifier({type:$event})">
+    <select aria-label="Mission" [ngModel]="choix()" (ngModelChange)="choisirMission($event)">
+      <option [ngValue]="null">Toutes les missions</option>
+      @for (m of missions(); track m.id) { <option [ngValue]="m.id">{{m.titre}}</option> }
+    </select>
+    <select aria-label="Métier"  [ngModel]="filtre().type" (ngModelChange)="modifier({type:$event})">
       <option value="">Tous les métiers</option><option value="GUIDE">Guides</option><option value="CHAUFFEUR">Chauffeurs</option>
     </select>
     <select aria-label="Destination" [ngModel]="filtre().ville" (ngModelChange)="choisir($event)">
@@ -15,7 +21,8 @@
     </select>
     <input type="number" min="0" placeholder="Min DT" aria-label="Tarif minimum" [ngModel]="filtre().min" (ngModelChange)="modifier({min:$event})">
     <input type="number" min="0" placeholder="Max DT" aria-label="Tarif maximum" [ngModel]="filtre().max" (ngModelChange)="modifier({max:$event})">
-    <label>Disponible le <input type="date" [ngModel]="filtre().date" (ngModelChange)="modifier({date:$event})"></label>
+    @if (mission(); as m) { <span>{{m.debut}} → {{m.fin}} · {{m.langue}}</span> }
+    @else { <label>Disponible le <input type="date" [ngModel]="filtre().date" (ngModelChange)="modifier({date:$event})"></label> }
     <button (click)="reset()">Réinitialiser</button>
   </section>
   @if (message()) { <p role="status">{{message()}}</p> }

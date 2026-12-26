@@ -24,6 +24,22 @@ public interface InvitationRepository extends JpaRepository<Invitation, Long> {
         """)
     List<Long> missionsAEvaluer(@Param("maintenant") Instant maintenant);
 
+    @Query("""
+        select distinct i.prestataireId from Invitation i
+        where i.statut = com.guideme.ms4missionsoffers.domain.StatutInvitation.RETENUE
+        and i.mission.statut in (com.guideme.ms4missionsoffers.domain.StatutMission.OUVERTE,
+                                com.guideme.ms4missionsoffers.domain.StatutMission.ATTRIBUEE)
+        and i.mission.dateDebut <= :fin and i.mission.dateFin >= :debut
+        """)
+    List<Long> retenus(java.time.LocalDate debut, java.time.LocalDate fin);
+
+    @Query("""
+        select i from Invitation i join fetch i.mission m where i.prestataireId = :pro
+        and m.statut = com.guideme.ms4missionsoffers.domain.StatutMission.OUVERTE
+        and m.dateDebut <= :fin and m.dateFin >= :debut
+        """)
+    List<Invitation> chevauchements(long pro, java.time.LocalDate debut, java.time.LocalDate fin);
+
     boolean existsByMissionId(Long missionId);
     long countByMissionIdAndTypeProfessionnelAndStatut(Long missionId, TypePrestation type, StatutInvitation statut);
 

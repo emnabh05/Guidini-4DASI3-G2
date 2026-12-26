@@ -32,6 +32,7 @@ import java.util.List;
 public class InvitationService {
     private final java.time.Clock horloge;
     private final EcheancesInvitations echeances;
+    private final PlanningService planning;
     private final InvitationRepository repository;
     private final MissionService missionService;
     private final OffrePrestationService offreService;
@@ -40,7 +41,8 @@ public class InvitationService {
 
     public InvitationService(InvitationRepository repository, MissionService missionService,
                              OffrePrestationService offreService, MissionEvenements evenements,
-                             Ms1ProfessionnelsClient professionnels, java.time.Clock horloge, EcheancesInvitations echeances) {
+                             Ms1ProfessionnelsClient professionnels, java.time.Clock horloge, EcheancesInvitations echeances, PlanningService planning) {
+        this.planning = planning;
         this.horloge = horloge;
         this.echeances = echeances;
         this.repository = repository;
@@ -86,6 +88,7 @@ public class InvitationService {
         if (type == null || (typeOffre != null && type != typeOffre)) {
             throw new IllegalArgumentException("Le compte doit exister, être actif et correspondre au type de la mission.");
         }
+        planning.exigerLibre(professionnel, mission);
         return enregistrerInvitation(mission, professionnel, type, message);
     }
 
@@ -102,7 +105,11 @@ public class InvitationService {
     public List<Invitation> inviterAutomatiquement(Long missionId) {
         Mission mission = missionOuverte(missionId);
         List<Invitation> invitations = new ArrayList<>();
-        for (OffrePrestation offre : offreService.compatibles(mission)) {
+        var compatibles = offreService.compatibles(mission);
+        compatibles.stream().map(OffrePrestation::getPrestataireId).distinct().sorted().forEach(planning::verrouiller);
+        var occupes = planning.occupes(mission.getDateDebut(), mission.getDateFin());
+        for (OffrePrestation offre : compatibles) {
+            if (occupes.contains(offre.getPrestataireId())) continue;
             Long id = offre.getPrestataireId();
             if (repository.existsByMissionIdAndPrestataireId(missionId, id)) continue;
             TypePrestation type = typeProfessionnel(mission, id);
@@ -223,7 +230,9 @@ public class InvitationService {
         if (type == null || dejaRetenus >= mission.placesPour(type)) {
             throw new IllegalStateException("Aucune place disponible pour ce type de professionnel.");
         }
+        planning.exigerLibre(invitation.getPrestataireId(), mission);
         invitation.retenir();
+        planning.cloturerConflits(invitation.getPrestataireId(), mission.getDateDebut(), mission.getDateFin());
         if (retenus.size() + 1 == mission.getNombreProfessionnels()) {
             mission.changerStatut(StatutMission.ATTRIBUEE);
         }

@@ -1,4 +1,5 @@
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { disponibilites, MissionFiltre, couvre } from './disponibilites';
 import { FormsModule } from '@angular/forms';
 import type { Map as Globe, Marker } from 'maplibre-gl';
 import { ApiMs4, OffreMs4, ProfilHub } from '../api-ms4';
@@ -60,7 +61,24 @@ export class ProfessionalHub {
     this.profils().get(o.prestataireId)?.typeProfessionnel === o.typePrestation));
   readonly villes = computed(() => uniques(this.publiees().map(o => o.localisation)));
   readonly langues = computed(() => uniques([...Array.from(this.profils().values()).flatMap(langues), ...this.publiees().map(o => o.langue)]));
-  readonly resultats = computed(() => filtrer([...this.profils().values()], this.publiees(), this.filtre()));
+  readonly missions = input.required<MissionFiltre[]>();
+  readonly choix = signal<number|null>(null);
+  readonly mission = computed(() => this.missions().find(m => m.id === this.choix()));
+  readonly planning = disponibilites(() => {
+    const date = this.filtre().date;
+    return this.mission() ?? (date ? {debut:date,fin:date} : undefined);
+  });
+  readonly resultats = computed(() => {
+    const mission = this.mission();
+    const offres = this.publiees().filter(o => !mission || couvre(o,mission));
+    const profils = [...this.profils().values()].filter(p => this.planning.libre(p.idUtilisateur));
+    return filtrer(profils, offres, this.filtre()).filter(r => !mission || r.liste.length);
+  });
+  choisirMission(id:number|null) {
+    this.choix.set(id);
+    this.filtre.set({...initial});
+    this.choisir(this.mission()?.lieu ?? '');
+  }
   private readonly zones = signal<Record<string,Point>>({});
   private readonly carte = signal<Globe|null>(null);
   private readonly vueMonde = signal(true);
@@ -155,6 +173,7 @@ export class ProfessionalHub {
     this.carte()?.flyTo({center: point ?? centre, zoom: point ? 10 : 5.3, duration: 1600});
   }
   reset() {
+    this.choix.set(null);
     this.filtre.set({...initial});
     this.carte()?.flyTo({center: monde, zoom: this.zoomMonde(), bearing: 0, pitch: 0});
   }

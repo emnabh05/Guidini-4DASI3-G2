@@ -1,3 +1,4 @@
+import { couvre, disponibilites } from './disponibilites';
 import { Negociation } from '../negociation';
 import { NotificationsService } from '../../ms7-complaints-notifications/notifications.service';
 import { ProfessionalHub } from './professional-hub';
@@ -56,18 +57,18 @@ export class GestionMissions {
   readonly annuaire = viewChild(ProfessionalHub);
   readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
   readonly chargement = signal(true);
+  readonly ouvertes = computed(() => this.missions().filter(m => m.statut === 'Publiée'));
   readonly missionsPourOffre = computed(() => {
     const offre = this.offreSelectionnee();
     if (!offre) return [];
     return this.missions().filter(mission =>
       mission.statut === 'Publiée' &&
-      (offre.typePrestation === 'GUIDE' ? mission.nombreGuides : mission.nombreChauffeurs) > 0 &&
-      mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
-      mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
-      mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
+      couvre(offre, mission) &&
       !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
   });
-  missionOffreId: number | null = null;
+  readonly missionOffreId = signal<number|null>(null);
+  readonly periodeOffreChoisie = computed(() => this.missionsPourOffre().find(m => m.id === this.missionOffreId()));
+  readonly planning = disponibilites(this.periodeOffreChoisie);
   readonly selectee = signal<MissionAgence | null>(null);
   readonly message = signal('');
   readonly operationEnCours = signal(false);
@@ -207,7 +208,8 @@ export class GestionMissions {
       const recherches = [];
       if (mission.nombreGuides > 0) recherches.push(this.api.professionnels('GUIDE', mission.langue));
       if (mission.nombreChauffeurs > 0) recherches.push(this.api.professionnels('CHAUFFEUR', mission.langue));
-      const profils = (await Promise.all(recherches)).flat();
+      const [listes, occupes] = await Promise.all([Promise.all(recherches), this.api.occupes(mission.debut,mission.fin)]);
+      const profils = listes.flat().filter(p => !occupes.includes(p.idUtilisateur));
       if (this.missionRecherche === mission.id) {
         this.resultatsProfils = profils.map(p => ({ id: p.idUtilisateur, nom: p.prenom + ' ' + p.nom, langue: p.langues }));
       }
@@ -240,7 +242,9 @@ export class GestionMissions {
     this.offreSelectionnee.set(offre);
     this.profilOffre.set(null);
     this.messageProfil.set('');
-    this.missionOffreId = null;
+    const choix = this.annuaire()?.mission();
+    this.missionOffreId.set(this.missionsPourOffre().find(m => m.id === choix?.id)?.id ?? null);
+    this.planning.actualiser();
     this.ouvrir(dialogue, 'offre');
   }
 
@@ -273,8 +277,8 @@ export class GestionMissions {
 
   async inviterDepuisOffre(dialogue: HTMLDialogElement) {
     const offre = this.offreSelectionnee();
-    const missionId = this.missionOffreId;
-    if (!offre || missionId === null) return;
+    const missionId = this.missionOffreId();
+    if (!offre || !this.periodeOffreChoisie() || missionId === null || !this.planning.libre(offre.prestataireId)) return;
     await this.effectuer(async () => {
       await this.api.inviterDepuisOffre(missionId, offre.id);
       dialogue.close();

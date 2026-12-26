@@ -69,7 +69,7 @@
               <h2>{{ offre.titre }}</h2>
               <p><ng-container *ngTemplateOutlet="icone; context: { $implicit: offre.type === 'Chauffeur' ? 'car' : 'person' }" />{{ offre.type }}</p>
               <p><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'pin' }" />{{ offre.zone }}</p>
-              <p><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />Disponible : {{ dates(offre) }}</p>
+              <p><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />Période publiée · {{ dates(offre) }}</p>
             </div>
             <span class="tarif-offre">{{ prix(offre.tarif) }}</span>
             <span class="statut-offre" [class.attente]="offre.statut === 'En attente'">
@@ -113,7 +113,8 @@
           } @else { <span aria-hidden="true"></span> }
         }
       </div>
-      <p class="aide">Le calendrier reprend les périodes de disponibilité de vos offres.</p>
+      @if (absences.error()) { <p role="alert">Planning indisponible.</p> }
+      @else { <p class="aide">Jours proposés hors indisponibilités et missions confirmées.</p> }
     </aside>
   </div>
 </div>

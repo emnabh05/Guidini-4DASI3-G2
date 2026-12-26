@@ -11,10 +11,14 @@ Ouvrir http://localhost:4200/prestataire/hub avec un compte prestataire actif.
   Le Hub associe ces profils aux offres publiées GET /api/offres par identifiant et métier.
   Les profils sans offre restent consultables sans marqueur.
 - Chaque point représente une localité, son compteur dénombre les professionnels distincts dans cette zone.
-  Les filtres de date portent sur les périodes déclarées des offres, sans contrôle de planning individuel.
+  Les filtres de date et de mission vérifient les périodes publiées et le planning MS4.
+  GET /api/missions/planning/occupes?debut=AAAA-MM-JJ&fin=AAAA-MM-JJ renvoie les identifiants indisponibles aux agences.
+  Les professionnels gèrent leurs absences privées dans /professionnel/planning.
+  Une sélection définitive ou une absence clôture les invitations concurrentes et déclenche PLANNING_CONFLICT dans MS7.
 - Le dialogue d’offre de GestionMissions vérifie les missions compatibles et réutilise les invitations de MS4.
   Le tarif de la mission est celui de l’invitation initiale. Si ce tarif manque, le professionnel peut proposer le premier montant.
-- Aucun changement de schéma, de microservice, de variable d’environnement ou de clé API.
+- Les tables H2 indisponibilites et planning_verrous sont créées au démarrage de MS4.
+  Aucune nouvelle variable d’environnement ou clé API.
   Les photos, avis et véhicules ne sont pas fournis par cet annuaire.
 
 ## Cartographie

@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { disponibilites } from './disponibilites';
 import { FormsModule } from '@angular/forms';
 import { ApiMs4, OffreMs4 } from '../api-ms4';
 import { Session } from '../../ms1-users/session';
@@ -24,6 +25,10 @@ export class CatalogueOffres {
   readonly destinations = computed(() => [...new Set(this.offres().map(o => o.localisation))].sort());
   readonly langues = computed(() => [...new Set(this.offres().map(o => o.langue))].sort());
   readonly filtres = signal(initial);
+  readonly planning = disponibilites(() => {
+    const date = this.filtres().date;
+    return date ? {debut:date,fin:date} : undefined;
+  });
   saisie = { ...initial };
   readonly favorisSeuls = signal(false);
   private readonly cle = 'guidini.offres.' + inject(Session).utilisateur()?.id;
@@ -69,7 +74,7 @@ export class CatalogueOffres {
     const liste = this.offres().filter(o => {
       const p = this.profils().get(o.prestataireId);
       const texte = normaliser([o.services, o.typePrestation, o.localisation, o.langue, p?.prenom, p?.nom].join(' '));
-      return (!this.favorisSeuls() || this.favoris().has(o.id))
+      return this.planning.libre(o.prestataireId) && (!this.favorisSeuls() || this.favoris().has(o.id))
         && (!f.type || o.typePrestation === f.type)
         && (!f.destination || o.localisation === f.destination)
         && (!f.langue || o.langue === f.langue)

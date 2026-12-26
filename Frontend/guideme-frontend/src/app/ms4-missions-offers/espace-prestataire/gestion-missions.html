@@ -6,7 +6,7 @@
 <app-navbar-prestataire />
 
 @if (hub) {
-  <app-professional-hub [offres]="offres()" [chargement]="chargement()" [message]="message()"
+  <app-professional-hub [missions]="ouvertes()" [offres]="offres()" [chargement]="chargement()" [message]="message()"
     (recharger)="charger()" (ouvrir)="ouvrirOffre(dialogue, $event)" />
 } @else if (catalogue) {
   <app-catalogue-offres [offres]="offres()" [chargement]="chargement()" [message]="message()"
@@ -142,20 +142,23 @@
       }
       @if (missionsPourOffre().length) {
         <label>Mission à proposer
-          <select [(ngModel)]="missionOffreId">
+          <select [ngModel]="missionOffreId()" (ngModelChange)="missionOffreId.set($event)">
             <option [ngValue]="null">Choisir une mission</option>
             @for (mission of missionsPourOffre(); track mission.id) {
               <option [ngValue]="mission.id">{{ mission.titre }} · {{ (offre.typePrestation === 'GUIDE' ? mission.tarifGuide : mission.tarifChauffeur) ?? 'À négocier' }} {{ (offre.typePrestation === 'GUIDE' ? mission.tarifGuide : mission.tarifChauffeur) ? 'DT/jour' : '' }}</option>
             }
           </select>
         </label>
+        @if (planning.attente()) { <p>Vérification du planning…</p> }
+        @else if (planning.erreur()) { <p role="alert">Planning inaccessible.</p> }
+        @else if (!planning.libre(offre.prestataireId)) { <p role="alert">Indisponible sur ces dates.</p> }
       } @else {
         <p class="resume">Aucune mission ouverte compatible avec cette offre.</p>
       }
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
-        <button type="button" class="principal" [disabled]="missionOffreId === null || operationEnCours()"
+        <button type="button" class="principal" [disabled]="!periodeOffreChoisie() || !planning.libre(offre.prestataireId) || operationEnCours()"
           (click)="inviterDepuisOffre(dialogue)">Envoyer l’invitation</button>
       </div>
     </section>

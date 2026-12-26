@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export type TypePrestation = 'GUIDE' | 'CHAUFFEUR';
+export interface Absence { id:number; debut:string; fin:string; motif:string }
 export interface MissionMs4 {
   createurId: number;
   id: number;
@@ -71,6 +72,13 @@ export interface ProfilOffreMs4 {
 @Injectable({ providedIn: 'root' })
 export class ApiMs4 {
   private readonly http = inject(HttpClient);
+  private readonly planning = '/api/missions/planning';
+  absences() { return firstValueFrom(this.http.get<Absence[]>(this.planning)); }
+  ajouterAbsence(saisie: Omit<Absence,'id'>) { return firstValueFrom(this.http.post<void>(this.planning,saisie)); }
+  retirerAbsence(id:number) { return firstValueFrom(this.http.delete<void>(this.planning+'/'+id)); }
+  occupes(debut:string, fin=debut) {
+    return firstValueFrom(this.http.get<number[]>(this.planning+'/occupes',{params:{debut,fin}}));
+  }
   missions() { return firstValueFrom(this.http.get<MissionMs4[]>('/api/missions')); }
   invitations() { return firstValueFrom(this.http.get<InvitationMs4[]>('/api/invitations')); }
   offres() { return firstValueFrom(this.http.get<OffreMs4[]>('/api/offres')); }
