@@ -1,6 +1,6 @@
 import { Dialogues } from '../../../core/dialogue/dialogue.service';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { CatalogueStore } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
@@ -22,7 +22,9 @@ export class OffresListe {
   readonly statutLabel = statutLabel;
 
   recherche = signal('');
-  statut = signal<StatutPublication | 'TOUS'>('TOUS');
+  /** `?statut=EN_ATTENTE` (liens du tableau de bord) ouvre la liste déjà filtrée. */
+  statut = signal<StatutPublication | 'TOUS'>(
+    STATUTS.find((s) => s.value === inject(ActivatedRoute).snapshot.queryParamMap.get('statut'))?.value ?? 'TOUS');
 
   private readonly perimetre = computed(() =>
     this.store.offres().filter((o) => !this.prestataire || o.prestataire === this.ctx.proprietaire),

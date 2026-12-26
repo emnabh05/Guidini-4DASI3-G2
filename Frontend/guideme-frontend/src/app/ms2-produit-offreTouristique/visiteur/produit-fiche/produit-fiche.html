@@ -25,7 +25,11 @@
         <small>À partir de</small>
         <p><strong>{{ p.prixAdulte }} TND</strong> / adulte</p>
         @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
-        <a class="btn" [routerLink]="['/touriste/reservation', p.idProduit]">Réserver maintenant</a>
+        @if (touriste()) {
+          <a class="btn" [routerLink]="['/touriste/reservation', p.idProduit]">Réserver maintenant</a>
+        } @else {
+          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver maintenant</button>
+        }
         @if (p.prestataire) { <span class="par">Proposé par <b>{{ p.prestataire }}</b></span> }
       </div>
     </header>
@@ -148,6 +152,8 @@
       </aside>
     </div>
   </article>
+  <!-- Visiteur : invitation à se connecter ou à créer un compte. -->
+  <app-reservation-dialog #booking [article]="{ id: p.idProduit, type: 'ACTIVITE', titre: p.titre, lieu: p.destination, image: p.imagePrincipale, prixIndicatif: p.prixAdulte }" />
 } @else {
   <div class="absent">
     <h1>Produit introuvable</h1>

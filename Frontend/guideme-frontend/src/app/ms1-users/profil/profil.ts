@@ -41,7 +41,9 @@ export class Profil implements OnInit {
   erreur = signal('');
   retour = signal<{ ok: boolean; texte: string } | null>(null);
   moi = signal<Moi | null>(null);
-  photo = signal<string | null>(null);
+  /** Photo partagée avec la barre : elle y change en même temps que sur cette page. */
+  photo = this.session.photo;
+  accueil = computed(() => this.session.redirectionPour(this.session.utilisateur()?.role ?? ''));
   
 
   roleLibelle = computed(() => LIBELLES[this.moi()?.role ?? ''] ?? '');
@@ -148,6 +150,7 @@ export class Profil implements OnInit {
     }).subscribe({
       next: (u) => {
         this.moi.set({ ...m, nom: u.nom, prenom: u.prenom, telephone: u.telephone });
+        this.session.majIdentite(u.prenom, u.nom); // la barre affiche aussitôt le nouveau nom
         this.signaler(true, 'Informations personnelles enregistrées ✓');
       },
       error: (e) => this.signaler(false, this.messageErreur(e, "Échec de l'enregistrement.")),

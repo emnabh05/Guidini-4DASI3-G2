@@ -44,6 +44,9 @@ export class ReservationDialog {
   readonly idPaiement = signal<number | null>(null);
   readonly total = computed(() => (this.disponibilite()?.prixUnitaire ?? this.article().prixIndicatif ?? 0) * this.nombre());
   readonly touriste = computed(() => this.session.connecte()?.role === 'TOURISTE' ? this.session.connecte() : null);
+  /** Après la connexion : la réservation de l'activité, ou la fiche de l'offre. */
+  readonly retour = computed(() => this.article().type === 'ACTIVITE'
+    ? `/touriste/reservation/${this.article().id}` : `/touriste/catalogue/offres/${this.article().id}`);
 
   ouvrir() {
     this.ouverte.set(true);

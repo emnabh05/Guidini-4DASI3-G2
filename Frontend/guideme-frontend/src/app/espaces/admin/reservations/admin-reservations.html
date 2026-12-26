@@ -1,0 +1,37 @@
+<div class="page-head"><div><h1>Réservations</h1><p>Toutes les réservations des voyageurs.</p></div></div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      <input class="input" type="search" placeholder="Numéro, client, expérience, statut" aria-label="Rechercher une réservation"
+        [value]="recherche()" (input)="recherche.set($any($event.target).value)" />
+    </div>
+  </div>
+  @if (chargement()) {
+    <p class="empty">Chargement…</p>
+  } @else if (erreur()) {
+    <div class="empty"><b>Impossible de charger les réservations</b><button type="button" class="btn" (click)="charger()">Réessayer</button></div>
+  } @else if (!lignes().length) {
+    <p class="empty">Aucune réservation trouvée.</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Numéro</th><th>Client</th><th>Expérience</th><th>Date prévue</th><th class="r">Places</th><th class="r">Montant</th><th>Statut</th></tr></thead>
+        <tbody>
+          @for (l of lignes(); track l.r.idReservation) {
+            <tr>
+              <td class="nw">{{ l.r.numeroReservation }}</td>
+              <td><b>{{ l.client }}</b><br /><small class="muted">{{ l.email }}</small></td>
+              <td>{{ l.titre }}</td>
+              <td class="nw">{{ l.r.dateExperience ? (l.r.dateExperience | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td class="r">{{ l.r.nombrePlaces }}</td>
+              <td class="r money">{{ l.r.montantTotal | currency: 'TND' : 'symbol' : '1.0-2' }}</td>
+              <td><span class="badge" [class]="l.statut.cls">{{ l.statut.label }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

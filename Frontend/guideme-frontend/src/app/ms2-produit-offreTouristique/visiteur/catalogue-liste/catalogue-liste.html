@@ -51,6 +51,12 @@
         @for (l of languesDispo; track l) { <option [value]="l">{{ l }}</option> }
       </select>
     </label>
+    <label>
+      <input type="date" [ngModel]="date()" (ngModelChange)="date.set($event ?? '')" aria-label="Date" title="Date" />
+    </label>
+    <label>
+      <input type="number" min="1" [ngModel]="voyageurs()" (ngModelChange)="voyageurs.set($event)" placeholder="Voyageurs" aria-label="Nombre de voyageurs" />
+    </label>
     <button type="button" class="reset" (click)="effacer()">Effacer</button>
   </aside>
 

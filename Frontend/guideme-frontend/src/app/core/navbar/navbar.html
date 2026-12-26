@@ -1,11 +1,7 @@
 <header class="nav" [class.scrolled]="scrolled()" (mouseleave)="openIndex.set(null)">
   <div class="bar">
     <a routerLink="/" class="logo" (click)="close()">
-      <svg width="40" height="46" viewBox="0 0 40 46" aria-hidden="true">
-        <path d="M20 0C9 0 1 8 1 18c0 12 19 28 19 28s19-16 19-28C39 8 31 0 20 0z" fill="#f26a1b" />
-        <path d="M29 11l-7 7-10-3-2 2 8 4-3 6-3 .5 1 2 4-1 4 1 .5-3 4-3 3 6 2-2-3-9 6-6c1-1 0-3-2-2z" fill="#fff" transform="translate(0 1) scale(.9)" />
-      </svg>
-      <span class="brand"><b>Guidini</b><small>Explore • Réservez • Vivez la Tunisie</small></span>
+      <img class="logo-guidini" src="/logo-guidini.svg" alt="Guidini" width="140" height="52" />
     </a>
 
     <nav class="links" [class.open]="menuOpen()">

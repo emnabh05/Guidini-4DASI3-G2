@@ -2,6 +2,8 @@ import { Component, computed, inject, input, linkedSignal, resource } from '@ang
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
+import { Session } from '../../../ms1-users/session';
+import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 import { Produit, dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore, trierEtapes } from '../../admin/catalogue.store';
 import { offreVisible, produitVisible, espace } from '../catalogue-public';
@@ -42,7 +44,7 @@ function dateLabel(p: Produit) {
 /** /catalogue/produits/:id : fiche publique (produits publiés seulement). */
 @Component({
   selector: 'app-produit-fiche',
-  imports: [NgTemplateOutlet, RouterLink, CarteLieux, QrCarte, ProgrammeCircuit, DepartInfos, MeteoProduit],
+  imports: [NgTemplateOutlet, RouterLink, CarteLieux, QrCarte, ProgrammeCircuit, DepartInfos, MeteoProduit, ReservationDialog],
   templateUrl: './produit-fiche.html',
   styleUrl: './produit-fiche.scss',
 })
@@ -50,6 +52,9 @@ export class ProduitFiche {
   private readonly store = inject(CatalogueStore);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly villes = inject(MeteoService);
+  private readonly session = inject(Session);
+  /** Seul un touriste connecté va directement à la réservation. */
+  readonly touriste = computed(() => this.session.utilisateur()?.role === 'TOURISTE');
   readonly base = espace(inject(Router).currentNavigation()?.finalUrl?.toString() ?? inject(Router).url);
   readonly id = input.required<string>();
 

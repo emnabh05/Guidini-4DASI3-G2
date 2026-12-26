@@ -3,6 +3,7 @@ import { AdminShell } from './admin-shell/admin-shell';
 import type { ProduitForm } from './produit-form/produit-form';
 import { chargerCatalogue } from './catalogue.guard';
 import { inject } from '@angular/core';
+import { roleGuard } from '../../ms1-users/auth.guard';
 import { Session } from '../../ms1-users/session';
 import { CATALOGUE_CTX, CTX_ADMIN, ctxPrestataire } from './catalogue.context';
 
@@ -27,6 +28,7 @@ export const CATALOGUE_ROUTES: Routes = [
   {
     path: 'admin/catalogue',
     component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
     canActivateChild: [chargerCatalogue],
     providers: [{ provide: CATALOGUE_CTX, useValue: CTX_ADMIN }],
     children: [
@@ -41,6 +43,7 @@ export const CATALOGUE_ROUTES: Routes = [
   {
     path: 'prestataire',
     loadComponent: () => import('./prestataire-shell/prestataire-shell').then((m) => m.PrestataireShell),
+    canActivate: [roleGuard('PRESTATAIRE')],
     canActivateChild: [chargerCatalogue],
     providers: [{ provide: CATALOGUE_CTX, useFactory: () => ctxPrestataire(inject(Session)) }],
     children: [

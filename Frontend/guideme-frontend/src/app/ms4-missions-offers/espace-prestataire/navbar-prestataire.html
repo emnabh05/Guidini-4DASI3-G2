@@ -1,33 +1,20 @@
 <header class="top">
   <a routerLink="/prestataire" class="logo">
-    <svg width="38" height="50" viewBox="0 0 40 46" aria-hidden="true">
-      <path d="M20 0C9 0 1 8 1 18c0 12 19 28 19 28s19-16 19-28C39 8 31 0 20 0z" fill="#f26a1b" />
-      <path d="M29 11l-7 7-10-3-2 2 8 4-3 6-3 .5 1 2 4-1 4 1 .5-3 4-3 3 6 2-2-3-9 6-6c1-1 0-3-2-2z" fill="#fff" transform="translate(0 1) scale(.9)" />
-    </svg>
-    <span class="brand"><b>Guidini</b><small>Espace Prestataire</small></span>
+    <span class="brand"><img class="logo-guidini" src="/logo-guidini.svg" alt="Guidini" width="102" height="38" /><small>Espace Prestataire</small></span>
   </a>
 
   <nav class="links" aria-label="Navigation prestataire">
     @for (n of nav; track n.label) {
-      @if (n.route) {
-        <a [routerLink]="n.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }" ariaCurrentWhenActive="page">
-          <ng-container *ngTemplateOutlet="contenu; context: { $implicit: n }" />
-          @if (n.route === '/prestataire/produits' && aCorriger()) {
-            <i class="badge" [title]="aCorriger() + ' élément(s) refusé(s) à corriger'">{{ aCorriger() }}</i>
-          }
-        </a>
-      } @else {
-        <span class="bientot" title="Bientôt disponible" aria-disabled="true">
-          <ng-container *ngTemplateOutlet="contenu; context: { $implicit: n }" />
-        </span>
-      }
+      <a [routerLink]="n.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          @for (p of n.paths; track p) { <path [attr.d]="p" /> }
+        </svg>
+        {{ n.label }}
+        @if (n.route === '/prestataire/produits' && aCorriger()) {
+          <i class="badge" [title]="aCorriger() + ' élément(s) refusé(s) à corriger'">{{ aCorriger() }}</i>
+        }
+      </a>
     }
-    <ng-template #contenu let-n>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        @for (p of n.paths; track p) { <path [attr.d]="p" /> }
-      </svg>
-      {{ n.label }}
-    </ng-template>
   </nav>
 
   @let corrections = aCorriger();
@@ -44,12 +31,15 @@
   }
   <span class="sep" aria-hidden="true"></span>
   <button class="user um" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
-    <img src="/prestataire/avatar.jpg" alt="" />
+    <img [src]="photo() || '/prestataire/avatar.jpg'" alt="" />
     <b>{{ agency() }}</b>
     <svg width="16" height="10" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
   </button>
 @if (menuOpen()) {
   <div class="menu um" role="menu">
+    <a routerLink="/prestataire/profil" class="profil-l" role="menuitem" (click)="menuOpen.set(false)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg>Mon profil
+    </a>
     <button type="button" class="logout" role="menuitem" (click)="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" /></svg>Déconnexion</button>
   </div>
 }
