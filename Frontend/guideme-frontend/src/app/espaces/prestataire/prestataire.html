@@ -1,6 +1,5 @@
+<app-navbar-prestataire [aCorriger]="aCorriger()" />
 <div class="page" [style.zoom]="zoom()">
-
-<app-navbar-prestataire [fixe]="true" [aCorriger]="aCorriger()" [agency]="agency" />
 
 <section class="hero">
   <h1>Bienvenue,<br />{{ agency }} <span class="wave">👋</span></h1>
@@ -52,7 +51,7 @@
 <section class="card mis">
   <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v12H3z" /><path d="M8 8V5h8v3" /><path d="M3 13h18" /></svg>
   <h2>Mes missions en cours</h2>
-  <a href="#" class="all">Voir tout <svg width="17" height="13" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
+  <a routerLink="/prestataire/missions" class="all">Voir tout <svg width="17" height="13" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
   @for (m of missions; track m.title; let i = $index) {
     <div class="mi" [style.top.px]="i * 88 + 81">
       <img [src]="'/prestataire/mission' + (i + 1) + '.jpg'" alt="" />

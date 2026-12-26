@@ -1,26 +1,29 @@
 :host {
   display: block;
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 30;
   color: #0b2a6f;
   font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
   letter-spacing: normal;
 }
-.top, .logo, .links, .links a, .user { display:flex; align-items:center; }
+.top, .logo, .links, .links a, .links .bientot, .user { display:flex; align-items:center; }
 .top { height:58px; gap:16px; padding:0 2%; background:white; box-shadow:0 1px 0 #e5ebf6; }
-.logo, .user, .bell, .links a { flex:none; }
+.logo, .user, .bell, .links a, .links .bientot { flex:none; }
 .logo { gap:7px; }
 .logo > svg { width:26px; height:34px; }
 .brand { display:grid; line-height:1.1; }
 .brand b { font-size:23px; letter-spacing:-1px; }
 .brand small { font-size:11px; margin-top:2px; }
 .links { flex:1; min-width:0; overflow-x:auto; gap:4px; scrollbar-width:thin; }
-.links a { gap:6px; white-space:nowrap; font-size:13px; font-weight:600; padding:9px clamp(8px,.72vw,15px); border-radius:10px; }
-.links a:first-child { margin-left:auto; }
-.links a:last-child { margin-right:auto; }
+.links a, .links .bientot { gap:6px; white-space:nowrap; font-size:13px; font-weight:600; padding:9px clamp(8px,.72vw,15px); border-radius:10px; }
+.links > :first-child { margin-left:auto; }
+.links > :last-child { margin-right:auto; }
+.links .bientot { opacity:.5; cursor:default; }
+.badge { min-width:17px; padding:0 5px; border-radius:999px; background:#f26a1b; color:#fff; font:700 10.5px/17px system-ui,sans-serif; text-align:center; }
 .links a:hover { background:#f3f6fc; }
 .links a.active { color:#064edd; background:#e5efff; }
-.links a svg { width:18px; height:18px; }
+.links svg { width:18px; height:18px; }
 .bell { position:relative; }
 .bell svg { width:22px; height:22px; }
 .dot { position:absolute; inset:0 0 auto auto; width:8px; height:8px; background:#f26a1b; border-radius:50%; }
@@ -36,11 +39,11 @@
 a:focus-visible, button:focus-visible { outline: 2px solid #1765ef; outline-offset: 3px; }
 
 
-@container (max-width: 1320px) {
+@container (max-width: 1560px) {
   .top { gap:10px; }
   .user b, .sep { display:none; }
 }
-@container (max-width: 1130px) {
+@container (max-width: 1400px) {
   .top { flex-wrap:wrap; height:auto; gap:4px 12px; padding:6px 14px 4px; }
   .links { order:1; flex:0 0 100%; }
   .bell { margin-left:auto; }

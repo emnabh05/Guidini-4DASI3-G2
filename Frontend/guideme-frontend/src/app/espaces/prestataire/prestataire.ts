@@ -73,7 +73,7 @@ export class Prestataire {
     { x: 35, w: 320, icon: 18, val: 108, badge: 227, value: String(this.reservationsChargees().length), label: 'Réservations', trend: '', cls: 'blue', link: '/prestataire/reservations' },
     { x: 374, w: 298, icon: 18, val: 109, badge: 206, value: String(this.mesProduits().length), label: 'Produits', trend: '', cls: 'orange', link: '/prestataire/produits' },
     { x: 690, w: 298, icon: 18, val: 110, badge: 207, value: String(this.mesOffres().length), label: 'Offres', trend: '', cls: 'purple', link: '/prestataire/offres' },
-    { x: 1009, w: 309, icon: 19, val: 109, badge: 211, value: '5', label: 'Missions', trend: '+25%', cls: 'blue', link: '' },
+    { x: 1009, w: 309, icon: 19, val: 109, badge: 211, value: '5', label: 'Missions', trend: '+25%', cls: 'blue', link: '/prestataire/missions' },
     { x: 1337, w: 306, icon: 18, val: 116, badge: 0, value: '12 450 DT', label: 'Revenus', trend: '', cls: 'orange', link: '' },
   ]);
 

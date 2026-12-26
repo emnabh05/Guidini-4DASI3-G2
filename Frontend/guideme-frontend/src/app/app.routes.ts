@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Accueil } from './ms2-produit-offreTouristique/accueil/accueil';
 import { SeConnecter } from './ms1-users/se-connecter/se-connecter';
@@ -17,7 +18,9 @@ import { CatalogueListe } from './ms2-produit-offreTouristique/visiteur/catalogu
 import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
+import { CATALOGUE_CTX, ctxPrestataire } from './ms2-produit-offreTouristique/admin/catalogue.context';
 import { roleGuard } from './ms1-users/auth.guard';
+import { Session } from './ms1-users/session';
 import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
@@ -129,9 +132,17 @@ export const routes: Routes = [
       { path: ':id', component: DetailConflit, data: { base: '/touriste' }, title: 'Conflit · Guidini' },
     ],
   },
-  { path: 'prestataire/conflits', component: ListeConflits, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Mes conflits · Guidini' },
-  { path: 'prestataire/conflits/nouveau', component: NouveauConflit, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Ouvrir un conflit · Guidini' },
-  { path: 'prestataire/conflits/:id', component: DetailConflit, data: { base: '/prestataire' }, canActivate: [roleGuard('PRESTATAIRE')], title: 'Conflit · Guidini' },
+  {
+    path: 'prestataire/conflits',
+    loadComponent: () => import('./ms2-produit-offreTouristique/admin/prestataire-shell/prestataire-shell').then((m) => m.PrestataireShell),
+    canActivate: [roleGuard('PRESTATAIRE')],
+    providers: [{ provide: CATALOGUE_CTX, useFactory: () => ctxPrestataire(inject(Session)) }],
+    children: [
+      { path: '', component: ListeConflits, data: { base: '/prestataire' }, title: 'Mes conflits · Guidini' },
+      { path: 'nouveau', component: NouveauConflit, data: { base: '/prestataire' }, title: 'Ouvrir un conflit · Guidini' },
+      { path: ':id', component: DetailConflit, data: { base: '/prestataire' }, title: 'Conflit · Guidini' },
+    ],
+  },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
     { path: 'profil', loadComponent: () => import('./ms1-users/profil/profil').then(m => m.Profil), canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN')], title: 'Mon profil · Guidini' },
