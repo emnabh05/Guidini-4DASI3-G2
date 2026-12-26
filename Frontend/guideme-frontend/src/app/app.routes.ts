@@ -16,7 +16,8 @@ import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
 import { Profil } from './ms1-users/profil/profil';
 import { ReservationTest } from './ms3-reservations-payments/reservation-test';
-
+import { AdminShell } from './ms2-produit-offreTouristique/admin/admin-shell/admin-shell';
+import { CATALOGUE_CTX, CTX_ADMIN } from './ms2-produit-offreTouristique/admin/catalogue.context';
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
   // Catalogue public (visiteur / touriste).
@@ -73,7 +74,16 @@ export const routes: Routes = [
       .then((m) => m.routesProfessionnelles),
   },
   { path: 'admin', loadComponent: () => import('./espaces/admin/admin-dashboard-precedent/admin-dashboard').then((m) => m.AdminDashboard), canActivate: [roleGuard('ADMIN')] },
-  { path: 'admin/historique', loadComponent: () => import('./ms1-users/admin-historique/admin-historique').then((m) => m.AdminHistorique), canActivate: [roleGuard('ADMIN')], title: 'Historique · Guidini' },
+    {
+    path: '',
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    providers: [{ provide: CATALOGUE_CTX, useValue: CTX_ADMIN }],
+    children: [
+      { path: 'admin/utilisateurs', loadComponent: () => import('./ms1-users/admin-utilisateurs/admin-utilisateurs').then((m) => m.AdminUtilisateurs), title: 'Utilisateurs · Guidini' },
+      { path: 'admin/historique', loadComponent: () => import('./ms1-users/admin-historique/admin-historique').then((m) => m.AdminHistorique), title: 'Historique · Guidini' },
+    ],
+  },
   { path: 'admin-legacy', loadComponent: () => import('./espaces/admin/admin-accueil/admin-accueil').then((m) => m.AdminAccueil), canActivate: [roleGuard('ADMIN')] },
   { path: 'communaute', component: Communaute },
   ...['the-camp', 'trips', 'accommodation', 'experiences', 'activities'].map((path) => ({ path, component: SectionPage, canActivate: [chargerCatalogue], data: { section: path } })),
