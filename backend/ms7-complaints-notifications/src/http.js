@@ -1,4 +1,5 @@
 import express from 'express';
+import { creerRoutesMessagerie } from './routes-messagerie.js';
 import { creerRoutesReclamations } from './routes-reclamations.js';
 import { creerRoutesConflits } from './routes-conflits.js';
 import { creerFluxNotifications } from './sse.js';
@@ -37,7 +38,7 @@ export function authentifier(verificateur, { roles = ROLES, erreurJson = false, 
 }
 
 export function creerApplication(notifications, verificateur, flux = creerFluxNotifications(),
-  { reclamations, conflits, existeUtilisateur, statutCompte, administrateurs = { async lister() { return []; } } } = {}) {
+  { reclamations, conflits, messagerie, existeUtilisateur, statutCompte, administrateurs = { async lister() { return []; } } } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.get('/health', (_req, res) => res.json({ status: 'UP' }));
@@ -50,6 +51,11 @@ export function creerApplication(notifications, verificateur, flux = creerFluxNo
   if (conflits) {
     app.use('/api/conflits', authentifier(verificateur, { roles: [...ROLES, 'GUIDE', 'CHAUFFEUR'], erreurJson: true, statutCompte }),
       creerRoutesConflits(conflits, { existeUtilisateur, notifications, flux, administrateurs }));
+  }
+
+  if (messagerie) {
+    app.use('/api/messagerie', authentifier(verificateur, { roles: [...ROLES, 'GUIDE', 'CHAUFFEUR'], erreurJson: true, statutCompte }),
+      creerRoutesMessagerie(messagerie.stream, messagerie.annuaire));
   }
 
   app.get('/api/notifications', async (req, res) => {

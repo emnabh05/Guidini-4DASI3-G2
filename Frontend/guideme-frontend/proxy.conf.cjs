@@ -8,6 +8,7 @@ module.exports = {
   '/api/paiements/**': { target },
   '/api/notifications': { target },
   '/api/notifications/**': { target },
+  '/api/messagerie/**': { target },
   '/api/missions': { target },
   '/api/missions/**': { target },
   '/api/offres': { target },

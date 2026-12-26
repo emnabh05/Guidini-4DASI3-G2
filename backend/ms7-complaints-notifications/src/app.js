@@ -7,6 +7,7 @@ import { creerClientUtilisateursMs1, creerDepotConflits } from './conflits.js';
 import { enregistrerDansEureka } from './eureka.js';
 import { creerApplication } from './http.js';
 import { creerControleStatut, verificateurDepuisEnv } from './jetons.js';
+import { creerAnnuaireMessagerie, creerClientStream } from './messagerie.js';
 import { creerDepotNotifications } from './notifications.js';
 import { creerDepotReclamations } from './reclamations.js';
 import { creerFluxNotifications } from './sse.js';
@@ -36,6 +37,11 @@ const conflits = creerDepotConflits(pool);
 const existeUtilisateur = creerClientUtilisateursMs1(env.MS1_URL || undefined);
 const flux = creerFluxNotifications();
 const administrateurs = creerAnnuaireAdministrateurs(idsAdministrateursConfigures(env.MS7_ADMIN_IDS));
+const messagerie = {
+  stream: creerClientStream({ cle: env.STREAM_API_KEY, secret: env.STREAM_API_SECRET }),
+  annuaire: creerAnnuaireMessagerie({ administrateurs, ms1Url: env.MS1_URL || 'http://localhost:8081',
+    ms2Url: env.MS2_URL || 'http://localhost:8082' }),
+};
 const consumer = creerConsommateur(env, notifications, flux, administrateurs);
 let serveur;
 let quitterEureka;
@@ -62,7 +68,7 @@ consumer.surArretInattendu((erreur) => {
 try {
   await pool.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await consumer.demarrer();
-  serveur = creerApplication(notifications, verificateur, flux, { reclamations, conflits, existeUtilisateur, statutCompte, administrateurs })
+  serveur = creerApplication(notifications, verificateur, flux, { reclamations, conflits, messagerie, existeUtilisateur, statutCompte, administrateurs })
     .listen(Number(env.PORT || 8087));
   await once(serveur, 'listening');
   quitterEureka = enregistrerDansEureka(env, serveur.address().port);

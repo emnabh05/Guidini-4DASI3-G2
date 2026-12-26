@@ -1,0 +1,203 @@
+@if (compte()) {
+  <button type="button" class="bulle-ouvrir" (click)="basculer()" [attr.aria-expanded]="m.fenetreVisible()"
+          [attr.aria-label]="'Messagerie' + (m.nonLus() ? ', ' + m.nonLus() + ' non lus' : '')">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.6-.7L3 21l1.7-4.6A8 8 0 0 1 3 11.5 8.7 8.7 0 0 1 12 3a8.7 8.7 0 0 1 9 8.5z" /></svg>
+    @if (m.nonLus()) { <span class="compteur">{{ m.nonLus() > 99 ? '99+' : m.nonLus() }}</span> }
+  </button>
+
+  @if (m.fenetreVisible()) {
+    <section class="fenetre" [class.discussion]="m.courante() || dossier()" aria-label="Messagerie">
+      <div class="colonne">
+        <div class="titre">
+          <button type="button" class="rond" [attr.aria-label]="nouveau() ? 'Retour aux conversations' : 'Fermer la messagerie'"
+                  (click)="nouveau() ? nouveau.set(false) : basculer()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <div>
+            <span class="marque"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L3 10l7 3 3 7zM10 13l4-4" /></svg></i>Guidini</span>
+            <h2>{{ nouveau() ? 'Nouveau message' : 'Messages' }}</h2>
+          </div>
+          <button type="button" class="rond" aria-label="Nouveau message" [disabled]="m.etat() !== 'pret'" (click)="choisirContact()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7M10 14l1-3.5 8-8 2.5 2.5-8 8z" /></svg></button>
+        </div>
+        <label class="recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5" /></svg>
+          <input type="search" [placeholder]="nouveau() ? 'Rechercher une personne…' : 'Rechercher une conversation…'" aria-label="Rechercher"
+                 [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" /></label>
+        <div class="onglets" role="group" aria-label="Filtrer">
+          <button type="button" [class.actif]="onglet() === 'tous'" [attr.aria-pressed]="onglet() === 'tous'" (click)="choisirOnglet('tous')">Tous</button>
+          @if (avecReclamations()) { <button type="button" [class.actif]="onglet() === 'reclamations'" [attr.aria-pressed]="onglet() === 'reclamations'" (click)="choisirOnglet('reclamations')">Réclamations</button> }
+          <button type="button" [class.actif]="onglet() === 'conflits'" [attr.aria-pressed]="onglet() === 'conflits'" (click)="choisirOnglet('conflits')">Conflits</button>
+        </div>
+        @if (m.erreur() && !m.courante()) { <p class="alerte" role="alert">{{ m.erreur() }}</p> }
+        <div class="liste">
+          @if (onglet(); as o) { @if (o !== 'tous') {
+            <app-messagerie-dossiers [type]="o" [recherche]="recherche()" [choisi]="dossier()" (choisir)="ouvrirDossier($event)" />
+          } @else if (m.etat() === 'erreur') {
+            <p class="vide">La messagerie est indisponible.<button type="button" class="lien" (click)="reessayer()">Réessayer</button></p>
+          } @else if (m.etat() !== 'pret') {
+            <p class="vide">Connexion…</p>
+          } @else if (nouveau()) {
+            @for (c of contactsFiltres(); track c.id) {
+              <button type="button" class="ligne" [disabled]="m.envoi()" (click)="ecrireA(c)">
+                <span class="avatar" aria-hidden="true">{{ initiales(c.nom) }}</span>
+                <span class="qui"><strong>{{ c.nom }}</strong><small>{{ role(c.role) }}</small></span>
+              </button>
+            } @empty {
+              <p class="vide">{{ erreurContacts() ? 'Contacts indisponibles. Réessayez plus tard.' : contacts() ? 'Aucun contact trouvé.' : 'Chargement…' }}</p>
+            }
+          } @else {
+            @for (c of conversationsFiltrees(); track c.id) {
+              <button type="button" class="ligne" [class.active]="c.id === m.ouverte()" [class.non-lue]="c.nonLus" (click)="ouvrir(c.id)">
+                <span class="avatar" [class.en-ligne]="c.enLigne" aria-hidden="true">{{ initiales(c.nom) }}</span>
+                <span class="qui"><strong>{{ c.nom }}</strong>
+                  <small>{{ c.saisie ? 'écrit…' : c.apercu }}@if (c.coche) { <span class="coche" [class.vu]="c.coche === 'vu'">{{ c.coche === 'vu' ? '✓✓' : '✓' }}</span> }</small></span>
+                <span class="fin"><small>{{ quand(c.date) }}</small>@if (c.muette) { <small>Muette</small> } @else if (c.nonLus) { <span class="compteur">{{ c.nonLus }}</span> }</span>
+              </button>
+            } @empty {
+              <p class="vide">{{ recherche() ? 'Aucune conversation trouvée.' : 'Aucune conversation pour le moment.' }}
+                @if (!recherche()) { <button type="button" class="lien" (click)="choisirContact()">Écrire un message</button> }</p>
+            }
+          } }
+        </div>
+      </div>
+
+      <div class="panneau">
+      @if (m.courante(); as c) {
+        <header>
+          <button type="button" class="rond" aria-label="Retour aux conversations" (click)="ouvrir(null)">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <span class="avatar" [class.en-ligne]="c.enLigne" aria-hidden="true">{{ initiales(c.nom) }}</span>
+          <div class="qui"><strong>{{ c.nom }}</strong><small>{{ role(c.role) }}</small></div>
+          <button type="button" class="rond" aria-label="Appel vidéo" [disabled]="!!m.appel()" (click)="m.appeler(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3" /></svg></button>
+          <button type="button" class="rond" aria-label="Appel vocal" [disabled]="!!m.appel()" (click)="m.appeler()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg></button>
+          <span class="ancre">
+            <button type="button" class="rond" aria-label="Options" [attr.aria-expanded]="menu() === 'options'" (click)="ouvrirMenu($event, 'options')"><svg class="gras" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01" /></svg></button>
+            @if (menu() === 'options') {
+              <span class="menu droite">
+                <button type="button" (click)="m.basculerSourdine()">{{ c.muette ? 'Réactiver les notifications' : 'Couper les notifications' }}</button>
+                <button type="button" (click)="basculer()">Fermer la messagerie</button>
+              </span>
+            }
+          </span>
+        </header>
+
+        <div class="fil" #fil role="log" aria-label="Messages">
+          @if (m.plusAnciens()) { <button type="button" class="lien" (click)="m.chargerAnciens()">Messages précédents</button> }
+          @for (msg of lignes(); track msg.id) {
+            @if (msg.jour) { <p class="jour"><span>{{ jourLisible(msg.date) }}</span></p> }
+            @if (msg.appel; as a) {
+              <p class="appel-trace" [class.manque]="a.etat === 'manque'">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>
+                @if (a.etat === 'manque') { {{ msg.auteur }} · Appel manqué } @else { {{ a.video ? 'Appel vidéo' : 'Appel vocal' }} · {{ duree(a.duree) }} }
+                · {{ msg.date | date: 'HH:mm' }}
+              </p>
+            } @else {
+              <div class="message" [class.moi]="msg.deMoi" [class.debut]="msg.debut">
+                @if (msg.debut && !msg.deMoi) { <span class="avatar petit" aria-hidden="true">{{ initiales(msg.auteur) }}</span> }
+                @if (msg.debut && !msg.deMoi) { <span class="auteur">{{ msg.auteur }}</span> }
+                @for (url of msg.images; track url) {
+                  <span class="cadre">
+                    <button type="button" class="photo" aria-label="Agrandir la photo" (click)="image.set(url)"><img [src]="url" alt="Photo envoyée" (load)="descendre()" /></button>
+                    <button type="button" class="rond partage" aria-label="Partager la photo" (click)="partager(url)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7l4-4 4 4M5 12v7h14v-7" /></svg></button>
+                    @if (partage() === url) { <small role="status">Lien copié</small> }
+                  </span>
+                }
+                @if (msg.voix; as v) { <span class="voix"><audio controls preload="metadata" [src]="v.url"></audio><small>{{ duree(v.duree) }}</small></span> }
+                @if (msg.texte) { <span class="bulle" [class.grand]="msg.grand">{{ msg.texte }}</span> }
+                @if (msg.fin) {
+                  <small class="heure">{{ msg.date | date: 'HH:mm' }}@if (msg.deMoi) { <span class="coche" [class.vu]="m.vuLe() >= msg.date"
+                    [title]="m.vuLe() >= msg.date ? 'Vu à ' + (m.vuLe() | date: 'HH:mm') : 'Envoyé'">{{ m.vuLe() >= msg.date ? '✓✓' : '✓' }}</span> }</small>
+                }
+              </div>
+            }
+          } @empty { <p class="vide">Dites bonjour à {{ c.nom }} 👋</p> }
+          @if (c.saisie) { <div class="message debut" aria-label="En train d’écrire"><span class="bulle points"><i></i><i></i><i></i></span></div> }
+        </div>
+
+        @if (m.horsLigne()) { <p class="alerte">Connexion perdue, reconnexion…</p> }
+        @if (m.erreur()) { <p class="alerte" role="alert">{{ m.erreur() }}</p> }
+
+        @if (panneau() === 'emojis') {
+          <div class="palette" aria-label="Emojis">
+            @for (groupe of palette; track groupe.titre) {
+              <h4>{{ groupe.titre }}</h4>
+              <div>@for (e of groupe.liste; track e) { <button type="button" (click)="ajouterEmoji(e)">{{ e }}</button> }</div>
+            }
+          </div>
+        } @else if (panneau() === 'autocollants') {
+          <div class="palette grands" aria-label="Autocollants">
+            <div>@for (a of autocollants; track a) { <button type="button" [disabled]="m.envoi()" (click)="envoyer(a)">{{ a }}</button> }</div>
+          </div>
+        }
+
+        @if (enregistrement() !== null) {
+          <div class="saisie">
+            <button type="button" class="rond" aria-label="Annuler le message vocal" (click)="annulerVoix()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            <span class="enregistre"><i></i>Enregistrement · {{ duree(enregistrement()!) }}</span>
+            <button type="button" class="rond plein" aria-label="Envoyer le message vocal" [disabled]="!enregistrement()" (click)="envoyerVoix()"><svg viewBox="0 0 24 24"><path d="M4 4l17 8-17 8 3-8zM7 12h6" /></svg></button>
+          </div>
+        } @else {
+          <form class="saisie" (ngSubmit)="envoyer()">
+            <span class="ancre">
+              <button type="button" class="rond gris" aria-label="Plus d’actions" [attr.aria-expanded]="menu() === 'plus'" (click)="ouvrirMenu($event, 'plus')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+              @if (menu() === 'plus') {
+                <span class="menu haut">
+                  <button type="button" (click)="enregistrer()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" /></svg>Message vocal</button>
+                  <button type="button" [disabled]="m.envoi()" (click)="envoyer('👍')">👍 Envoyer un pouce</button>
+                </span>
+              }
+            </span>
+            <label class="rond" title="Envoyer une photo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15 9h.01" /></svg>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Envoyer une photo" (change)="choisirImage($event)" />
+            </label>
+            <button type="button" class="rond" aria-label="Autocollants" [attr.aria-expanded]="panneau() === 'autocollants'" (click)="basculerPanneau('autocollants')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8a4 4 0 0 1 4 4v6l-6 6H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM14 20v-2a4 4 0 0 1 4-4h2M9 9h.01M15 9h.01M8.5 12.5a4 4 0 0 0 6 .5" /></svg></button>
+            <span class="champ">
+              <textarea #champ name="texte" rows="1" maxlength="2000" placeholder="Écrire un message…" aria-label="Votre message" [ngModel]="texte()"
+                        (ngModelChange)="texte.set($event); m.saisie()" (keydown.enter)="surEntree($event)"></textarea>
+              <button type="button" aria-label="Choisir un emoji" [attr.aria-expanded]="panneau() === 'emojis'" (click)="basculerPanneau('emojis')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0" /></svg></button>
+            </span>
+            <button type="submit" class="rond plein" aria-label="Envoyer" [disabled]="m.envoi() || !texte().trim()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l17 8-17 8 3-8zM7 12h6" /></svg></button>
+          </form>
+        }
+      } @else if (dossier(); as d) {
+        <app-messagerie-dossiers class="plein-cadre" [type]="d.type" [dossier]="d" (fermer)="dossier.set(null)" />
+      } @else {
+        <p class="vide accueil">Choisissez une conversation, ou écrivez à quelqu’un.<button type="button" class="lien" (click)="choisirContact()">Nouveau message</button></p>
+      }
+      </div>
+    </section>
+  }
+
+  @if (m.appel(); as a) {
+    <section class="appel" [class.video]="a.video && a.phase === 'en-cours'" role="dialog" [attr.aria-label]="a.video ? 'Appel vidéo' : 'Appel vocal'">
+      @if (a.video && a.phase === 'en-cours') {
+        <div class="ecran">
+          @if (m.imageDistante()) { <video #videoDistante autoplay playsinline muted></video> } @else { <p>Caméra coupée</p> }
+          @if (m.imageLocale()) { <video #videoLocale class="local" autoplay playsinline muted></video> }
+        </div>
+      }
+      <span class="avatar" [class.sonne]="a.phase === 'entrant' || a.phase === 'sortant'" aria-hidden="true">{{ initiales(a.nom) }}</span>
+      <div class="qui"><strong>{{ a.nom }}</strong>
+        <small role="status">@switch (a.phase) { @case ('sortant') { Appel en cours… } @case ('entrant') { {{ a.video ? 'Appel vidéo entrant' : 'Appel vocal entrant' }} } @case ('connexion') { Connexion… } @default { {{ dureeAppel() }} } }</small></div>
+      @if (a.phase === 'entrant') {
+        <button type="button" class="rond vert" aria-label="Accepter l’appel" (click)="m.accepter()"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg></button>
+      }
+      @if (a.phase === 'en-cours') {
+        <button type="button" class="rond" [class.actif]="a.muet" [attr.aria-pressed]="a.muet" aria-label="Couper le micro" (click)="m.basculerMicro()">
+          <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" />@if (a.muet) { <path d="M4 4l16 16" /> }</svg>
+        </button>
+        @if (a.video) {
+          <button type="button" class="rond" [class.actif]="!a.camera" [attr.aria-pressed]="!a.camera" aria-label="Couper la caméra" (click)="m.basculerCamera()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3" />@if (!a.camera) { <path d="M4 4l16 16" /> }</svg>
+          </button>
+        }
+      }
+      <button type="button" class="rond rouge" [attr.aria-label]="a.phase === 'entrant' ? 'Refuser l’appel' : 'Raccrocher'" (click)="m.raccrocher()"><svg viewBox="0 0 24 24"><path d="M3 14c5-5 13-5 18 0l-2 3-4-1.5v-3a12 12 0 0 0-6 0v3L5 17z" /></svg></button>
+    </section>
+  }
+
+  @if (image(); as url) {
+    <div class="visionneuse" role="dialog" aria-label="Photo" (click)="image.set(null)">
+      <img [src]="url" alt="Photo envoyée" /><button type="button" class="rond" aria-label="Fermer la photo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+    </div>
+  }
+}
