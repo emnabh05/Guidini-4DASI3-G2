@@ -22,7 +22,8 @@ export const routesProfessionnelles: Routes = [
       },
       {
         path: 'missions',
-        title: 'Missions disponibles | Guidini',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mes missions | Guidini',
         loadComponent: () => import('./missions/missions-disponibles').then((m) => m.MissionsDisponibles),
       },
       {

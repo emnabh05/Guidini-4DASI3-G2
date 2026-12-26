@@ -6,9 +6,89 @@
 </ng-template>
 
 <section class="banniere">
-  <h1>Missions disponibles</h1>
-  <p>Découvrez les missions qui correspondent à votre profil et postulez facilement.</p>
+  <h1>{{ personnelles() ? 'Mes missions' : onglet() === 'candidatures' ? 'Mes candidatures' : 'Missions disponibles' }}</h1>
+  <p>{{ personnelles() ? 'Retrouvez vos engagements, les tarifs convenus et votre historique.' : onglet() === 'candidatures' ? 'Suivez vos propositions et répondez aux agences.' : 'Proposez vos services sans invitation préalable.' }}</p>
 </section>
+<nav class="onglets" aria-label="Mes missions">
+  <button [class.active]="personnelles()" [attr.aria-pressed]="personnelles()" (click)="onglet.set('missions')">Mes missions</button>
+  <button [class.active]="onglet() === 'disponibles'" [attr.aria-pressed]="onglet() === 'disponibles'" (click)="onglet.set('disponibles')">Missions disponibles</button>
+  <button [class.active]="onglet() === 'candidatures'" [attr.aria-pressed]="onglet() === 'candidatures'" (click)="onglet.set('candidatures')">Mes candidatures ({{etat.candidatures().length}})</button>
+</nav>
+@if (personnelles()) {
+  <section class="perso">
+    <div class="bilan">
+      @for (cat of categories; track cat.statut) {
+        <button (click)="filtre.set(cat.statut)"><strong>{{compter(cat.statut)}}</strong>{{cat.titre}}</button>
+      }
+    </div>
+    <div class="filtres-perso">
+      <button [class.active]="filtre() === 'Toutes'" (click)="filtre.set('Toutes')">Toutes ({{etat.engagements().length}})</button>
+      @for (cat of categories; track cat.statut) {
+        <button [class.active]="filtre() === cat.statut" (click)="filtre.set(cat.statut)">{{cat.titre}}</button>
+      }
+      @if (compter('À clôturer')) {
+        <button [class.active]="filtre() === 'À clôturer'" (click)="filtre.set('À clôturer')">À clôturer ({{compter('À clôturer')}})</button>
+      }
+    </div>
+    <div class="engagements">
+      @for (e of liste(); track e.invitation.id) {
+        @let m = e.invitation.mission;
+        <article>
+          <header><img [src]="e.mission.image" alt=""><span>{{e.statut}}</span></header>
+          <div class="contenu">
+            <small>{{e.mission.type}} · {{agences().get(m.createurId) || 'Prestataire n°' + m.createurId}}</small>
+            <h2>{{m.titre}}</h2>
+            <p>{{m.lieu}} · {{m.langue}}</p>
+            <p>{{e.mission.dates}}</p>
+            @switch (e.invitation.origineInvitation) {
+              @case ('DEPUIS_OFFRE') { <p>Depuis mon offre n°{{e.invitation.offreId}}</p> }
+              @case ('SPONTANEE') { <p>Candidature spontanée</p> }
+              @case ('AUTOMATIQUE') { <p>Recherche automatique</p> }
+              @case ('MANUELLE') { <p>Invitation directe</p> }
+            }
+            @if (e.total !== null && e.tarif !== null) {
+              <div class="prix">
+                <span>{{etat.montant(e.tarif)}} / jour × {{e.jours}} j</span>
+                <b>{{e.statut === 'Annulée' ? 'Montant prévu' : 'Total'}} · {{etat.montant(e.total)}}</b>
+              </div>
+            }
+          </div>
+          <footer>
+            <button (click)="etat.ouvrir(e.mission,'details')">Voir les détails</button>
+            @if (e.statut !== 'Annulée') {
+              <a routerLink="/professionnel/planning" [queryParams]="{date:m.dateDebut}">Voir le planning</a>
+            }
+          </footer>
+        </article>
+      } @empty {
+        @if (etat.chargement()) { <p class="aucune" role="status">Chargement des missions…</p> }
+        @else { <p class="aucune">Aucune mission dans cette catégorie. <a routerLink="/professionnel/invitations">Voir mes invitations</a></p> }
+      }
+    </div>
+  </section>
+} @else if (onglet() === 'candidatures') {
+  <section class="perso engagements" aria-label="Candidatures envoyées">
+    @for (m of etat.candidatures(); track m.invitationId) {
+      @if (m.invitation; as i) {
+        <article>
+          <div class="contenu">
+            <small>{{m.lieu}} · {{m.source.langue}}</small>
+            <h2>{{m.titre}}</h2><p>{{m.dates}}</p>
+            <details><summary>Ma motivation</summary><p>{{i.message}}</p></details>
+            <app-negociation [invitation]="i" (actualiser)="etat.charger()"/>
+            @if (i.statut === 'RETENUE') {
+              <button class="principal" (click)="onglet.set('missions'); filtre.set('Toutes')">Voir mes missions</button>
+            }
+          </div>
+        </article>
+      }
+    } @empty {
+      <div class="aucune">Aucune candidature envoyée.
+        <button class="secondaire" (click)="onglet.set('disponibles')">Explorer les missions</button>
+      </div>
+    }
+  </section>
+} @else {
     <form class="filtres" aria-label="Filtrer les missions" (ngSubmit)="filtrer()">
       <label class="champ recherche">
         <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'search' }" />
@@ -26,7 +106,7 @@
       <label class="champ">
         <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />
         <select name="periode" [(ngModel)]="periode" aria-label="Période">
-          <option value="">Période</option><option value="2026-12">Décembre 2026</option><option value="2027-01">Janvier 2027</option>
+          <option value="">Période</option>@for (date of periodes(); track date) { <option [value]="date">{{libelleMois(date)}}</option> }
         </select>
         <span class="fleche"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'chevron' }" /></span>
       </label>
@@ -55,7 +135,14 @@
               </div>
             </div>
             <div class="mission-actions">
-              <button class="principal" type="button" (click)="etat.ouvrir(mission, 'details')">Voir la mission</button>
+              @if (dossiers().get(mission.id); as dossier) {
+                @if (dossier.origineInvitation === 'SPONTANEE') {
+                  <button class="secondaire" (click)="onglet.set('candidatures')">Ma candidature</button>
+                } @else { <a routerLink="/professionnel/invitations">Voir mon invitation</a> }
+              } @else {
+                <button class="principal" type="button" (click)="ouvrirFormulaire(mission, depot)">Postuler</button>
+              }
+              <button class="secondaire" type="button" (click)="etat.ouvrir(mission, 'details')">Voir la mission</button>
             </div>
             <button class="ic-bouton favori" type="button" [class.choisi]="etat.favoris().has(mission.id)"
                     [attr.aria-pressed]="etat.favoris().has(mission.id)" [attr.aria-label]="'Favori : ' + mission.titre"
@@ -74,3 +161,28 @@
         <app-panneau-professionnel section="offres" />
       </aside>
     </div>
+
+}
+
+<dialog #depot aria-labelledby="titre-depot" (cancel)="envoi() && $event.preventDefault()">
+  @if (cible(); as m) {
+    <form class="dialogue depot" #form="ngForm" (ngSubmit)="form.valid && postuler(depot)">
+      <h2 id="titre-depot">Postuler · {{m.titre}}</h2>
+      <p>{{m.lieu}} · {{m.source.langue}} · {{m.dates}}</p>
+      <p>{{m.description}}</p>
+      <label>Votre tarif (DT / jour)
+        <input type="number" name="prix" required min="0.001" max="999999999.999" step="0.001" [(ngModel)]="prix">
+      </label>
+      <label>Message de motivation
+        <textarea name="motivation" required maxlength="2000" rows="4" [(ngModel)]="motivation"
+          placeholder="Présentez votre expérience et vos services."></textarea>
+      </label>
+      <p class="note">L’agence peut accepter, refuser ou négocier. L’accord sur le tarif confirme la mission et réserve vos dates. Une seule candidature par mission.</p>
+      @if (erreur()) { <p role="alert">{{erreur()}}</p> }
+      <div class="dialogue-actions">
+        <button type="button" class="secondaire" [disabled]="envoi()" (click)="depot.close()">Annuler</button>
+        <button class="principal" [disabled]="form.invalid || !motivation.trim() || envoi()">{{envoi() ? 'Envoi…' : 'Envoyer ma candidature'}}</button>
+      </div>
+    </form>
+  }
+</dialog>

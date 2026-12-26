@@ -71,8 +71,16 @@ describe('Négociation MS4', () => {
     expect(root.textContent).not.toContain('Contre-proposer');
     fixture.componentRef.setInput('invitation', { ...invitation, statut: 'RETENUE', tarifFinal: 180 });
     fixture.detectChanges();
-    expect(root.textContent).toContain('Candidature retenue');
+    expect(root.textContent).toContain('Mission confirmée');
     expect(root.querySelector('button')).toBeNull();
+  });
+
+  it('prévient que l’accord sur une invitation ciblée réserve les dates', () => {
+    const { root, fixture, invitation } = ouvrir(true);
+    fixture.componentRef.setInput('invitation', {...invitation, origineInvitation:'DEPUIS_OFFRE', offreId:81});
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Offre n°81');
+    expect(root.textContent).toContain('confirme la mission');
   });
 
   it('une contre-proposition renvoie le nouveau prix et la révision affichée', async () => {

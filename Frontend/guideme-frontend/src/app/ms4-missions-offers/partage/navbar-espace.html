@@ -26,12 +26,23 @@
     }
     <details>
       <summary>
-        @if (estProfessionnel()) { <span class="initiales" aria-hidden="true">AB</span> }
-        @else { <img src="/prestataire/avatar.jpg" alt="" /> }
-        <span class="identite"><b>{{ estProfessionnel() ? 'Amine Ben Ali' : 'Agence Tunivoyages' }}</b><small>{{ estProfessionnel() ? 'Guide touristique' : 'Prestataire touristique' }}</small></span>
+        @if (estProfessionnel()) {
+          @if (session.photo(); as photo) {
+            <img [src]="photo" alt="" (error)="session.photo.set(null)" />
+          } @else {
+            <span class="initiales" aria-hidden="true">{{ session.identitePro().initiales }}</span>
+          }
+          <span class="identite"><b>{{ session.identitePro().nom }}</b><small>{{ session.identitePro().metier }}</small></span>
+        } @else {
+          <img src="/prestataire/avatar.jpg" alt="" />
+          <span class="identite"><b>Agence Tunivoyages</b><small>Prestataire touristique</small></span>
+        }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </summary>
-      <button type="button" (click)="logout()">Déconnexion</button>
+      <div class="menu-compte">
+        @if (estProfessionnel()) { <a routerLink="/profil">Mon profil</a> }
+        <button type="button" (click)="logout()">Déconnexion</button>
+      </div>
     </details>
   </div>
 </header>

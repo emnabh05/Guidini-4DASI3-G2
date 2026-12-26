@@ -16,10 +16,24 @@ Ouvrir http://localhost:4200/prestataire/hub avec un compte prestataire actif.
   Les professionnels gèrent leurs absences privées dans /professionnel/planning.
   Une sélection définitive ou une absence clôture les invitations concurrentes et déclenche PLANNING_CONFLICT dans MS7.
 - Le dialogue d’offre de GestionMissions vérifie les missions compatibles et réutilise les invitations de MS4.
-  Le tarif de la mission est celui de l’invitation initiale. Si ce tarif manque, le professionnel peut proposer le premier montant.
+  Pour une invitation ciblée, l’agence valide le tarif de l’offre ou saisit un autre prix.
+  L’accord final réserve la place et les dates. Les invitations manuelles et automatiques demandent une sélection séparée.
+  La page /missions présente les engagements personnels, avec un onglet séparé pour les missions ouvertes.
 - Les tables H2 indisponibilites et planning_verrous sont créées au démarrage de MS4.
   Aucune nouvelle variable d’environnement ou clé API.
-  Les photos, avis et véhicules ne sont pas fournis par cet annuaire.
+  Les photos de profil et les avis ne sont pas fournis par cet annuaire.
+
+## Véhicule du chauffeur
+
+Dans Mes offres, le chauffeur gère une fiche unique partagée entre ses offres.
+GET et PUT /api/offres/vehicule identifient le propriétaire par le jeton Keycloak.
+La table H2 vehicules est créée par MS4. Les places excluent le conducteur et les bagages sont comptés en valises.
+La photo est facultative. Angular convertit les fichiers JPEG, PNG et WebP de 5 Mo maximum en JPEG réduit.
+La liste des offres omet les photos. Le détail GET /api/offres/{id} renvoie la photo aux personnes autorisées.
+
+La disponibilité du véhicule est globale. Les périodes restent celles des offres et du planning.
+Un véhicule indisponible bloque les nouvelles invitations et sélections, sans annuler les missions confirmées.
+Les chauffeurs sans fiche conservent le fonctionnement existant. La capacité ne filtre pas automatiquement les missions.
 
 ## Cartographie
 

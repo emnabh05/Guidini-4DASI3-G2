@@ -12,3 +12,9 @@ CREATE TABLE IF NOT EXISTS indisponibilites (
     motif VARCHAR(120) NOT NULL, CHECK (fin >= debut)
 );
 CREATE INDEX IF NOT EXISTS idx_absences_pro ON indisponibilites(professionnel, debut, fin);
+
+CREATE TABLE IF NOT EXISTS vehicules (
+    chauffeur BIGINT PRIMARY KEY, marque VARCHAR(60) NOT NULL, modele VARCHAR(60) NOT NULL,
+    categorie VARCHAR(60) NOT NULL, places INT NOT NULL, climatisation BOOLEAN NOT NULL,
+    bagages INT NOT NULL, disponible BOOLEAN NOT NULL, photo CLOB
+);

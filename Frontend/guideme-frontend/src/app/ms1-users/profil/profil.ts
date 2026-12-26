@@ -147,6 +147,7 @@ export class Profil implements OnInit {
       role: m.role,
     }).subscribe({
       next: (u) => {
+        if (this.session.utilisateur()?.id === m.idUtilisateur) this.session.majIdentite(u.prenom, u.nom);
         this.moi.set({ ...m, nom: u.nom, prenom: u.prenom, telephone: u.telephone });
         this.signaler(true, 'Informations personnelles enregistrées ✓');
       },
@@ -185,6 +186,7 @@ export class Profil implements OnInit {
       this.http.put<{ photo: string }>(`${API}/${m.idUtilisateur}/photo`, { photo: reduite }).subscribe({
         next: (r) => {
           this.photo.set(r.photo);
+        this.session.majPhoto(m.idUtilisateur, r.photo);
           this.signaler(true, 'Photo de profil mise à jour ✓');
         },
         error: (e) => this.signaler(false, this.messageErreur(e, "Échec de l'envoi de la photo.")),
@@ -200,6 +202,7 @@ export class Profil implements OnInit {
     this.http.delete(`${API}/${m.idUtilisateur}/photo`).subscribe({
       next: () => {
         this.photo.set(null);
+        this.session.majPhoto(m.idUtilisateur, null);
         this.signaler(true, 'Photo supprimée ✓');
       },
       error: (e) => this.signaler(false, this.messageErreur(e, 'Échec de la suppression.')),

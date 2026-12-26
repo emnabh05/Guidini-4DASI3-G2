@@ -40,6 +40,16 @@ public interface InvitationRepository extends JpaRepository<Invitation, Long> {
         """)
     List<Invitation> chevauchements(long pro, java.time.LocalDate debut, java.time.LocalDate fin);
 
+    @Query("""
+        select distinct m.id from Invitation i join i.mission m
+        where i.statut = com.guideme.ms4missionsoffers.domain.StatutInvitation.RETENUE
+          and i.rappelMissionLe is null and (i.retenueLe is null or i.retenueLe <= :limite)
+          and m.statut in (com.guideme.ms4missionsoffers.domain.StatutMission.OUVERTE,
+                           com.guideme.ms4missionsoffers.domain.StatutMission.ATTRIBUEE)
+          and m.dateDebut between :jour and :demain
+        """)
+    List<Long> missionsARappeler(java.time.LocalDate jour, java.time.LocalDate demain, Instant limite);
+
     boolean existsByMissionId(Long missionId);
     long countByMissionIdAndTypeProfessionnelAndStatut(Long missionId, TypePrestation type, StatutInvitation statut);
 
