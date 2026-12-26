@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Session } from '../ms1-users/session';
+import { STATUTS_CONFLIT, TYPES_CONFLIT } from './conflits.service';
 import { Conflit, Reclamation, Reclamations, STATUTS, TAILLE_PAGE, categorie, messageErreur } from './reclamations.service';
 
 /** Espace touriste : ses réclamations et ses conflits. */
@@ -17,6 +18,8 @@ export class MesReclamations {
   private readonly session = inject(Session);
 
   readonly statuts = STATUTS;
+  readonly statutsConflit: Record<string, string> = STATUTS_CONFLIT;
+  readonly typesConflit = TYPES_CONFLIT;
   readonly categorie = categorie;
   readonly connecte = computed(() => this.session.utilisateur() !== null);
 

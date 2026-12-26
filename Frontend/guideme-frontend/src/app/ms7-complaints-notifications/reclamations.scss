@@ -87,3 +87,18 @@ dd { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
   .colonnes, .duo { grid-template-columns: 1fr; }
   .ligne { flex-wrap: wrap; }
 }
+.statut[data-statut='OUVERT'] { background: #fff5de; color: #8a540c; }
+.statut[data-statut='EN_MEDIATION'] { background: #fff0e2; color: #a34c0b; }
+.statut[data-statut='RESOLU'] { background: #e3f7ec; color: #146c46; }
+.statut[data-statut='REJETE'] { background: #ffeded; color: #a83e42; }
+.statut[data-statut='RETIRE'] { background: #edf0f4; color: #596579; }
+.fil-messages { display: grid; gap: 10px; max-height: 360px; overflow-y: auto; margin-bottom: 14px; }
+.message { justify-self: start; max-width: 82%; padding: 9px 13px; border-radius: 14px; background: #f0f3f9; font-size: 14px;
+  color: #1f2a44; white-space: pre-line; overflow-wrap: anywhere; }
+.message.moi { justify-self: end; background: #e3edff; }
+.priorite { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid currentColor; font-size: 11px; font-weight: 800; }
+.priorite::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.priorite[data-priorite='BASSE'] { background: #e9f8f0; color: #146c46; }
+.priorite[data-priorite='NORMALE'] { background: #fff4e0; color: #9a5b00; }
+.priorite[data-priorite='HAUTE'] { background: #ffeded; color: #b42318; }

@@ -19,7 +19,7 @@ const professionnel: Lien[] = [
   { label: 'Missions', route: '/missions', icone: missions },
   { label: 'Mes Offres', route: '/professionnel/offres', icone: missions },
   { label: 'Mes Invitations', route: '/professionnel/invitations', icone: missions },
-  { label: 'Planning', icone: calendrier },
+  { label: 'Planning', route: '/professionnel/planning', icone: calendrier },
 ];
 
 const prestataire: Lien[] = [

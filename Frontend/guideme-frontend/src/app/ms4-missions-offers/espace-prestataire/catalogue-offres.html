@@ -1,0 +1,88 @@
+<main aria-label="Offres professionnelles">
+  <header>
+    <label class="recherche">
+      <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" aria-label="Rechercher une offre ou un professionnel" placeholder="Rechercher une offre, un guide ou un chauffeur…" #champ
+        [value]="recherche()" (input)="recherche.set(champ.value)" />
+    </label>
+    <div class="outils">
+      <span aria-live="polite">{{ chargement() ? 'Chargement…' : resultats().length + (resultats().length === 1 ? ' offre' : ' offres') }}</span>
+      <button type="button" (click)="favorisSeuls.set(!favorisSeuls())" [attr.aria-pressed]="favorisSeuls()">
+        <svg viewBox="0 0 24 24"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg>Favoris
+      </button>
+    </div>
+  </header>
+  @if (planning.attente()) { <p role="status">Vérification des disponibilités…</p> }
+  @if (planning.erreur()) { <p role="alert">Planning inaccessible. <button (click)="planning.actualiser()">Réessayer</button></p> }
+  <form (ngSubmit)="appliquer()">
+    <label>
+      <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V3h8v4M3 13h18M12 12v3"/></svg>
+      <select name="type" aria-label="Type" [(ngModel)]="saisie.type">
+        <option value="">Type</option><option value="GUIDE">Guide</option><option value="CHAUFFEUR">Chauffeur</option>
+      </select>
+    </label>
+    <label>
+      <svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      <select name="destination" aria-label="Destination" [(ngModel)]="saisie.destination">
+        <option value="">Destination</option>
+        @for (lieu of destinations(); track lieu) { <option>{{ lieu }}</option> }
+      </select>
+    </label>
+    <label>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
+      <select name="langue" aria-label="Langue" [(ngModel)]="saisie.langue">
+        <option value="">Langue</option>
+        @for (langue of langues(); track langue) { <option>{{ langue }}</option> }
+      </select>
+    </label>
+    <label>
+      <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8zM7 8h.1"/></svg>
+      <select name="prix" aria-label="Trier par prix" [(ngModel)]="saisie.prix">
+        <option value="">Prix</option><option value="1">Croissant</option><option value="-1">Décroissant</option>
+      </select>
+    </label>
+    <label class="date">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/></svg>
+      @if (!saisie.date) { <span>Disponibilité</span> }
+      <input name="date" type="date" aria-label="Disponibilité" [class.vide]="!saisie.date" [(ngModel)]="saisie.date" />
+    </label>
+    <button class="filtrer"><svg viewBox="0 0 24 24"><path d="M2 4h20l-8 9v8l-4-2v-6Z"/></svg>Filtrer</button>
+  </form>
+  @if (filtres().date || filtres().type || filtres().prix || filtres().langue || filtres().destination || favorisSeuls() || recherche()) {
+    <button class="reset" (click)="effacer()">Réinitialiser les filtres ×</button>
+  }
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  <section aria-label="Offres publiées">
+    @for (o of resultats(); track o.id) {
+      @let guide = o.typePrestation === 'GUIDE';
+      @let profil = profils().get(o.prestataireId);
+      <article>
+        <div class="photo" [style.background-position]="illustrations().get(o.id)" title="Photo d’illustration">
+          <span [class.orange]="!guide">{{ guide ? 'Guide' : 'Chauffeur' }}</span>
+        </div>
+        <div class="infos">
+          <div class="titre">
+            <h2>{{ o.services }}</h2>
+            <button [attr.aria-label]="'Favori : ' + o.services" [attr.aria-pressed]="favoris().has(o.id)" (click)="basculer(o.id)">
+              <svg viewBox="0 0 24 24"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg>
+            </button>
+          </div>
+          <div class="details">
+            <p><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>{{ o.localisation }}</p>
+            <strong>{{ o.tarifPropose }} DT <small>/ jour</small></strong>
+            <p><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>{{ periode(o) }}</p>
+          </div>
+          <div class="meta">
+            <p><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>{{ profil?.langues?.trim() || o.langue }}</p>
+            @if (profil && profil.experienceAns != null) {
+              <p><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 13h18"/></svg>Expérience : {{ profil.experienceAns }} an{{ profil.experienceAns > 1 ? 's' : '' }}</p>
+            }
+          </div>
+          <button class="voir" (click)="ouvrir.emit(o)">Voir l’offre <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </article>
+    } @empty {
+      @if (!chargement() && !message()) { <p>Aucune offre correspondante.</p> }
+    }
+  </section>
+</main>

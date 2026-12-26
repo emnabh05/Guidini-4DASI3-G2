@@ -1,5 +1,10 @@
+import { couvre, disponibilites } from './disponibilites';
+import { Negociation } from '../negociation';
+import { NotificationsService } from '../../ms7-complaints-notifications/notifications.service';
+import { ProfessionalHub } from './professional-hub';
+import { CatalogueOffres } from './catalogue-offres';
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, effect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NavbarPrestataire } from './navbar-prestataire';
@@ -17,6 +22,10 @@ interface MissionAgence {
   fin: string;
   langue: string;
   type: string;
+  dureeInvitationMinutes: number;
+  heureDebut: string;
+  tarifGuide: number | null;
+  tarifChauffeur: number | null;
   nombreGuides: number;
   nombreChauffeurs: number;
   postes: number;
@@ -28,7 +37,7 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  imports: [ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
@@ -40,28 +49,26 @@ export class GestionMissions {
   readonly page = signal(0);
   readonly invitations = signal<InvitationMs4[]>([]);
   readonly offres = signal<OffreMs4[]>([]);
+  readonly listeOffres = viewChild(CatalogueOffres);
   readonly offreSelectionnee = signal<OffreMs4 | null>(null);
   readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
   readonly messageProfil = signal('');
-  readonly rechercheOffre = signal('');
-  readonly offresFiltrees = computed(() => {
-    const terme = this.rechercheOffre().trim().toLowerCase();
-    return this.offres().filter(offre =>
-      [offre.services, offre.typePrestation, offre.localisation, offre.langue]
-        .some(champ => champ.toLowerCase().includes(terme)));
-  });
+  readonly hub = inject(ActivatedRoute).snapshot.data['hub'] === true;
+  readonly annuaire = viewChild(ProfessionalHub);
+  readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
+  readonly chargement = signal(true);
+  readonly ouvertes = computed(() => this.missions().filter(m => m.statut === 'Publiée'));
   readonly missionsPourOffre = computed(() => {
     const offre = this.offreSelectionnee();
     if (!offre) return [];
     return this.missions().filter(mission =>
       mission.statut === 'Publiée' &&
-      (offre.typePrestation === 'GUIDE' ? mission.nombreGuides : mission.nombreChauffeurs) > 0 &&
-      mission.lieu.trim().toLowerCase() === offre.localisation.toLowerCase() &&
-      mission.langue.toLowerCase() === offre.langue.toLowerCase() &&
-      mission.debut >= offre.disponibleDu && mission.fin <= offre.disponibleAu &&
+      couvre(offre, mission) &&
       !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
   });
-  missionOffreId: number | null = null;
+  readonly missionOffreId = signal<number|null>(null);
+  readonly periodeOffreChoisie = computed(() => this.missionsPourOffre().find(m => m.id === this.missionOffreId()));
+  readonly planning = disponibilites(this.periodeOffreChoisie);
   readonly selectee = signal<MissionAgence | null>(null);
   readonly message = signal('');
   readonly operationEnCours = signal(false);
@@ -98,6 +105,11 @@ export class GestionMissions {
   missionRecherche: number | null = null;
   resultatsProfils: { id: number; nom: string; langue: string }[] = [];
   readonly modeDialogue = signal<ModeDialogue>('details');
+  readonly delais = [
+    { minutes: 1, texte: '1 minute · test' }, { minutes: 15, texte: '15 minutes' },
+    { minutes: 60, texte: '1 heure' }, { minutes: 360, texte: '6 heures' },
+    { minutes: 1440, texte: '24 heures' }, { minutes: 2880, texte: '48 heures' },
+  ];
   formulaire = this.nouvelleMission();
   erreur = '';
 
@@ -117,9 +129,13 @@ export class GestionMissions {
   };
 
   constructor() {
-    void this.charger();
+    const notifications = inject(NotificationsService);
+    effect(() => {
+      notifications.liste();
+      void this.charger();
+    });
     const route = inject(ActivatedRoute);
-    if (route.snapshot.queryParamMap.get('action') === 'creer') {
+    if (!this.catalogue && route.snapshot.queryParamMap.get('action') === 'creer') {
       afterNextRender(() => this.ouvrir(this.dialogue().nativeElement, 'creation'));
     }
   }
@@ -153,16 +169,25 @@ export class GestionMissions {
   async creer(dialogue: HTMLDialogElement) {
     const { titre, description, lieu, debut, fin, langue, nombreGuides, nombreChauffeurs } = this.formulaire;
     if (![titre, description, lieu, langue].every(valeur => valeur.trim())
-      || !debut || !fin || fin < debut
+      || !debut || !fin || fin < debut || !this.formulaire.heureDebut
       || ![nombreGuides, nombreChauffeurs].every(n => Number.isInteger(n) && n >= 0)
       || nombreGuides + nombreChauffeurs < 1 || nombreGuides + nombreChauffeurs > 2147483647) {
       this.erreur = 'Renseignez les champs et vérifiez les dates et le nombre de postes.';
+      return;
+    }
+    const tarifGuide = nombreGuides ? this.formulaire.tarifGuide : null;
+    const tarifChauffeur = nombreChauffeurs ? this.formulaire.tarifChauffeur : null;
+    if ([tarifGuide, tarifChauffeur].some(t => t != null && (t <= 0 || t >= 1e9))) {
+      this.erreur = 'Saisissez un prix positif ou laissez le tarif vide.';
       return;
     }
     await this.effectuer(async () => {
       await this.api.enregistrerMission({
         titre, description, lieu, langue, dateDebut: debut, dateFin: fin,
         nombreGuides, nombreChauffeurs,
+        tarifGuide, tarifChauffeur,
+        heureDebut: this.formulaire.heureDebut,
+        dureeInvitationMinutes: this.formulaire.dureeInvitationMinutes,
       }, this.modeDialogue() === 'modification' ? this.selectee()?.id : undefined);
       dialogue.close();
     }, 'Mission enregistrée.');
@@ -183,7 +208,8 @@ export class GestionMissions {
       const recherches = [];
       if (mission.nombreGuides > 0) recherches.push(this.api.professionnels('GUIDE', mission.langue));
       if (mission.nombreChauffeurs > 0) recherches.push(this.api.professionnels('CHAUFFEUR', mission.langue));
-      const profils = (await Promise.all(recherches)).flat();
+      const [listes, occupes] = await Promise.all([Promise.all(recherches), this.api.occupes(mission.debut,mission.fin)]);
+      const profils = listes.flat().filter(p => !occupes.includes(p.idUtilisateur));
       if (this.missionRecherche === mission.id) {
         this.resultatsProfils = profils.map(p => ({ id: p.idUtilisateur, nom: p.prenom + ' ' + p.nom, langue: p.langues }));
       }
@@ -208,11 +234,17 @@ export class GestionMissions {
     await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
   }
 
+  periodeOffre(offre: OffreMs4) {
+    return dates.formatRange(new Date(offre.disponibleDu), new Date(offre.disponibleAu));
+  }
+
   ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
     this.offreSelectionnee.set(offre);
     this.profilOffre.set(null);
     this.messageProfil.set('');
-    this.missionOffreId = null;
+    const choix = this.annuaire()?.mission();
+    this.missionOffreId.set(this.missionsPourOffre().find(m => m.id === choix?.id)?.id ?? null);
+    this.planning.actualiser();
     this.ouvrir(dialogue, 'offre');
   }
 
@@ -243,19 +275,10 @@ export class GestionMissions {
     return this.nombreRetenus(mission.id, type) < places;
   }
 
-  statutAffiche(invitation: InvitationMs4) {
-    const statut = invitation.statut;
-    if (statut === 'REFUSEE' || statut === 'ANNULEE') return statut;
-    if (invitation.mission.statut === 'ANNULEE') return 'Mission annulée';
-    if (statut !== 'RETENUE' &&
-        (invitation.mission.statut === 'ATTRIBUEE' || invitation.mission.statut === 'TERMINEE')) return 'Non retenu';
-    return statut;
-  }
-
   async inviterDepuisOffre(dialogue: HTMLDialogElement) {
     const offre = this.offreSelectionnee();
-    const missionId = this.missionOffreId;
-    if (!offre || missionId === null) return;
+    const missionId = this.missionOffreId();
+    if (!offre || !this.periodeOffreChoisie() || missionId === null || !this.planning.libre(offre.prestataireId)) return;
     await this.effectuer(async () => {
       await this.api.inviterDepuisOffre(missionId, offre.id);
       dialogue.close();
@@ -270,11 +293,16 @@ export class GestionMissions {
     await this.effectuer(() => this.api.selectionner(id), 'Professionnel retenu.');
   }
 
-  private async charger() {
+  private lecture = 0;
+
+  async charger() {
+    const lecture = ++this.lecture;
     try {
       const [missions, invitations, offres] = await Promise.all([
-        this.api.missions(), this.api.invitations(), this.api.offres(),
+        this.api.missions(), this.api.invitations(), this.catalogue ? this.api.offres() : [],
       ]);
+      if (lecture !== this.lecture) return;
+      if (this.message().startsWith('Impossible de charger MS4')) this.message.set('');
       this.invitations.set(invitations);
       this.offres.set(offres);
       this.missions.set(missions.map(m => this.convertir(m)));
@@ -283,6 +311,8 @@ export class GestionMissions {
       this.page.update(page => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
     } catch {
       this.message.set('Impossible de charger MS4. Vérifiez votre connexion prestataire.');
+    } finally {
+      this.chargement.set(false);
     }
   }
 
@@ -292,12 +322,14 @@ export class GestionMissions {
     return {
       id: m.id, titre: m.titre, description: m.description,
       lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
+      heureDebut: m.heureDebut.slice(0, 5), dureeInvitationMinutes: m.dureeInvitationMinutes,
+      tarifGuide: m.tarifGuide, tarifChauffeur: m.tarifChauffeur,
       nombreGuides: m.nombreGuides ?? (m.typePrestation === 'GUIDE' ? m.nombreProfessionnels : 0),
       nombreChauffeurs: m.nombreChauffeurs ?? (m.typePrestation === 'CHAUFFEUR' ? m.nombreProfessionnels : 0),
       type: m.typePrestation === 'GUIDE' ? 'Guide' : m.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
       statut: statuts[m.statut],
       candidatures: this.invitationsMission(m.id).filter(i =>
-        i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
+        i.statut === 'EN_NEGOCIATION' || i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
       image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
     };
   }
@@ -319,6 +351,7 @@ export class GestionMissions {
 
   private nouvelleMission(): Omit<MissionAgence, 'id' | 'image'> {
     return { titre: '', description: '', lieu: '', debut: '', fin: '', langue: 'Français', type: 'Guide',
-      nombreGuides: 1, nombreChauffeurs: 0, postes: 1, candidatures: 0, statut: 'En attente' };
+      heureDebut: '09:00', dureeInvitationMinutes: 1440,
+      tarifGuide: null, tarifChauffeur: null, nombreGuides: 1, nombreChauffeurs: 0, postes: 1, candidatures: 0, statut: 'En attente' };
   }
 }

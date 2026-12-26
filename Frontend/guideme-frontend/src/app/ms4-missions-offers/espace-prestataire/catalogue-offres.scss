@@ -1,0 +1,60 @@
+:host { display:block; background:#fff; min-height:100vh; color:#0c2046; }
+main { max-width:1460px; margin:auto; padding:0 2% 36px; }
+header, form, label, button, .outils, .titre, .meta, p { display:flex; align-items:center; gap:8px; }
+header, form, .titre, .meta { justify-content:space-between; }
+header { padding:10px 0; border-bottom:1px solid #e8edf6; }
+input, button, select { font:inherit; color:inherit; background:transparent; border:0; min-width:0; }
+button, select { cursor:pointer; font-weight:650; }
+button { justify-content:center; border-radius:30px; }
+svg { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; color:#122954; }
+label { background:#f5f8fb; padding:0 14px; height:40px; border-radius:24px; min-width:0; font-size:13px; }
+.recherche { width:min(54%,600px); }
+.recherche svg { width:20px; height:20px; }
+.recherche input, select { width:100%; height:100%; outline:none; }
+.recherche input::placeholder { color:#435675; }
+label:focus-within, button:focus-visible { outline:2px solid #1565fa; outline-offset:2px; }
+.outils { gap:18px; font-size:13px; }
+.outils button { padding:9px 12px; background:#f5f8fb; }
+form { display:grid; grid-template-columns:1fr 1.4fr 1.1fr 1.1fr 1.4fr 1.2fr; gap:clamp(8px,2vw,40px); padding:16px 0 22px; }
+form label { position:relative; }
+select { appearance:none; padding-right:16px; text-overflow:ellipsis; }
+form label::after { content:''; width:6px; height:6px; border:solid #284169; border-width:0 1px 1px 0; transform:rotate(45deg); position:absolute; right:16px; top:15px; pointer-events:none; }
+.date { font-weight:650; }
+.date input { width:100%; height:100%; cursor:pointer; outline:none; }
+.date input.vide { position:absolute; inset:0; opacity:0; }
+.date input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
+.date:has(input:not(.vide))::after { display:none; }
+.filtrer, .voir:hover { background:#066af6; color:white; }
+.filtrer { height:40px; font-size:14px; }
+.filtrer:hover { background:#004ec5; }
+.filtrer svg, .voir svg { color:inherit; }
+.reset { color:#0758d8; margin:0 0 15px; font-size:13px; }
+section { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,1.5vw,24px); }
+article { display:flex; flex-direction:column; overflow:hidden; border-radius:17px; background:white; box-shadow:0 3px 6px #10285021,0 0 0 1px #eaf0f6; }
+.photo { aspect-ratio:2.67; background:#dbe7f4 url('/images/professionnels-ms4.jpg') no-repeat; background-size:200% 300%; position:relative; }
+.photo span { position:absolute; right:12px; top:10px; background:#0068f4; color:white; border-radius:20px; font-size:12px; font-weight:700; padding:5px 13px; }
+.photo .orange { background:#ee6900; }
+.infos { display:flex; flex:1; flex-direction:column; padding:12px clamp(14px,1.6vw,24px) 15px; }
+h2 { font-size:clamp(14px,1.15vw,18px); line-height:1.35; overflow-wrap:anywhere; font-weight:800; }
+.titre button { padding:4px; margin-right:-4px; }
+.titre svg { width:19px; height:19px; }
+button[aria-pressed=true] svg { fill:#e54858; stroke:#e54858; }
+.details { display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; margin:5px 0 15px; }
+p { font-size:clamp(11px,.93vw,14px); font-weight:500; gap:6px; overflow-wrap:anywhere; }
+.details svg { width:14px; height:14px; }
+.details p:last-child svg { color:#ef7900; }
+strong { grid-area:1/2/3/3; color:#005de9; font-size:clamp(15px,1.3vw,20px); }
+small { font-size:.78em; }
+.meta { margin-top:auto; flex-wrap:wrap; }
+.voir { align-self:center; border:1px solid #2476ff; color:#0060f2; margin-top:18px; padding:7px 20px; font-size:13px; }
+@media(max-width:1050px) { label { padding:0 10px; gap:5px; font-size:12px; } form {gap:10px;} }
+@media(max-width:920px) { section {grid-template-columns:repeat(2,minmax(0,1fr));} form {grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media(max-width:610px) {
+  main { padding-inline:14px; }
+  header { flex-wrap:wrap; }
+  .recherche { width:100%; }
+  .outils { width:100%; justify-content:space-between; }
+  form { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px 0 18px; }
+  section { grid-template-columns:1fr; }
+  p { font-size:12px; }
+}

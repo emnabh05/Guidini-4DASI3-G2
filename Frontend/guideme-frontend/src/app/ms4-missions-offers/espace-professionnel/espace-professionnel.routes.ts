@@ -1,3 +1,4 @@
+import { roleGuard } from '../../ms1-users/auth.guard';
 import { Routes } from '@angular/router';
 import { MissionsEtat } from './partage/missions-etat';
 
@@ -7,6 +8,12 @@ export const routesProfessionnelles: Routes = [
     providers: [MissionsEtat],
     loadComponent: () => import('./espace-professionnel').then((m) => m.EspaceProfessionnel),
     children: [
+      {
+        path: 'professionnel/planning',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mon planning | Guidini',
+        loadComponent: () => import('./planning').then(m => m.Planning),
+      },
       {
         path: 'professionnel',
         pathMatch: 'full',

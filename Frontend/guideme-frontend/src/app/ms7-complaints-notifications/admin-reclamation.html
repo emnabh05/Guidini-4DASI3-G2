@@ -12,7 +12,7 @@
           <div><dt>Auteur</dt><dd>n° {{ r.auteurId }}{{ r.auteurRole ? ' · ' + r.auteurRole : '' }}</dd></div>
           <div><dt>Déposée le</dt><dd>{{ r.creeLe | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
           <div><dt>Catégorie</dt><dd>{{ categorie(r.categorie).libelle }}</dd></div>
-          <div><dt>Priorité</dt><dd>{{ priorites[r.priorite] }}</dd></div>
+          <div><dt>Priorité</dt><dd><span class="priorite" [attr.data-priorite]="r.priorite">{{ priorites[r.priorite] }}</span></dd></div>
           @if (r.concerne) { <div><dt>Concerne</dt><dd>{{ r.concerne }}</dd></div> }
         </dl>
         <h3>Description</h3>

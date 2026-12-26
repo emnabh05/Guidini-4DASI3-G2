@@ -1,11 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { IconesProfessionnelles, MissionsEtat } from './missions-etat';
 
 @Component({
   selector: 'app-dialogue-mission',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [NgTemplateOutlet],
   templateUrl: './dialogue-mission.html',
 })
 export class DialogueMission {
@@ -23,9 +22,5 @@ export class DialogueMission {
 
   fermer(): void {
     this.etat.action.set(null);
-  }
-
-  confirmer(): void {
-    this.etat.confirmer();
   }
 }

@@ -8,7 +8,7 @@
 @if (section() === "invitations") {
   <section class="panneau">
     <div class="panneau-titre">
-      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.enAttente() }})</h2>
+      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.invitations().length }})</h2>
       @if (lienVisible()) {
         <a routerLink="/professionnel/invitations" class="lien-action">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
       }
@@ -18,19 +18,13 @@
         <img [src]="mission.image" alt="" />
         <div class="invitation-texte">
           <h3>Invitation – {{ mission.titre }}</h3>
+          <p class="meta">{{ mission.lieu }} · {{ mission.invitation?.mission?.langue }}</p>
+          <p class="meta">{{ mission.description }}</p>
           <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />{{ mission.dates }}</p>
         </div>
-        <div class="invitation-actions">
-          @if (mission.tarifInvitation !== null) { <span class="tarif">{{ etat.montant(mission.tarifInvitation) }}</span> }
-          @if (mission.statutInvitation !== 'EN_ATTENTE') {
-            <span class="statut" [class.refuse]="mission.statutInvitation === 'REFUSEE'">{{ mission.statutInvitation }}</span>
-          } @else {
-            <div class="repondre">
-              <button type="button" class="accepter" (click)="etat.ouvrir(mission, 'accepter')"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'check' }" />Accepter</button>
-              <button type="button" class="refuser" [disabled]="etat.enCours()" (click)="etat.refuser(mission.invitationId)"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'close' }" />Refuser</button>
-            </div>
-          }
-        </div>
+        @if (mission.invitation; as invitation) {
+          <app-negociation [invitation]="invitation" (actualiser)="etat.charger()" />
+        }
       </article>
     }
   </section>

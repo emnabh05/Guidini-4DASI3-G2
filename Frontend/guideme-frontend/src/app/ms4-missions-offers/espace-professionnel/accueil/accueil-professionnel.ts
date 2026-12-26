@@ -15,7 +15,8 @@ export class AccueilProfessionnel {
   readonly offresEtat = inject(OffresEtat);
   readonly icones = IconesProfessionnelles;
   readonly missionsDuMoment = computed(() => this.etat.invitations().filter(i =>
-    i.statutInvitation === 'RETENUE' || i.statutInvitation === 'EN_ATTENTE',
+    i.statutInvitation === 'RETENUE' || (i.invitation && !this.etat.delai.expiree(i.invitation) &&
+      (i.statutInvitation === 'EN_ATTENTE' || i.statutInvitation === 'EN_NEGOCIATION')),
   ).map(mission => ({ mission, statut: mission.statutInvitation === 'RETENUE' ? 'En cours' : 'En attente' })));
   readonly rubriquesProfil = ['Informations personnelles', 'Compétences & langues', 'Disponibilités', 'Documents'];
 }

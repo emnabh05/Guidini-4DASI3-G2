@@ -9,7 +9,7 @@ b { font-weight: 700; }
 .page > app-navbar-prestataire { inset: 0 0 auto; }
 
 /* ===== Bandeau de bienvenue : 78 → 262 ===== */
-.hero { left: 0; top: 78px; width: 1672px; height: 96px; background: url('/prestataire/hero.jpg') center / 100% 100% no-repeat; }
+.hero { left: 0; top: 58px; width: 1672px; height: 116px; background: url('/prestataire/hero.jpg') center / 100% 100% no-repeat; }
 .hero h1 { position: absolute; left: 66px; top: 15px; margin: 0; font-size: 25px; line-height: 30px; font-weight: 700; letter-spacing: -.8px; white-space: nowrap; .wave { font-size: 25px; margin-left: 4px; } }
 .hero h1 br, .hero p br { display: none; }
 .hero p { position: absolute; left: 66px; top: 56px; margin: 0; font-size: 14.5px; line-height: 20px; font-weight: 500; color: #2c3a58; white-space: nowrap; }

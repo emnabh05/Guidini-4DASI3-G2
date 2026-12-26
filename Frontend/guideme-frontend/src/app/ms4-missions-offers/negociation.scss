@@ -1,0 +1,35 @@
+:host {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 9px;
+  padding: 14px;
+  background: #f5f8fe;
+  border: 1px solid #e3eaf7;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #243a62;
+  min-width: 0;
+}
+.ligne, .actions, form, .echange { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.ligne { justify-content: space-between; }
+strong { color: #0755cb; font-size: 16px; }
+summary { cursor: pointer; font-weight: 600; color: #124daa; }
+.echange { border-top: 1px solid #dfe6f3; margin-top: 6px; padding-top: 6px; }
+time { color: #546581; font-size: 12px; }
+form { align-items: end; }
+label { display: grid; gap: 3px; min-width: 0; }
+input, button { font: inherit; border-radius: 9px; padding: 8px 11px; background: white; color: #124daa; border: 1px solid #c5d5ef; }
+button { cursor: pointer; font-weight: 650; }
+input { width: 148px; max-width: 100%; }
+.valider { background: #095adc; color: white; border-color: transparent; }
+.refus, [role=alert] { color: #aa293c; }
+button:disabled { opacity: .55; cursor: default; }
+
+.delai { color: #087251; font-size: 12px; }
+.delai.bientot { color: #a75504; }
+.delai.urgent { color: #b21d39; }
+.delai b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.piste { margin-top: 5px; height: 5px; border-radius: 4px; overflow: hidden; background: #e0e6ef; }
+.piste div { height: 100%; background: currentColor; transition: width .3s linear; }
+.fin { color: #536178; font-size: 12px; }

@@ -141,3 +141,15 @@ test('diffuse après persistance aux seuls onglets du destinataire et conserve l
     await new Promise((resolve) => serveur.close(resolve));
   }
 });
+
+test('MS4 diffuse les décisions de négociation au destinataire', async () => {
+  for (const eventType of ['PRICE_PROPOSED', 'PRICE_ACCEPTED', 'PRICE_REFUSED', 'CANDIDATURE_WITHDRAWN', 'INVITATION_EXPIRING_SOON', 'INVITATION_EXPIRED', 'PLANNING_CONFLICT']) {
+    const recus = [];
+    await traiterMessage(message({ ...evenement, eventType, proposedPrice: 170 }),
+      { enregistrer: async n => n }, { publier: (id, type, n) => recus.push([id, type, n]) });
+    assert.equal(recus.length, 1);
+    assert.equal(recus[0][0], 24);
+    assert.equal(recus[0][2].type, eventType);
+    if (eventType === 'PRICE_PROPOSED') assert.match(recus[0][2].message, /170 DT/);
+  }
+});

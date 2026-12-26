@@ -1,0 +1,66 @@
+@let i = invitation();
+<div class="ligne">
+  <b aria-live="polite">{{ libelle() }}</b>
+  @if (i.tarifPropose != null) {
+    <strong>{{ i.tarifFinal ?? i.tarifPropose }} DT / jour</strong>
+  } @else if (!expiree() && i.statut === 'EN_ATTENTE') {
+    <span>Tarif à proposer</span>
+  }
+</div>
+@if (compteur(); as c) {
+  <div class="delai" [class.bientot]="c.pourcentage <= 50" [class.urgent]="c.pourcentage < 20">
+    <div class="ligne">Temps restant <b role="timer">{{ c.texte }}</b></div>
+    <div class="piste"><div [style.width.%]="c.pourcentage"></div></div>
+  </div>
+} @else if (expiree()) {
+  <div class="fin">Délai dépassé
+    @if (i.expireeLe || i.dateExpiration; as fin) { · {{ dates.format(horodatage(fin)) }} }
+  </div>
+}
+@if (i.tarifInitial != null) { <div>Tarif initial : {{ i.tarifInitial }} DT / jour</div> }
+@if (i.historique.length) {
+  <details>
+    <summary>Historique ({{ i.historique.length }})</summary>
+    @for (e of i.historique; track $index) {
+      <div class="echange">
+        <time>{{ dates.format(horodatage(e.horodatage)) }}</time>
+        {{ e.auteurId === i.mission.createurId ? 'Prestataire' : 'Professionnel' }} · {{ actions[e.action] }}
+        @if (e.montant != null && (e.action === 'PROPOSER' || e.action === 'ACCEPTER')) {
+          <b>{{ e.montant }} DT / jour</b>
+        }
+      </div>
+    }
+  </details>
+}
+@if (monTour() && !retrait()) {
+  @if (edition() || i.tarifPropose == null) {
+    <form #form="ngForm" (ngSubmit)="form.valid && envoyer('PROPOSER')">
+      <label>Votre tarif (DT / jour)
+        <input type="number" min="0.001" max="999999999.999" step="0.001" name="montant" required [(ngModel)]="montant" />
+      </label>
+      <button class="valider" [disabled]="!form.valid || envoi()">Proposer</button>
+      @if (edition()) { <button type="button" (click)="edition.set(false)">Annuler</button> }
+    </form>
+  }
+  @if (!edition()) {
+    <div class="actions">
+      @if (i.tarifPropose != null) {
+        <button class="valider" [disabled]="envoi()" (click)="envoyer('ACCEPTER')">Accepter {{ i.tarifPropose }} DT / jour</button>
+        <button [disabled]="envoi()" (click)="edition.set(true)">Contre-proposer</button>
+      }
+      <button class="refus" [disabled]="envoi()" (click)="envoyer('REFUSER')">Refuser</button>
+    </div>
+  }
+}
+@if (!expiree() && !agence() && i.mission.statut === 'OUVERTE' && (i.statut === 'EN_NEGOCIATION' || i.statut === 'ACCEPTEE')) {
+  <div class="actions">
+    @if (retrait()) {
+      Confirmer le retrait définitif ?
+      <button class="refus" [disabled]="envoi()" (click)="envoyer('RETIRER')">Confirmer</button>
+      <button (click)="retrait.set(false)">Annuler</button>
+    } @else {
+      <button class="refus" [disabled]="envoi()" (click)="retrait.set(true)">Retirer ma candidature</button>
+    }
+  </div>
+}
+@if (erreur()) { <div role="alert">{{ erreur() }}</div> }

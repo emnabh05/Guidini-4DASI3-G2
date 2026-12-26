@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DelaiInvitation } from '../../delai-invitation';
 import { ApiMs4, InvitationMs4, MissionMs4 } from '../../api-ms4';
 import { Session } from '../../../ms1-users/session';
 import { NotificationsService } from '../../../ms7-complaints-notifications/notifications.service';
@@ -39,7 +40,8 @@ interface Mission {
   type: string;
   effectif: string;
   image: string;
-  tarifInvitation: number | null;
+  invitation?: InvitationMs4;
+  description: string;
   statutInvitation?: InvitationMs4['statut'];
 }
 
@@ -53,7 +55,9 @@ export class MissionsEtat {
   readonly missions = signal<Mission[]>([]);
   readonly invitations = signal<Mission[]>([]);
   readonly favoris = signal<ReadonlySet<number>>(new Set());
-  readonly enAttente = computed(() => this.invitations().filter(i => i.statutInvitation === 'EN_ATTENTE').length);
+  readonly delai = inject(DelaiInvitation);
+  readonly enAttente = computed(() => this.invitations().filter(i => i.invitation?.mission.statut === 'OUVERTE' && !i.invitation.attendAgence && !this.delai.expiree(i.invitation) &&
+    (i.statutInvitation === 'EN_ATTENTE' || i.statutInvitation === 'EN_NEGOCIATION')).length);
   readonly message = signal('');
   readonly filtres = signal({ recherche: '', lieu: '', periode: '', type: '' });
   readonly resultats = computed(() => {
@@ -65,9 +69,8 @@ export class MissionsEtat {
     );
   });
 
-  readonly tarifPropose = signal<number | null>(null);
-  readonly action = signal<{ mission: Mission; type: 'accepter' | 'details' } | null>(null);
-  readonly enCours = signal(false);
+  readonly action = signal<{ mission: Mission; type: 'details' } | null>(null);
+  private lecture = 0;
 
   constructor() {
     effect(() => {
@@ -81,10 +84,11 @@ export class MissionsEtat {
     });
   }
 
-  private async charger(token = this.session.token()) {
+  async charger(token = this.session.token()) {
+    const lecture = ++this.lecture;
     try {
       const [missions, invitations] = await Promise.all([this.api.missions(), this.api.invitations()]);
-      if (this.session.token() !== token) return;
+      if (lecture !== this.lecture || this.session.token() !== token) return;
       this.missions.set(missions.map(m => this.convertir(m)));
       this.invitations.set(invitations.map(i => this.convertir(i.mission, i)));
     } catch {
@@ -100,51 +104,25 @@ export class MissionsEtat {
     this.favoris.set(suivants);
   }
 
-  ouvrir(mission: Mission, type: 'accepter' | 'details'): void {
+  ouvrir(mission: Mission, type: 'details'): void {
     this.action.set({ mission, type });
-    this.tarifPropose.set(mission.tarifInvitation);
-  }
-
-  async confirmer() {
-    const action = this.action();
-    const tarif = this.tarifPropose();
-    if (!action || action.type !== 'accepter' || tarif === null || !Number.isFinite(tarif) || tarif < 0) return;
-    await this.repondre(action.mission.invitationId, 'ACCEPTEE', tarif);
-  }
-
-  refuser(id: number | undefined) {
-    return this.repondre(id, 'REFUSEE');
   }
 
   montant(valeur: number): string {
     return this.formatNombre.format(valeur) + ' DT';
   }
 
-  private async repondre(id: number | undefined, statut: 'ACCEPTEE' | 'REFUSEE', tarif?: number) {
-    if (!id || this.enCours()) return;
-    this.enCours.set(true);
-    try {
-      await this.api.repondre(id, statut, tarif);
-      this.action.set(null);
-      this.message.set('Réponse enregistrée.');
-      await this.charger();
-    } catch {
-      this.message.set('Impossible d’enregistrer cette réponse.');
-    } finally {
-      this.enCours.set(false);
-    }
-  }
-
   private convertir(mission: MissionMs4, invitation?: InvitationMs4): Mission {
     return {
       id: mission.id, invitationId: invitation?.id, titre: mission.titre, lieu: mission.lieu,
-      dates: this.formatDate.formatRange(new Date(mission.dateDebut), new Date(mission.dateFin)),
+      dates: this.formatDate.formatRange(new Date(mission.dateDebut), new Date(mission.dateFin))
+        + ' · ' + mission.heureDebut.slice(0, 5) + ' (Tunis)',
       mois: mission.dateDebut.slice(0, 7),
       type: mission.typePrestation === 'GUIDE' ? 'Guide touristique'
         : mission.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
       effectif: `${mission.nombreProfessionnels} poste(s)`,
       image: mission.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
-      tarifInvitation: invitation?.tarifPropose ?? null, statutInvitation: invitation?.statut,
+      invitation, description: mission.description, statutInvitation: invitation?.statut,
     };
   }
 }

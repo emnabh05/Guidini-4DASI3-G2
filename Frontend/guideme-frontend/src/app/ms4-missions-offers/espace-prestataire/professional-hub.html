@@ -1,0 +1,66 @@
+<link rel="stylesheet" href="/maplibre/maplibre-gl.css">
+<main>
+  <header><div><h1>Professional Hub</h1><p>Trouvez les meilleurs guides et chauffeurs pour vos missions</p></div>
+    <input type="search" placeholder="Nom, prénom ou ville…" aria-label="Recherche" [ngModel]="filtre().recherche" (ngModelChange)="modifier({recherche:$event})">
+  </header>
+  @if (planning.attente()) { <p role="status">Vérification des disponibilités…</p> }
+  @if (planning.erreur()) { <p role="alert">Planning inaccessible. <button (click)="planning.actualiser()">Réessayer</button></p> }
+  <section class="filtres" aria-label="Filtres">
+    <select aria-label="Mission" [ngModel]="choix()" (ngModelChange)="choisirMission($event)">
+      <option [ngValue]="null">Toutes les missions</option>
+      @for (m of missions(); track m.id) { <option [ngValue]="m.id">{{m.titre}}</option> }
+    </select>
+    <select aria-label="Métier"  [ngModel]="filtre().type" (ngModelChange)="modifier({type:$event})">
+      <option value="">Tous les métiers</option><option value="GUIDE">Guides</option><option value="CHAUFFEUR">Chauffeurs</option>
+    </select>
+    <select aria-label="Destination" [ngModel]="filtre().ville" (ngModelChange)="choisir($event)">
+      <option value="">Toute la Tunisie</option>@for (v of villes(); track v) {<option>{{v}}</option>}
+    </select>
+    <select aria-label="Langue" [ngModel]="filtre().langue" (ngModelChange)="modifier({langue:$event})">
+      <option value="">Toutes les langues</option>@for (l of langues(); track l) {<option>{{l}}</option>}
+    </select>
+    <input type="number" min="0" placeholder="Min DT" aria-label="Tarif minimum" [ngModel]="filtre().min" (ngModelChange)="modifier({min:$event})">
+    <input type="number" min="0" placeholder="Max DT" aria-label="Tarif maximum" [ngModel]="filtre().max" (ngModelChange)="modifier({max:$event})">
+    @if (mission(); as m) { <span>{{m.debut}} → {{m.fin}} · {{m.langue}}</span> }
+    @else { <label>Disponible le <input type="date" [ngModel]="filtre().date" (ngModelChange)="modifier({date:$event})"></label> }
+    <button (click)="reset()">Réinitialiser</button>
+  </section>
+  @if (message()) { <p role="status">{{message()}}</p> }
+  @if (erreur() || message().startsWith('Impossible')) {
+    <p role="alert">Chargement incomplet. <button (click)="charger(); recharger.emit()">Réessayer</button></p>
+  }
+  <div class="grille">
+    <section class="carte">
+      <div #globe class="globe"></div>
+      <button class="centrer" (click)="choisir('')">◎ Tunisie</button>
+      <div class="legende"><span>●</span> Guides et chauffeurs · Zones des offres</div>
+      @if (problemeCarte()) {<p role="alert">{{problemeCarte()}}</p>}
+    </section>
+    <section class="liste" aria-label="Professionnels disponibles">
+      @if (attente() || chargement()) { <p role="status">Recherche en cours…</p> }
+      @else if (!erreur()) {
+        <h2 aria-live="polite">{{resultats().length}} profil(s) disponible(s)</h2>
+        @for (r of resultats(); track r.p.idUtilisateur) {
+          <article [class.chauffeur]="r.p.typeProfessionnel === 'CHAUFFEUR'">
+            <header><b>{{r.p.prenom.slice(0,1)}}{{r.p.nom.slice(0,1)}}</b>
+              <div><h3>{{r.nom}}</h3><strong>{{r.p.typeProfessionnel === 'GUIDE' ? 'Guide touristique' : 'Chauffeur'}}</strong></div>
+              <i aria-label="Disponible"></i>
+            </header>
+            <p>{{r.p.langues}} @if (r.p.experienceAns != null) { · {{r.p.experienceAns}} ans d’expérience }</p>
+            <details><summary>Voir le profil</summary>{{r.p.description || 'Aucune description renseignée.'}}</details>
+            @for (o of r.liste; track o.id) {
+              <div class="offre">
+                <header><button [disabled]="!point(o.localisation)" (click)="choisir(o.localisation)">{{o.localisation}}</button>
+                  <strong>{{o.tarifPropose}} DT / jour</strong></header>
+                @if (!point(o.localisation)) {<small>Zone non cartographiée</small>}
+                <p>{{o.services}} · {{o.langue}}</p>
+                <button class="inviter" (click)="ouvrir.emit(o)">Voir l’offre et inviter →</button>
+              </div>
+            } @empty { <p>Aucune offre publiée</p> }
+          </article>
+        } @empty { <p>Aucun professionnel ne correspond à ces critères.</p> }
+      }
+    </section>
+  </div>
+  <small>Zones d’intervention · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · Positions indicatives des localités</small>
+</main>

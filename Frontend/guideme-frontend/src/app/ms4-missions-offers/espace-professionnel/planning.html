@@ -1,0 +1,36 @@
+<section class="agenda">
+  <header><div><h1>Mon planning</h1><p>Gérez vos engagements et vos disponibilités, jour par jour.</p></div>
+    <button type="button" (click)="ouvrir()" [disabled]="attente()">＋ Ajouter une indisponibilité</button>
+  </header>
+  @if (erreur()) { <p role="alert">{{erreur()}} <button (click)="charger()">Réessayer</button></p> }
+  @if (attente()) { <p role="status">Actualisation du planning…</p> }
+  <div class="stats">
+    <div><b>{{bilan().libres}}</b> Jours libres</div>
+    <div><b>{{bilan().missions}}</b> Missions confirmées</div>
+    <div><b>{{bilan().attente}}</b> Invitations en cours</div>
+    <div><b>{{bilan().absents}}</b> Jours indisponibles</div>
+  </div>
+  <div class="cal">
+    <full-calendar [options]="options" [events]="evenements()" />
+    <div class="legende">
+      <span>Offre publiée</span><span>Mission confirmée</span><span>Invitation</span><span>Indisponible</span>
+      <span>Négociation</span><span>Accord en attente de sélection</span><span>Terminée</span>
+    </div>
+    <p>Seules les missions confirmées et les indisponibilités bloquent les dates, même pendant une offre publiée.</p>
+    <p>Sélectionnez des dates pour bloquer une période. Cliquez sur une indisponibilité pour la supprimer.</p>
+  </div>
+</section>
+<dialog #dialogue aria-labelledby="titre-absence">
+  <form (ngSubmit)="enregistrer()" #saisie="ngForm">
+    <h2 id="titre-absence">Indisponibilité</h2>
+    <label>Du <input type="date" required name="debut" [min]="aujourdHui" [(ngModel)]="debut" (ngModelChange)="fin = fin < $event ? $event : fin"></label>
+    <label>Au inclus <input type="date" required name="fin" [min]="debut" [(ngModel)]="fin"></label>
+    <label>Motif privé <select name="motif" [(ngModel)]="motif">
+      <option>Congé</option><option>Maladie</option><option>Engagement personnel</option><option>Autre</option>
+    </select></label>
+    <p>Les invitations en cours sur ces dates seront clôturées et les agences prévenues. Votre motif restera privé.</p>
+    @if (erreur()) { <p role="alert">{{erreur()}}</p> }
+    <footer><button type="button" (click)="dialogue.close(); erreur.set('')">Annuler</button>
+      <button [disabled]="attente() || !saisie.valid || debut < aujourdHui || fin < debut">Confirmer</button></footer>
+  </form>
+</dialog>
