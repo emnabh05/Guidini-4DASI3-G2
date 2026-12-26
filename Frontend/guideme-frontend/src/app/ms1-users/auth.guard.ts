@@ -14,7 +14,7 @@ export const roleGuard = (...roles: string[]): CanActivateFn => (_route, state) 
 
 /** /profil : chacun voit son profil dans son propre espace, avec la barre de cet espace. */
 export const profilEspace: CanActivateFn = () => {
-  const espaces: Record<string, string> = { TOURISTE: '/touriste/profil', PRESTATAIRE: '/prestataire/profil', ADMIN: '/admin/profil' };
+  const espaces: Record<string, string> = { TOURISTE: '/touriste/profil', PRESTATAIRE: '/prestataire/profil', ADMIN: '/admin/profil', GUIDE: '/professionnel/profil', CHAUFFEUR: '/professionnel/profil' };
   const url = espaces[inject(Session).connecte()?.role ?? ''];
   return url ? inject(Router).createUrlTree([url]) : true;
 };

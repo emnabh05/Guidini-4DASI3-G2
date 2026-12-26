@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Session } from '../session';
 
 
-const API = 'http://localhost:8080/api/utilisateurs';
+const API = '/api/utilisateurs';
 
 interface Moi {
   idUtilisateur: number;

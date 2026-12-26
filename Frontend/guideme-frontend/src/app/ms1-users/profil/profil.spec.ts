@@ -6,13 +6,16 @@ import { provideRouter } from '@angular/router';
 import { Session, Utilisateur } from '../session';
 import { Profil } from './profil';
 
-const API = 'http://localhost:8080/api/utilisateurs';
+const API = '/api/utilisateurs';
 
 describe('Profil', () => {
   it('répercute le nom et la photo dans la session, donc dans la barre', () => {
     const utilisateur = signal<Utilisateur | null>({ id: 9, role: 'TOURISTE', prenom: 'Touriste', nom: 'Test' });
     const session = {
       utilisateur, photo: signal<string | null>(null), redirectionPour: () => '/touriste',
+      majPhoto: (id: number, photo: string | null) => {
+        if (utilisateur()?.id === id) session.photo.set(photo);
+      },
       majIdentite: (prenom: string, nom: string) => utilisateur.update((u) => ({ ...u!, prenom, nom })),
     };
     TestBed.configureTestingModule({

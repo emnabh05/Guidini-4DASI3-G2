@@ -183,7 +183,7 @@ export class Session {
     const active = () => lecture === this.lecture && this.utilisateur()?.id === u.id;
     const headers = { Authorization: `Bearer ${this.keycloak.token}` };
     const lire = async (chemin: string) => {
-      const r = await fetch('http://localhost:8080/api/utilisateurs/' + chemin, { headers });
+      const r = await fetch('/api/utilisateurs/' + chemin, { headers });
       return r.ok ? r.json() : null;
     };
     // Une photo indisponible ne doit pas bloquer le chargement du profil.

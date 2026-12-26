@@ -3,6 +3,18 @@ ALTER TABLE IF EXISTS missions ALTER COLUMN IF EXISTS statut SET DATA TYPE VARCH
 ALTER TABLE IF EXISTS offres_prestation ALTER COLUMN IF EXISTS statut SET DATA TYPE VARCHAR(32);
 ALTER TABLE IF EXISTS invitations ALTER COLUMN IF EXISTS statut SET DATA TYPE VARCHAR(32);
 ALTER TABLE IF EXISTS invitations ADD COLUMN IF NOT EXISTS version BIGINT DEFAULT 0;
+-- H2 conserve le CHECK généré par Hibernate lors de l'ajout d'une valeur d'énumération.
+-- Cibler uniquement la liste historique, dont le nom varie selon la base.
+EXECUTE IMMEDIATE COALESCE((
+    SELECT 'ALTER TABLE invitations DROP CONSTRAINT "' || REPLACE(t.constraint_name, '"', '""') || '"'
+    FROM information_schema.table_constraints t
+    JOIN information_schema.check_constraints c
+      ON c.constraint_schema = t.constraint_schema AND c.constraint_name = t.constraint_name
+    WHERE t.table_schema = CURRENT_SCHEMA AND t.table_name = 'INVITATIONS'
+      AND REPLACE(c.check_clause, ' ', '') = '"ORIGINE_INVITATION"IN(''MANUELLE'',''AUTOMATIQUE'',''DEPUIS_OFFRE'')'
+), 'ALTER TABLE IF EXISTS invitations ADD COLUMN IF NOT EXISTS origine_invitation VARCHAR(255)');
+ALTER TABLE IF EXISTS invitations ADD CONSTRAINT IF NOT EXISTS ck_invitations_origine
+    CHECK (origine_invitation IN ('MANUELLE', 'AUTOMATIQUE', 'DEPUIS_OFFRE', 'SPONTANEE'));
 ALTER TABLE IF EXISTS mission_event_outbox ALTER COLUMN IF EXISTS event_type SET DATA TYPE VARCHAR(64);
 
 CREATE TABLE IF NOT EXISTS planning_verrous (professionnel BIGINT PRIMARY KEY);

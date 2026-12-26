@@ -9,6 +9,12 @@ export const routesProfessionnelles: Routes = [
     loadComponent: () => import('./espace-professionnel').then((m) => m.EspaceProfessionnel),
     children: [
       {
+        path: 'professionnel/profil',
+        canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
+        title: 'Mon profil | Guidini Professionnel',
+        loadComponent: () => import('../../ms1-users/profil/profil').then(m => m.Profil),
+      },
+      {
         path: 'professionnel/planning',
         canActivate: [roleGuard('GUIDE','CHAUFFEUR')],
         title: 'Mon planning | Guidini',
