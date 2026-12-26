@@ -1,1 +1,67 @@
-@use '../auth-layout';
+$marine: #0a2f7a;
+
+:host { display: block; }
+.page { min-height: 100dvh; padding: 96px 24px 36px; display: grid; place-items: center; background: #f4f6fb; }
+.shell { width: 100%; max-width: 1080px; min-height: 600px; display: grid; grid-template-columns: 1.08fr 1fr; overflow: hidden;
+  background: #fff; border: 1px solid #e4e9f2; border-radius: 24px; box-shadow: 0 24px 60px rgba(11, 42, 111, .14); }
+
+/* ===== Décor et mascotte ===== */
+.visual { position: relative; margin-right: -28px; overflow: hidden; background: url('/connexion/decor-sidi-bou-said.jpg') left bottom / cover no-repeat; }
+.accroche { position: absolute; z-index: 1; top: 26px; right: 48px; width: 236px; display: grid; justify-items: center; text-align: center; color: $marine;
+  // Brume claire : le slogan reste lisible devant le palmier
+  &::before { content: ''; position: absolute; z-index: -1; inset: -12% -18% -24%; background: radial-gradient(closest-side, rgba(244, 249, 255, .94), rgba(244, 249, 255, .82) 55%, transparent); }
+  .logo { display: block; width: 150px; height: auto; }
+  h2 { margin-top: 10px; font: 700 28px/1 'Caveat', cursive; transform: rotate(-4deg); white-space: nowrap; }
+  .trait { width: 74%; margin-top: 2px; fill: none; stroke: #f79a1f; stroke-width: 5; stroke-linecap: round; .eclat { stroke-width: 3.5; } }
+  p { margin-top: 6px; font-size: 13px; font-weight: 600; line-height: 1.5; } }
+.robot-fixe { position: absolute; left: 8%; bottom: 4%; height: 62%; }
+
+/* ===== Connexion ===== */
+.panel { position: relative; z-index: 1; padding: 64px 48px 116px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; background: #fff; border-radius: 28px 0 0 28px; }
+.contenu { position: relative; z-index: 1; width: 100%; max-width: 420px; margin: 0 auto; }
+h1 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; color: $marine; }
+.intro { margin-top: 6px; font-size: 17px; color: #3d6fc4; }
+
+.points { list-style: none; display: grid; gap: 10px; margin: 24px 0;
+  li { display: flex; align-items: center; gap: 14px; font-size: 14.5px; color: $marine; }
+  .rond { flex: none; display: grid; place-items: center; width: 42px; aspect-ratio: 1; border-radius: 50%; background: #fff0e3; color: var(--orange); }
+  svg { width: 54%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } }
+
+.primary { display: flex; align-items: center; justify-content: center; gap: 12px; width: min(100%, 270px); height: 50px; margin: 0 auto; border: 0; border-radius: 999px;
+  background: var(--orange); color: #fff; font-size: 19px; font-weight: 700; box-shadow: 0 10px 22px rgba(242, 106, 27, .3); transition: background .2s, transform .2s;
+  svg { width: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+  &:hover { background: var(--orange-dark); svg { transform: translateX(4px); } }
+  &.ok { background: #15803d; }
+  &.invite { animation: lueur 1.1s ease-in-out infinite; }
+  &[aria-busy='true'] { cursor: progress; } }
+
+.signup { margin-top: 18px; text-align: center; font-size: 14.5px; color: $marine;
+  a { margin-left: 4px; padding: 2px 4px; border-radius: 6px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; transition: background .2s, color .2s;
+    &:hover, &.invite { background: #fff0e3; color: #c14c08; } } }
+.primary:focus-visible, a:focus-visible { outline: 3px solid #1f6fd0; outline-offset: 4px; }
+
+.vol { position: absolute; top: 18px; right: 26px; width: 180px; overflow: visible;
+  .trajet { fill: none; stroke: #8fb1ea; stroke-width: 3; stroke-dasharray: 1.8 1.6; }
+  .avion { fill: #1257b8; transform-box: fill-box; transform-origin: center; animation: vol 5s ease-in-out infinite; } }
+.paysage { position: absolute; inset: auto 0 0; width: 100%; height: 108px;
+  .ville { fill: #cfe0f8; } .ouverture { fill: #fff; } .orange { fill: #f7941e; } .marine { fill: #0a3f96; } }
+
+@keyframes lueur {
+  0%, 100% { box-shadow: 0 10px 22px rgba(242, 106, 27, .3), 0 0 0 0 rgba(255, 150, 70, .65); }
+  50% { box-shadow: 0 10px 28px rgba(242, 106, 27, .6), 0 0 0 12px rgba(255, 150, 70, 0); transform: scale(1.025); }
+}
+@keyframes vol { 50% { transform: translate(-5px, 5px) rotate(-3deg); } }
+
+/* ===== Tablettes et téléphones : décor au-dessus, connexion dessous ===== */
+@media (max-width: 960px) {
+  .page { padding: 84px 16px 28px; }
+  .shell { grid-template-columns: 1fr; max-width: 520px; min-height: 0; }
+  .visual { height: 310px; margin: 0 0 -24px; }
+  .accroche { top: 16px; right: 3%; width: 46%; p { display: none; } .logo { width: min(150px, 90%); } h2 { font-size: clamp(19px, 5.4vw, 28px); } }
+  .panel { padding: 34px 24px 104px; border-radius: 24px 24px 0 0; }
+  .vol { top: 14px; right: 20px; width: 90px; }
+  h1 { font-size: clamp(23px, 6.4vw, 30px); }
+  .paysage { height: 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .primary, .avion { animation: none !important; transition: none; } }
