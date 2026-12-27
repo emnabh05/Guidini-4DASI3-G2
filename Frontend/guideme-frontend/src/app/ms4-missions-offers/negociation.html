@@ -32,6 +32,12 @@
     }
   </details>
 }
+@if (i.origineInvitation === 'DEPUIS_OFFRE' && !expiree() && (i.statut === 'EN_ATTENTE' || i.statut === 'EN_NEGOCIATION')) {
+  <p>Offre n°{{i.offreId}} · Accepter le tarif confirme la mission et réserve les dates.</p>
+}
+@if (i.origineInvitation === 'SPONTANEE' && monTour() && !retrait()) {
+  <p>Accepter ce tarif confirme la mission et réserve les dates dans le planning du professionnel.</p>
+}
 @if (monTour() && !retrait()) {
   @if (edition() || i.tarifPropose == null) {
     <form #form="ngForm" (ngSubmit)="form.valid && envoyer('PROPOSER')">

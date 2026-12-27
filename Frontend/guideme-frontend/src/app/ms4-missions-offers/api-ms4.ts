@@ -26,6 +26,12 @@ export interface MissionMs4 {
 
 export type ActionTarif = 'PROPOSER' | 'ACCEPTER' | 'REFUSER' | 'RETIRER';
 export interface InvitationMs4 {
+  origineInvitation?: 'MANUELLE' | 'AUTOMATIQUE' | 'DEPUIS_OFFRE' | 'SPONTANEE' | null;
+  nomCandidat?:string|null;
+  message?:string|null;
+  offreId?: number|null;
+  retenueLe?: string|null;
+  selectionAnnulee?: boolean;
   dateExpiration: string | null;
   expireeLe: string | null;
   notifieeLe: string;
@@ -41,7 +47,19 @@ export interface InvitationMs4 {
   tarifPropose: number | null;
 }
 
+export interface Vehicule {
+  marque:string;
+  modele:string;
+  type:string;
+  places:number;
+  bagages:number;
+  climatisation:boolean;
+  disponible:boolean;
+  photo:string|null;
+}
+
 export interface OffreMs4 {
+  vehicule?:Vehicule|null;
   id: number;
   prestataireId: number;
   typePrestation: TypePrestation;
@@ -81,6 +99,9 @@ export class ApiMs4 {
   }
   missions() { return firstValueFrom(this.http.get<MissionMs4[]>('/api/missions')); }
   invitations() { return firstValueFrom(this.http.get<InvitationMs4[]>('/api/invitations')); }
+  monVehicule() { return firstValueFrom(this.http.get<Vehicule|null>('/api/offres/vehicule')); }
+  enregistrerVehicule(v:Vehicule) { return firstValueFrom(this.http.put<Vehicule>('/api/offres/vehicule',v)); }
+  detailOffre(id:number) { return firstValueFrom(this.http.get<OffreMs4>('/api/offres/'+id)); }
   offres() { return firstValueFrom(this.http.get<OffreMs4[]>('/api/offres')); }
 
   profilProfessionnel(id: number) {
@@ -106,6 +127,11 @@ export class ApiMs4 {
     ));
   }
 
+  postuler(missionId:number, tarif:number, motivation:string) {
+    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/candidatures',
+      {tarif, motivation}, {params:{missionId}}));
+  }
+
   inviter(missionId: number, prestataireId: number) {
     return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations', { prestataireId }, { params: { missionId } }));
   }
@@ -124,8 +150,12 @@ export class ApiMs4 {
     }));
   }
 
-  inviterDepuisOffre(missionId: number, offreId: number) {
-    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/depuis-offre', null, { params: { missionId, offreId } }));
+  agence(id: number) {
+    return firstValueFrom(this.http.get<{raisonSociale:string}>(`/api/utilisateurs/${id}/prestataire`));
+  }
+
+  inviterDepuisOffre(missionId: number, offreId: number, tarif:number) {
+    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/depuis-offre', null, { params: { missionId, offreId, tarif } }));
   }
 
   enregistrerOffre(saisie: Omit<OffreMs4, 'id' | 'statut' | 'prestataireId'>, id?: number) {

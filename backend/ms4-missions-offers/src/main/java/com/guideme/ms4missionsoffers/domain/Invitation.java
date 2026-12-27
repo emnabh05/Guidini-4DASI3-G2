@@ -96,6 +96,34 @@ public class Invitation {
 
     @Column(precision = 12, scale = 3)
     private BigDecimal tarifInitial;
+
+    public enum Origine { MANUELLE, AUTOMATIQUE, DEPUIS_OFFRE, SPONTANEE }
+
+    @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    private Origine origineInvitation;
+    @Column(length = 512)
+    private String nomCandidat;
+    public String getNomCandidat() { return nomCandidat; }
+    public boolean spontanee() { return origineInvitation == Origine.SPONTANEE; }
+
+    private Long offreId;
+    private Instant retenueLe;
+    private Instant rappelMissionLe;
+
+    public Origine getOrigineInvitation() { return origineInvitation; }
+    public Long getOffreId() { return offreId; }
+    public Instant getRetenueLe() { return retenueLe; }
+    public boolean depuisOffre() { return origineInvitation == Origine.DEPUIS_OFFRE; }
+
+    public boolean rappelerMission(Instant maintenant) {
+        if (statut != StatutInvitation.RETENUE || rappelMissionLe != null
+                || !maintenant.isBefore(mission.debut())
+                || maintenant.plus(java.time.Duration.ofHours(24)).isBefore(mission.debut())) return false;
+        rappelMissionLe = maintenant;
+        return true;
+    }
+
     @Column(precision = 12, scale = 3)
     private BigDecimal tarifFinal;
 
@@ -130,7 +158,8 @@ public class Invitation {
         }
     }
 
-    public void retenir() {
+    public void retenir(Instant maintenant) {
+        retenueLe = maintenant;
         tarifFinal = tarifPropose;
         statut = StatutInvitation.RETENUE;
     }
@@ -140,12 +169,22 @@ public class Invitation {
                 || statut == StatutInvitation.ACCEPTEE;
     }
 
-    public void cloturer(StatutInvitation fin) { statut = fin; }
+    public void cloturer(StatutInvitation fin) {
+        // Une ancienne sélection peut avoir été enregistrée avant la colonne retenueLe.
+        if (statut == StatutInvitation.RETENUE && fin == StatutInvitation.ANNULEE) selectionAnnulee = true;
+        statut = fin;
+    }
+
+    private Boolean selectionAnnulee;
+    public boolean isSelectionAnnulee() { return Boolean.TRUE.equals(selectionAnnulee); }
 
     protected Invitation() {
     }
 
-    public Invitation(Mission mission, Long prestataireId, TypePrestation typeProfessionnel, String message, Instant maintenant) {
+    public Invitation(Mission mission, Long prestataireId, TypePrestation typeProfessionnel, String message, Instant maintenant,
+                      Origine origine, Long offreId, BigDecimal prix) {
+        this.origineInvitation = origine;
+        this.offreId = offreId;
         this.mission = mission;
         this.prestataireId = prestataireId;
         this.typeProfessionnel = typeProfessionnel;
@@ -153,11 +192,19 @@ public class Invitation {
         if (!maintenant.isBefore(mission.debut())) throw new IllegalStateException("La mission a déjà commencé.");
         this.notifieeLe = maintenant;
         renouveler(maintenant);
-        tarifInitial = mission.tarifPour(typeProfessionnel);
+        tarifInitial = (depuisOffre() || spontanee()) ? prix : mission.tarifPour(typeProfessionnel);
         tarifPropose = tarifInitial;
         if (tarifInitial != null) {
-            historique.add(new Echange(Echange.Action.PROPOSER, mission.getCreateurId(), tarifInitial, notifieeLe));
+            if (spontanee()) enregistrer(Echange.Action.PROPOSER, prestataireId, tarifInitial, notifieeLe);
+            else historique.add(new Echange(Echange.Action.PROPOSER, mission.getCreateurId(), tarifInitial, notifieeLe));
         }
+    }
+
+    public static Invitation candidature(Mission mission, Long id, TypePrestation type, String nom,
+                                          String motivation, BigDecimal prix, Instant maintenant) {
+        Invitation i = new Invitation(mission, id, type, motivation, maintenant, Origine.SPONTANEE, null, prix);
+        i.nomCandidat = nom;
+        return i;
     }
 
     public void modifier(String message) {

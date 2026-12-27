@@ -51,6 +51,7 @@ public class PlanningService {
         Set<Long> ids = new HashSet<>(invitations.retenus(debut, fin));
         ids.addAll(sql.queryForList("select distinct professionnel from indisponibilites where debut<=? and fin>=?",
                 Long.class, fin, debut));
+        ids.addAll(sql.queryForList("select chauffeur from vehicules where disponible=false", Long.class));
         return ids;
     }
 
@@ -68,7 +69,8 @@ public class PlanningService {
         if (periode.motif() == null || periode.motif().isBlank() || periode.motif().length() > 120)
             throw new IllegalArgumentException("Précisez un motif de 120 caractères maximum.");
         verrouiller(pro);
-        if (occupes(periode.debut(), periode.fin()).contains(pro))
+        if (invitations.retenus(periode.debut(), periode.fin()).contains(pro)
+                || absences(pro).stream().anyMatch(a -> !a.debut().isAfter(periode.fin()) && !a.fin().isBefore(periode.debut())))
             throw new IllegalStateException("Une indisponibilité ou une mission confirmée couvre déjà ces dates.");
         sql.update("insert into indisponibilites(professionnel,debut,fin,motif) values(?,?,?,?)",
                 pro, periode.debut(), periode.fin(), periode.motif().strip());

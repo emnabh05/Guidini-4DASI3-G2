@@ -47,6 +47,9 @@
               <i aria-label="Disponible"></i>
             </header>
             <p>{{r.p.langues}} @if (r.p.experienceAns != null) { · {{r.p.experienceAns}} ans d’expérience }</p>
+            @if (r.liste[0]?.vehicule; as v) {
+              <p>{{v.marque}} {{v.modele}} · {{v.type}} · {{v.places}} places · {{v.bagages}} valises · {{v.climatisation ? 'Climatisé' : 'Sans climatisation'}}</p>
+            }
             <details><summary>Voir le profil</summary>{{r.p.description || 'Aucune description renseignée.'}}</details>
             @for (o of r.liste; track o.id) {
               <div class="offre">

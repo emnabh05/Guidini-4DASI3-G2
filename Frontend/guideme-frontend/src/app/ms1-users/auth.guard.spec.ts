@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Route, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { routesProfessionnelles } from '../ms4-missions-offers/espace-professionnel/espace-professionnel.routes';
 import { routes } from '../app.routes';
 import { CATALOGUE_ROUTES } from '../ms2-produit-offreTouristique/admin/catalogue.routes';
 import { profilEspace, roleGuard } from './auth.guard';
@@ -23,11 +24,11 @@ describe('roleGuard', () => {
   it('ne garde pas la page pour un autre rôle (évite une boucle)', () => expect(essayer('PRESTATAIRE')).toBe('/login'));
 
   it('ouvre /profil dans l’espace de chaque rôle', () => {
-    const attendu = { TOURISTE: '/touriste/profil', PRESTATAIRE: '/prestataire/profil', ADMIN: '/admin/profil', GUIDE: true };
+    const attendu = { TOURISTE: '/touriste/profil', PRESTATAIRE: '/prestataire/profil', ADMIN: '/admin/profil', GUIDE: '/professionnel/profil', CHAUFFEUR: '/professionnel/profil' };
     for (const [role, url] of Object.entries(attendu)) {
       TestBed.resetTestingModule();
       expect(essayer(role, profilEspace as ReturnType<typeof roleGuard>), role).toBe(url);
-      if (typeof url === 'string') expect(routes.some((r) => '/' + r.path === url), url).toBe(true);
+      if (typeof url === 'string') expect([...routes, ...(routesProfessionnelles[0].children ?? [])].some((r) => '/' + r.path === url), url).toBe(true);
     }
   });
 

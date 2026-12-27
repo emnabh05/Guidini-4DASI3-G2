@@ -4,6 +4,8 @@ import com.guideme.ms4missionsoffers.domain.Invitation;
 import com.guideme.ms4missionsoffers.service.InvitationService;
 import com.guideme.ms4missionsoffers.web.AccesMs4;
 import com.guideme.ms4missionsoffers.web.dto.InvitationDemande;
+import com.guideme.ms4missionsoffers.web.dto.CandidatureDemande;
+import com.guideme.ms4missionsoffers.domain.TypePrestation;
 import com.guideme.ms4missionsoffers.web.dto.NegociationDemande;
 import com.guideme.ms4missionsoffers.web.dto.InvitationReponse;
 import com.guideme.ms4missionsoffers.web.dto.ModificationInvitationDemande;
@@ -57,6 +59,15 @@ public class InvitationController {
         return InvitationReponse.de(invitation);
     }
 
+    @Operation(summary = "Postuler à une mission ouverte sans invitation préalable")
+    @PostMapping("/candidatures")
+    public ResponseEntity<InvitationReponse> postuler(@RequestParam Long missionId, @RequestBody CandidatureDemande saisie) {
+        var moi = acces.identite();
+        AccesMs4.exiger(moi.professionnel());
+        var dossier = service.postuler(missionId, moi.id(), TypePrestation.valueOf(moi.role()), saisie);
+        return ResponseEntity.created(URI.create("/api/invitations/" + dossier.getId())).body(InvitationReponse.de(dossier));
+    }
+
     @Operation(summary = "Inviter un professionnel")
     @ApiResponse(responseCode = "201", description = "Invitation créée", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Invitation déjà envoyée ou mission indisponible")
@@ -77,9 +88,10 @@ public class InvitationController {
     @Operation(summary = "Inviter le professionnel depuis une offre publiée")
     @ApiResponse(responseCode = "201", description = "Invitation créée", useReturnTypeSchema = true)
     @PostMapping("/depuis-offre")
-    public ResponseEntity<InvitationReponse> creerDepuisOffre(@RequestParam Long missionId, @RequestParam Long offreId) {
+    public ResponseEntity<InvitationReponse> creerDepuisOffre(@RequestParam Long missionId, @RequestParam Long offreId,
+            @RequestParam(required = false) java.math.BigDecimal tarif) {
         verifierAgence(missionId);
-        Invitation invitation = service.creerDepuisOffre(missionId, offreId);
+        Invitation invitation = service.creerDepuisOffre(missionId, offreId, tarif);
         return ResponseEntity.created(URI.create("/api/invitations/" + invitation.getId())).body(InvitationReponse.de(invitation));
     }
 

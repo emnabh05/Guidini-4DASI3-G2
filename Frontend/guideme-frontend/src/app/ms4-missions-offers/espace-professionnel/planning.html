@@ -4,6 +4,9 @@
   </header>
   @if (erreur()) { <p role="alert">{{erreur()}} <button (click)="charger()">Réessayer</button></p> }
   @if (attente()) { <p role="status">Actualisation du planning…</p> }
+  @if (vehiculeIndisponible()) {
+    <p role="status">Véhicule indisponible. Vos jours libres restent visibles, mais les nouvelles invitations sont suspendues.</p>
+  }
   <div class="stats">
     <div><b>{{bilan().libres}}</b> Jours libres</div>
     <div><b>{{bilan().missions}}</b> Missions confirmées</div>

@@ -22,7 +22,7 @@
     <section class="indicateurs" aria-label="Activité des missions">
       <article><span class="bleu"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'brief' }" /></span><div><strong>{{ missions().length }}</strong><p>Missions</p></div></article>
       <article><span class="orange"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'people' }" /></span><div><strong>{{ reponses() }}</strong><p>Réponses reçues</p></div></article>
-      <article><span class="violet"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" /></span><div><strong>{{ invitations().length }}</strong><p>Invitations envoyées</p></div></article>
+      <article><span class="violet"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" /></span><div><strong>{{ invitationsEnvoyees() }}</strong><p>Invitations envoyées</p></div></article>
       <article><span class="vert"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'check' }" /></span><div><strong>{{ compter('En cours') }}</strong><p>Missions en cours</p></div></article>
     </section>
 
@@ -126,6 +126,7 @@
         <strong>{{ offre.tarifPropose }} DT <small>/ jour</small></strong>
         <span>{{ periodeOffre(offre) }}</span>
       </div>
+      @if (offre.vehicule; as v) { <app-fiche-vehicule [vehicule]="v"/> }
       @if (offre.message) { <p>{{ offre.message }}</p> }
       <button class="profil" type="button" [attr.aria-expanded]="!!profilOffre()"
         (click)="profilOffre() ? profilOffre.set(null) : consulterProfilOffre(offre)">
@@ -140,7 +141,9 @@
           @if (profil.experienceAns !== null) { <p>{{ profil.experienceAns }} an{{ profil.experienceAns > 1 ? 's' : '' }} d’expérience</p> }
         </div>
       }
-      @if (missionsPourOffre().length) {
+      @if (offre.vehicule?.disponible === false) {
+        <p role="status">Les invitations sont suspendues pour ce véhicule.</p>
+      } @else if (missionsPourOffre().length) {
         <label>Mission à proposer
           <select [ngModel]="missionOffreId()" (ngModelChange)="missionOffreId.set($event)">
             <option [ngValue]="null">Choisir une mission</option>
@@ -149,6 +152,10 @@
             }
           </select>
         </label>
+        <label>Votre proposition (DT / jour)
+          <input type="number" min="0.001" max="999999999.999" step="0.001" required [(ngModel)]="tarifOffre">
+        </label>
+        <p>Le tarif de l’offre est proposé par défaut. Dès que les deux parties acceptent le prix, la place est réservée automatiquement.</p>
         @if (planning.attente()) { <p>Vérification du planning…</p> }
         @else if (planning.erreur()) { <p role="alert">Planning inaccessible.</p> }
         @else if (!planning.libre(offre.prestataireId)) { <p role="alert">Indisponible sur ces dates.</p> }
@@ -158,7 +165,7 @@
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
-        <button type="button" class="principal" [disabled]="!periodeOffreChoisie() || !planning.libre(offre.prestataireId) || operationEnCours()"
+        <button type="button" class="principal" [disabled]="!tarifOffre || tarifOffre < 0 || !periodeOffreChoisie() || !planning.libre(offre.prestataireId) || operationEnCours()"
           (click)="inviterDepuisOffre(dialogue)">Envoyer l’invitation</button>
       </div>
     </section>
@@ -242,16 +249,20 @@
           @if (mission.dureeInvitationMinutes === delai.minutes) { {{ delai.texte }} }
         }
       </p>
-      <h3>Invitations et tarifs reçus</h3>
+      <h3>Candidatures et invitations</h3>
       <p>Guides retenus {{ nombreRetenus(mission.id, 'GUIDE') }}/{{ mission.nombreGuides }} ·
          Chauffeurs retenus {{ nombreRetenus(mission.id, 'CHAUFFEUR') }}/{{ mission.nombreChauffeurs }}</p>
       @for (invitation of invitationsMission(mission.id); track invitation.id) {
+        @if (invitation.origineInvitation === 'SPONTANEE') {
+          <b>Candidature spontanée · {{ invitation.nomCandidat || ('Profil n°' + invitation.prestataireId) }}</b>
+          <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ invitation.message }}</p>
+        }
         <b>{{ invitation.typeProfessionnel === 'GUIDE' ? 'Guide' : 'Chauffeur' }} n°{{ invitation.prestataireId }}</b>
         <app-negociation [invitation]="invitation" [agence]="true" (actualiser)="charger()" />
         @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE' && peutRetenir(mission, invitation)) {
           <button type="button" class="secondaire" [disabled]="operationEnCours()" (click)="selectionner(invitation.id)">Retenir ce professionnel</button>
         }
-      } @empty { <p>Aucune invitation.</p> }
+      } @empty { <p>Aucune candidature ni invitation.</p> }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
         @if (mission.statut === 'En attente' || (mission.statut === 'Publiée' && !invitationsMission(mission.id).length)) {

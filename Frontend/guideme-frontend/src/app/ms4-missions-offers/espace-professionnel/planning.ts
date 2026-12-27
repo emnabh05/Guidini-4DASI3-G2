@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import { Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
@@ -34,6 +35,7 @@ export class Planning {
   readonly etat = inject(MissionsEtat);
   readonly absences = signal<Absence[]>([]);
   readonly offres = signal<OffreMs4[]>([]);
+  readonly vehiculeIndisponible = computed(() => this.offres().some(o => o.vehicule?.disponible === false));
   readonly erreur = signal('');
   readonly attente = signal(false);
   readonly dialogue = viewChild.required<ElementRef<HTMLDialogElement>>('dialogue');
@@ -42,8 +44,9 @@ export class Planning {
   debut = this.aujourdHui;
   fin = this.aujourdHui;
   motif = 'Congé';
+  private readonly dateCible = inject(ActivatedRoute,{optional:true})?.snapshot.queryParamMap.get('date');
   readonly options: CalendarOptions = {
-    plugins:[dayGrid, interaction, list], locale:fr, initialDate:this.aujourdHui,
+    plugins:[dayGrid, interaction, list], locale:fr, initialDate:this.dateCible && /^\d{4}-\d{2}-\d{2}$/.test(this.dateCible) && Number.isFinite(Date.parse(this.dateCible)) ? this.dateCible : this.aujourdHui,
     initialView:window.innerWidth < 650 ? 'listWeek' : 'dayGridMonth',
     headerToolbar:{left:'prev,next today',center:'title',right:'dayGridMonth,dayGridWeek,dayGridDay,listWeek'},
     buttonText:{today:'Aujourd’hui',month:'Mois',week:'Semaine',day:'Jour',list:'Liste'},
@@ -73,7 +76,7 @@ export class Planning {
       color:i.mission.statut === 'TERMINEE' ? '#68738c' : couleurs[i.statut as keyof typeof couleurs],
     })),
     ...this.absences().map(a => ({id:'a'+a.id,title:a.motif,start:a.debut,end:decaler(a.fin,1),color:'#ce354e'})),
-    ...this.offres().filter(o => o.statut === 'PUBLIEE').map(o => ({
+    ...this.offres().filter(o => o.statut === 'PUBLIEE' && o.vehicule?.disponible !== false).map(o => ({
       title:o.services, start:o.disponibleDu,end:decaler(o.disponibleAu,1),display:'background',color:'#86e2b0'
     })),
   ]);

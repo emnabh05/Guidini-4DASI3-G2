@@ -8,12 +8,12 @@
 @if (section() === "invitations") {
   <section class="panneau">
     <div class="panneau-titre">
-      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.invitations().length }})</h2>
+      <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.recues().length }})</h2>
       @if (lienVisible()) {
         <a routerLink="/professionnel/invitations" class="lien-action">Voir tout <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" /></a>
       }
     </div>
-    @for (mission of etat.invitations(); track mission.invitationId) {
+    @for (mission of etat.recues(); track mission.invitationId) {
       <article class="invitation">
         <img [src]="mission.image" alt="" />
         <div class="invitation-texte">
@@ -24,6 +24,7 @@
         </div>
         @if (mission.invitation; as invitation) {
           <app-negociation [invitation]="invitation" (actualiser)="etat.charger()" />
+          @if (invitation.statut === 'RETENUE') { <a routerLink="/missions">Voir mes missions</a> }
         }
       </article>
     }
@@ -38,7 +39,11 @@
     </div>
     @if (offresEtat.publiees()[0]; as offre) {
     <article class="offre">
-      <span class="avatar avatar-offre" aria-hidden="true">AB</span>
+      <span class="avatar avatar-offre" aria-hidden="true">
+        @if (session.photo(); as photo) {
+          <img [src]="photo" alt="" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:inherit" (error)="session.photo.set(null)" />
+        } @else { {{ session.identitePro().initiales }} }
+      </span>
       <div class="offre-texte">
         <h3>{{ offre.titre }}</h3>
         @if (detailOffre()) {

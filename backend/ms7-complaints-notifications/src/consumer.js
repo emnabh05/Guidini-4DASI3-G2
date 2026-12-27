@@ -1,6 +1,10 @@
 import { Kafka } from 'kafkajs';
 
 const titres = {
+  CANDIDATURE_SENT: 'Nouvelle candidature spontanée',
+  CANDIDATURE_REFUSED: 'Candidature refusée',
+  CANDIDATURE_EXPIRED: 'Candidature expirée',
+  CANDIDATURE_EXPIRING_SOON: 'Réponse à la candidature attendue bientôt',
   PRICE_PROPOSED: 'Nouvelle proposition tarifaire',
   PRICE_ACCEPTED: 'Tarif accepté par le prestataire',
   PRICE_REFUSED: 'Proposition refusée par le prestataire',
@@ -10,7 +14,9 @@ const titres = {
   INVITATION_SENT: 'Nouvelle invitation',
   INVITATION_ACCEPTED: 'Invitation acceptée',
   INVITATION_REFUSED: 'Invitation refusée',
-  PLANNING_CONFLICT: 'Invitation clôturée pour indisponibilité',
+  PLANNING_CONFLICT: 'Recrutement interrompu pour indisponibilité',
+  MISSION_CONFIRMED: 'Mission confirmée après accord sur le tarif',
+  MISSION_REMINDER: 'Votre mission commence dans les prochaines 24 heures',
   PROFESSIONAL_SELECTED: 'Vous avez été retenu',
   PROFESSIONAL_NOT_SELECTED: 'Votre candidature n’a pas été retenue',
   MISSION_UPDATED: 'Mission modifiée',
@@ -188,7 +194,7 @@ export async function traiterMessage(value, notifications, flux, administrateurs
 
   const mission = evenement.missionTitle || `Mission n°${evenement.missionId}`;
   const details = [mission];
-  if (['INVITATION_ACCEPTED', 'PRICE_ACCEPTED', 'PRICE_PROPOSED', 'INVITATION_SENT'].includes(evenement.eventType) && Number.isFinite(evenement.proposedPrice)) {
+  if (['INVITATION_ACCEPTED', 'PRICE_ACCEPTED', 'PRICE_PROPOSED', 'INVITATION_SENT', 'CANDIDATURE_SENT'].includes(evenement.eventType) && Number.isFinite(evenement.proposedPrice)) {
     details.push(`Tarif : ${evenement.proposedPrice} DT / jour`);
   }
   if (evenement.eventType === 'MISSION_STATUS_CHANGED' && evenement.missionStatus) {

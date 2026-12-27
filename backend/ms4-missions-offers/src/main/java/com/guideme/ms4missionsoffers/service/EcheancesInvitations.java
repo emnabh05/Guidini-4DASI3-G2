@@ -49,9 +49,27 @@ public class EcheancesInvitations {
         i.expirer();
         var mission = i.getMission();
         for (Long destinataire : java.util.List.of(mission.getCreateurId(), i.getPrestataireId())) {
-            evenements.ajouter(MissionEventType.INVITATION_EXPIRED, mission, i, null, destinataire);
+            evenements.ajouter(i.spontanee() ? MissionEventType.CANDIDATURE_EXPIRED : MissionEventType.INVITATION_EXPIRED, mission, i, null, destinataire);
         }
         return true;
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void rappelerMissions() {
+        Instant maintenant = horloge.instant();
+        var jour = maintenant.atZone(java.time.ZoneId.of("Africa/Tunis")).toLocalDate();
+        for (Long id : invitations.missionsARappeler(jour, jour.plusDays(1), maintenant)) {
+            transaction.executeWithoutResult(tx -> {
+                var mission = missions.verrouiller(id).orElse(null);
+                if (mission == null || (mission.getStatut() != StatutMission.OUVERTE
+                        && mission.getStatut() != StatutMission.ATTRIBUEE)) return;
+                for (Invitation i : invitations.findByMissionIdOrderById(id)) {
+                    if (i.rappelerMission(maintenant)) {
+                        evenements.ajouter(MissionEventType.MISSION_REMINDER, mission, i, null, i.getPrestataireId());
+                    }
+                }
+            });
+        }
     }
 
     @Scheduled(fixedDelayString = "${ms4.expiration.interval-ms:5000}")
@@ -64,7 +82,7 @@ public class EcheancesInvitations {
                 for (Invitation i : invitations.findByMissionIdOrderById(missionId)) {
                     if (!expirerSiNecessaire(i, maintenant) && i.prendreRappel(maintenant)) {
                         Long destinataire = i.attendAgence() ? mission.getCreateurId() : i.getPrestataireId();
-                        evenements.ajouter(MissionEventType.INVITATION_EXPIRING_SOON, mission, i, null, destinataire);
+                        evenements.ajouter(i.spontanee() ? MissionEventType.CANDIDATURE_EXPIRING_SOON : MissionEventType.INVITATION_EXPIRING_SOON, mission, i, null, destinataire);
                     }
                 }
             });

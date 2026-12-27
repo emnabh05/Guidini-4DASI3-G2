@@ -1,0 +1,37 @@
+<section>
+  <div>
+    <h2>Mon véhicule</h2>
+    @if (vehicule(); as v) { <app-fiche-vehicule [vehicule]="v"/> }
+    @else { <p>Présentez votre véhicule aux agences sur toutes vos offres de transport.</p> }
+  </div>
+  <button type="button" (click)="ouvrir(dialogue)">{{vehicule() ? 'Modifier le véhicule' : '＋ Ajouter mon véhicule'}}</button>
+</section>
+<dialog #dialogue aria-labelledby="titre-auto" (cancel)="attente() && $event.preventDefault()">
+  <form #edition="ngForm" (ngSubmit)="edition.valid && enregistrer(dialogue)">
+    <h2 id="titre-auto">Mon véhicule</h2>
+    <fieldset [disabled]="attente()">
+      <label>Marque<input name="marque" required maxlength="60" [(ngModel)]="saisie.marque" placeholder="Ex. Toyota"></label>
+      <label>Modèle<input name="modele" required maxlength="60" [(ngModel)]="saisie.modele" placeholder="Ex. Corolla"></label>
+      <label class="large">Type de véhicule<select name="type" [(ngModel)]="saisie.type">
+        @for (t of types; track t) { <option>{{t}}</option> }
+      </select></label>
+      <label>Places hors chauffeur<input name="places" type="number" min="1" max="100" required [(ngModel)]="saisie.places"></label>
+      <label>Nombre de valises<input name="bagages" type="number" min="0" max="200" required [(ngModel)]="saisie.bagages"></label>
+      <label class="case"><input type="checkbox" name="clim" [(ngModel)]="saisie.climatisation"> Climatisation</label>
+      <label class="case"><input type="checkbox" name="dispo" [(ngModel)]="saisie.disponible"> Véhicule disponible</label>
+      <p class="large">En cas d’indisponibilité, les nouvelles invitations et sélections sont bloquées. Vos missions confirmées restent prévues.</p>
+      <label class="large">Photo facultative · JPEG, PNG ou WebP, 5 Mo maximum
+        <input type="file" accept="image/jpeg,image/png,image/webp" #fichier (change)="importer(fichier)">
+      </label>
+      @if (saisie.photo) {
+        <img [src]="saisie.photo" alt="Aperçu du véhicule">
+        <button class="secondaire" type="button" (click)="saisie.photo=null">Retirer la photo</button>
+      }
+    </fieldset>
+    @if (erreur()) { <p role="alert">{{erreur()}}</p> }
+    <footer>
+      <button type="button" class="secondaire" [disabled]="attente()" (click)="dialogue.close()">Annuler</button>
+      <button type="submit" [disabled]="attente() || edition.invalid">{{attente() ? 'Traitement…' : 'Enregistrer'}}</button>
+    </footer>
+  </form>
+</dialog>

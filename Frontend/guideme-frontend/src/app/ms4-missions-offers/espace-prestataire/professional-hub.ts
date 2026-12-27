@@ -71,7 +71,8 @@ export class ProfessionalHub {
   readonly resultats = computed(() => {
     const mission = this.mission();
     const offres = this.publiees().filter(o => !mission || couvre(o,mission));
-    const profils = [...this.profils().values()].filter(p => this.planning.libre(p.idUtilisateur));
+    const indisponibles = new Set(this.publiees().filter(o => o.vehicule?.disponible === false).map(o => o.prestataireId));
+    const profils = [...this.profils().values()].filter(p => !indisponibles.has(p.idUtilisateur) && this.planning.libre(p.idUtilisateur));
     return filtrer(profils, offres, this.filtre()).filter(r => !mission || r.liste.length);
   });
   choisirMission(id:number|null) {

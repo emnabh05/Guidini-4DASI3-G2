@@ -1,4 +1,5 @@
 import { couvre, disponibilites } from './disponibilites';
+import { FicheVehicule } from '../fiche-vehicule';
 import { Negociation } from '../negociation';
 import { NotificationsService } from '../../ms7-complaints-notifications/notifications.service';
 import { ProfessionalHub } from './professional-hub';
@@ -37,7 +38,7 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  imports: [FicheVehicule, ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
@@ -57,15 +58,17 @@ export class GestionMissions {
   readonly annuaire = viewChild(ProfessionalHub);
   readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
   readonly chargement = signal(true);
+  readonly invitationsEnvoyees = computed(() => this.invitations().filter(i => i.origineInvitation !== 'SPONTANEE').length);
   readonly ouvertes = computed(() => this.missions().filter(m => m.statut === 'Publiée'));
   readonly missionsPourOffre = computed(() => {
     const offre = this.offreSelectionnee();
-    if (!offre) return [];
+    if (!offre || offre.vehicule?.disponible === false) return [];
     return this.missions().filter(mission =>
       mission.statut === 'Publiée' &&
       couvre(offre, mission) &&
       !this.invitationsMission(mission.id).some(i => i.prestataireId === offre.prestataireId));
   });
+  tarifOffre: number|null = null;
   readonly missionOffreId = signal<number|null>(null);
   readonly periodeOffreChoisie = computed(() => this.missionsPourOffre().find(m => m.id === this.missionOffreId()));
   readonly planning = disponibilites(this.periodeOffreChoisie);
@@ -239,6 +242,7 @@ export class GestionMissions {
   }
 
   ouvrirOffre(dialogue: HTMLDialogElement, offre: OffreMs4) {
+    this.tarifOffre = offre.tarifPropose;
     this.offreSelectionnee.set(offre);
     this.profilOffre.set(null);
     this.messageProfil.set('');
@@ -246,17 +250,24 @@ export class GestionMissions {
     this.missionOffreId.set(this.missionsPourOffre().find(m => m.id === choix?.id)?.id ?? null);
     this.planning.actualiser();
     this.ouvrir(dialogue, 'offre');
+    if (offre.typePrestation === 'CHAUFFEUR') {
+      this.api.detailOffre(offre.id).then(detail => {
+        if (this.offreSelectionnee() === offre) this.offreSelectionnee.set(detail);
+      }).catch(() => {
+        if (this.offreSelectionnee() === offre) this.messageProfil.set('Impossible d’actualiser la fiche véhicule.');
+      });
+    }
   }
 
   async consulterProfilOffre(offre: OffreMs4) {
     this.messageProfil.set('Chargement du profil…');
     try {
       const profil = await this.api.profilProfessionnel(offre.prestataireId);
-      if (this.offreSelectionnee() !== offre) return;
+      if (this.offreSelectionnee()?.id !== offre.id) return;
       this.profilOffre.set(profil);
       this.messageProfil.set('');
     } catch (erreur) {
-      if (this.offreSelectionnee() !== offre) return;
+      if (this.offreSelectionnee()?.id !== offre.id) return;
       this.messageProfil.set((erreur as { status?: number }).status === 404
         ? 'Ce professionnel n’a pas encore renseigné son profil.'
         : 'Impossible de charger le profil professionnel.');
@@ -279,8 +290,13 @@ export class GestionMissions {
     const offre = this.offreSelectionnee();
     const missionId = this.missionOffreId();
     if (!offre || !this.periodeOffreChoisie() || missionId === null || !this.planning.libre(offre.prestataireId)) return;
+    const tarif = this.tarifOffre;
+    if (tarif == null || tarif <= 0 || tarif >= 1e9 || Number(tarif.toFixed(3)) !== tarif) {
+      this.erreur = 'Indiquez un tarif positif avec trois décimales maximum.';
+      return;
+    }
     await this.effectuer(async () => {
-      await this.api.inviterDepuisOffre(missionId, offre.id);
+      await this.api.inviterDepuisOffre(missionId, offre.id, tarif);
       dialogue.close();
     }, 'Invitation envoyée.');
   }

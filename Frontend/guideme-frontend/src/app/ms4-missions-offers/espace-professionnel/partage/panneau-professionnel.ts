@@ -1,3 +1,4 @@
+import { Session } from '../../../ms1-users/session';
 import { Negociation } from '../../negociation';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
@@ -12,6 +13,7 @@ import { IconesProfessionnelles, MissionsEtat } from './missions-etat';
   styles: ':host { display: block; min-width: 0; } .invitation-texte { grid-column: 2 / -1; }',
 })
 export class PanneauProfessionnel {
+  readonly session = inject(Session);
   readonly section = input.required<'invitations' | 'offres'>();
   readonly detailOffre = input(false);
   readonly lienVisible = input(true);

@@ -11,7 +11,14 @@
 </ng-template>
 
 <div class="offres-page">
-  <section class="barre-filtres" aria-label="Filtrer les offres">
+  @if (chauffeur()) {
+    @if (vehicule.hasValue()) {
+      <app-mon-vehicule [vehicule]="vehicule.value()" (sauvegarde)="vehicule.set($event); message.set('Véhicule enregistré.')"/>
+    } @else if (vehicule.error()) {
+      <p role="alert">Fiche véhicule inaccessible. <button (click)="vehicule.reload()">Réessayer</button></p>
+    } @else { <p>Chargement du véhicule…</p> }
+  }
+  <section class="barre-filtres"  aria-label="Filtrer les offres">
     <label class="champ recherche">
       <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'search' }" />
       <input type="search" aria-label="Rechercher une offre" placeholder="Rechercher une offre..."
@@ -64,7 +71,7 @@
       <div class="cartes">
         @for (offre of resultats(); track offre.id) {
           <article class="offre-ligne">
-            <img [src]="offre.image" alt="" />
+            <img [src]="(vehicule.hasValue() && vehicule.value()?.photo) || offre.image" alt="" />
             <div class="offre-info">
               <h2>{{ offre.titre }}</h2>
               <p><ng-container *ngTemplateOutlet="icone; context: { $implicit: offre.type === 'Chauffeur' ? 'car' : 'person' }" />{{ offre.type }}</p>
@@ -126,7 +133,7 @@
       <label>Titre <input name="titre" required maxlength="120" [(ngModel)]="formulaire.titre" /></label>
       <div class="champs-doubles">
         <label>Type
-          <select name="typeOffre" required [(ngModel)]="formulaire.type"><option>Guide touristique</option><option>Chauffeur</option></select>
+          <input name="typeOffre" readonly [value]="formulaire.type">
         </label>
         <label>Tarif par jour (DT) <input name="tarif" type="number" min="0" step="0.001" required [(ngModel)]="formulaire.tarif" /></label>
       </div>
@@ -156,7 +163,8 @@
         <h2 id="titre-offre-dialogue">{{ offre.titre }}</h2>
         <p>{{ offre.description }}</p>
         <p>{{ offre.type }} · {{ offre.zone }}</p>
-        <p>Disponible : {{ dates(offre) }}</p>
+        <p>Période publiée · {{ dates(offre) }}</p>
+        @if (vehicule.hasValue() && vehicule.value(); as v) { <app-fiche-vehicule [vehicule]="v"/> }
         <span class="tarif-offre">{{ prix(offre.tarif) }}</span>
         <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button></div>
       }

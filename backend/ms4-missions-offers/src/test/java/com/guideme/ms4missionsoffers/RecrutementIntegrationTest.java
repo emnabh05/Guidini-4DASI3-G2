@@ -208,15 +208,45 @@ class RecrutementIntegrationTest {
 
         int autre = JsonPath.read(corps(appeler("POST", "/invitations?missionId=" + mission,
                 "{\"prestataireId\":62}"), 201), "$.id");
-        corps(appeler("POST", "/invitations/" + invitation + "/reponse",
-                "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":145}", 61, "GUIDE"), 200);
         corps(appeler("POST", "/invitations/" + autre + "/reponse",
                 "{\"statut\":\"ACCEPTEE\",\"tarifPropose\":180}", 62, "GUIDE"), 200);
-        List<Number> tarifs = JsonPath.read(corps(appeler("GET", "/invitations?missionId=" + mission, null), 200),
-                "$[*].tarifPropose");
-        assertThat(tarifs.stream().map(Number::intValue)).containsExactly(145, 180);
-        corps(appeler("POST", "/invitations/" + invitation + "/selection", null), 200);
+        String accord = "{\"action\":\"ACCEPTER\",\"revision\":1}";
+        String chemin = "/invitations/" + invitation;
+        String retenue = corps(appeler("POST", chemin + "/negociation", accord, 61, "GUIDE"), 200);
+        assertThat(retenue).contains("DEPUIS_OFFRE", "RETENUE", "ATTRIBUEE");
+        assertThat(JsonPath.parse(retenue).read("$.tarifFinal", Number.class).intValue()).isEqualTo(120);
+        assertThat(JsonPath.parse(retenue).read("$.offreId", Integer.class)).isEqualTo(offre);
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.MISSION_CONFIRMED)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.PROFESSIONAL_SELECTED)).isTrue();
+        verifier(appeler("GET", "/invitations/" + autre, null), 200, "$.statut", "NON_RETENUE");
+        corps(appeler("POST", chemin + "/negociation", accord, 61, "GUIDE"), 409);
         corps(appeler("POST", "/invitations/" + autre + "/selection", null), 409);
+        echeances.rappelerMissions();
+        echeances.rappelerMissions();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) invitation, MissionEventType.MISSION_REMINDER)).isTrue();
+        corps(appeler("POST", "/missions/" + mission + "/annuler", null), 200);
+        String annulee = corps(appeler("GET", chemin, null, 61, "GUIDE"), 200);
+        assertThat(annulee).contains("ANNULEE");
+        assertThat(JsonPath.parse(annulee).read("$.retenueLe", String.class)).isNotNull();
+    }
+
+    @Test
+    void contrePropositionDepuisOffreConfirmeeParAgence() throws Exception {
+        int m = creerMission();
+        corps(appeler("POST", "/missions/" + m + "/publier", null), 200);
+        int offre = publierOffre(861, "GUIDE", "2026-12-10");
+        String route = "/invitations/depuis-offre?missionId=" + m + "&offreId=" + offre;
+        corps(appeler("POST", route + "&tarif=-4", null), 400);
+        String retour = corps(appeler("POST", route + "&tarif=140", null), 201);
+        int id = JsonPath.read(retour, "$.id");
+        assertThat(JsonPath.parse(retour).read("$.tarifInitial", Number.class).intValue()).isEqualTo(140);
+        String chemin = "/invitations/" + id + "/negociation";
+        verifier(appeler("POST", chemin, "{\"action\":\"PROPOSER\",\"revision\":1,\"montant\":155}",861,"GUIDE"),
+                200, "$.statut", "EN_NEGOCIATION");
+        String reponse = corps(appeler("POST", chemin, "{\"action\":\"ACCEPTER\",\"revision\":2}"), 200);
+        assertThat(reponse).contains("RETENUE","ATTRIBUEE");
+        assertThat(JsonPath.parse(reponse).read("$.tarifFinal", Number.class).intValue()).isEqualTo(155);
+        assertThat(corps(appeler("GET", "/missions/planning/occupes?debut=2026-12-01&fin=2026-12-02", null),200)).contains("861");
     }
 
     @Test
@@ -486,6 +516,72 @@ class RecrutementIntegrationTest {
         assertThat(corps(appeler("GET", url, null), 200)).doesNotContain("903");
     }
 
+    private static final String DOSSIER = """
+            {"tarif":145.5,"motivation":"Je connais les sites de Carthage."}
+            """;
+
+    private int missionCandidature() throws Exception {
+        int m = creerMission();
+        corps(appeler("POST", "/missions/" + m + "/publier", null), 200);
+        when(professionnels.rechercher("GUIDE", "fr", null)).thenReturn(List.of(
+                new Ms1ProfessionnelsClient.Professionnel(945L,"Test","Guide","GUIDE","","DISPONIBLE","fr",3)));
+        return m;
+    }
+
+    @Test
+    void candidatureSansOffrePuisConfirmationParAgence() throws Exception {
+        int m = missionCandidature();
+        String route = "/invitations/candidatures?missionId=" + m;
+        String resultat = corps(appeler("POST", route, DOSSIER,945,"GUIDE"),201);
+        int id = JsonPath.read(resultat,"$.id");
+        assertThat(resultat).contains("SPONTANEE","Guide Test","Carthage","EN_NEGOCIATION");
+        assertThat(JsonPath.parse(resultat).read("$.attendAgence",Boolean.class)).isTrue();
+        assertThat(outbox.existsByInvitationIdAndEventType((long) id, MissionEventType.CANDIDATURE_SENT)).isTrue();
+        corps(appeler("POST",route,DOSSIER,945,"GUIDE"),409);
+        corps(appeler("POST","/invitations?missionId="+m,"{\"prestataireId\":945}"),409);
+        String chemin = "/invitations/"+id+"/negociation";
+        String accord = "{\"action\":\"ACCEPTER\",\"revision\":1}";
+        corps(appeler("POST",chemin,accord,945,"GUIDE"),409);
+        corps(appeler("POST",chemin,accord,99,"PRESTATAIRE"),403);
+        String retenue = corps(appeler("POST",chemin,accord),200);
+        assertThat(retenue).contains("RETENUE","ATTRIBUEE","145.5");
+        corps(appeler("POST",chemin,accord),409);
+        corps(appeler("POST","/missions/"+m+"/annuler",null),200);
+    }
+
+    @Test
+    void candidatureControleProfilDatesEtRetrait() throws Exception {
+        int m = missionCandidature();
+        String route = "/invitations/candidatures?missionId=" + m;
+        corps(appeler("POST",route,DOSSIER),403);
+        corps(appeler("POST",route,DOSSIER,948,"CHAUFFEUR"),409);
+        corps(appeler("POST",route,DOSSIER,946,"GUIDE"),409);
+        corps(appeler("POST",route,DOSSIER.replace("145.5","-2"),945,"GUIDE"),400);
+        String absence = "/missions/planning";
+        corps(appeler("POST",absence,"{\"debut\":\"2026-12-02\",\"fin\":\"2026-12-03\",\"motif\":\"Congé\"}",945,"GUIDE"),201);
+        corps(appeler("POST",route,DOSSIER,945,"GUIDE"),409);
+        int cle = JsonPath.read(corps(appeler("GET",absence,null,945,"GUIDE"),200),"$[0].id");
+        corps(appeler("DELETE",absence+"/"+cle,null,945,"GUIDE"),204);
+        int id = JsonPath.read(corps(appeler("POST",route,DOSSIER,945,"GUIDE"),201),"$.id");
+        String chemin = "/invitations/"+id+"/negociation";
+        verifier(appeler("POST",chemin,"{\"action\":\"RETIRER\",\"revision\":1}",945,"GUIDE"),200,"$.statut","RETIREE");
+        corps(appeler("POST",chemin,"{\"action\":\"ACCEPTER\",\"revision\":2}"),409);
+    }
+
+    @Test
+    void candidatureNegocieeEtRefus() throws Exception {
+        int m = missionCandidature();
+        String route = "/invitations/candidatures?missionId=";
+        int refuse = JsonPath.read(corps(appeler("POST",route+m,DOSSIER,945,"GUIDE"),201),"$.id");
+        verifier(appeler("POST","/invitations/"+refuse+"/negociation","{\"action\":\"REFUSER\",\"revision\":1}"),200,"$.statut","REFUSEE");
+        int autre = missionCandidature();
+        int id = JsonPath.read(corps(appeler("POST",route+autre,DOSSIER,945,"GUIDE"),201),"$.id");
+        String chemin = "/invitations/"+id+"/negociation";
+        verifier(appeler("POST",chemin,"{\"action\":\"PROPOSER\",\"montant\":160,\"revision\":1}"),200,"$.attendAgence",false);
+        verifier(appeler("POST",chemin,"{\"action\":\"ACCEPTER\",\"revision\":2}",945,"GUIDE"),200,"$.statut","RETENUE");
+        corps(appeler("POST","/missions/"+autre+"/annuler",null),200);
+    }
+
     private int creerMission() throws Exception {
         String mission = corps(appeler("POST", "/missions", """
                 {"createurId":987,"titre":"Visite","description":"Un groupe",
@@ -496,6 +592,34 @@ class RecrutementIntegrationTest {
         assertThat(JsonPath.parse(mission).read("$.createurId", Integer.class)).isEqualTo(1);
         assertThat(mission).doesNotContain("\"activiteId\"");
         return JsonPath.read(mission, "$.id");
+    }
+
+    @Test
+    void vehiculeDuChauffeurPartageEntreOffresEtIndisponibilite() throws Exception {
+        String url = "/offres/vehicule";
+        var image = new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var sortie = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "jpg", sortie);
+        String photo = java.util.Base64.getEncoder().encodeToString(sortie.toByteArray());
+        String fiche = """
+                {"marque":"Ford","modele":"Transit","type":"Minibus","places":12,"bagages":9,
+                 "climatisation":true,"disponible":false,"photo":"data:image/jpeg;base64,%s"}
+                """.formatted(photo);
+        corps(appeler("PUT",url,fiche,905,"GUIDE"),403);
+        corps(appeler("PUT",url,fiche),403);
+        corps(appeler("PUT",url,fiche.replace(photo,"xyz"),904,"CHAUFFEUR"),400);
+        corps(appeler("PUT",url,fiche.replace(":12",":0"),904,"CHAUFFEUR"),400);
+        verifier(appeler("PUT",url,fiche,904,"CHAUFFEUR"),200,"$.places",12);
+        verifier(appeler("GET",url,null,904,"CHAUFFEUR"),200,"$.bagages",9);
+        assertThat(appeler("GET",url,null,905,"CHAUFFEUR").body()).doesNotContain("Transit");
+        int id = publierOffre(904,"CHAUFFEUR","2026-12-10");
+        assertThat(corps(appeler("GET","/offres/"+id,null),200)).contains("data:image/jpeg;base64,");
+        assertThat(corps(appeler("GET","/offres",null),200)).contains("Transit").doesNotContain("data:image");
+        String plage = "/missions/planning/occupes?debut=2026-12-01&fin=2026-12-02";
+        assertThat(corps(appeler("GET",plage,null),200)).contains("904");
+        corps(appeler("PUT",url,fiche.replace("false","true"),904,"CHAUFFEUR"),200);
+        verifier(appeler("GET","/offres/"+id,null),200,"$.vehicule.disponible",true);
+        assertThat(corps(appeler("GET",plage,null),200)).doesNotContain("904");
     }
 
     private int publierOffre(int professionnel, String type, String disponibleAu) throws Exception {

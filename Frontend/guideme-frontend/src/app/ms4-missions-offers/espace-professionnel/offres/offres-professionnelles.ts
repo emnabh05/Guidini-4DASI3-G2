@@ -1,4 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { Session } from '../../../ms1-users/session';
+import { MonVehicule } from './mon-vehicule';
+import { FicheVehicule } from '../../fiche-vehicule';
 import { ApiMs4 } from '../../api-ms4';
 import { MissionsEtat } from '../partage/missions-etat';
 import { resource, Component, computed, inject, signal } from '@angular/core';
@@ -20,11 +23,13 @@ function normaliser(texte: string): string {
 
 @Component({
   selector: 'app-offres-professionnelles',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, MonVehicule, FicheVehicule],
   templateUrl: './offres-professionnelles.html',
   styleUrl: './offres-professionnelles.scss',
 })
 export class OffresProfessionnelles {
+  private readonly session = inject(Session);
+  readonly chauffeur = computed(() => this.session.utilisateur()?.role === 'CHAUFFEUR');
   readonly etat = inject(OffresEtat);
   readonly joursSemaine = nomsJours;
   readonly recherche = signal('');
@@ -60,9 +65,14 @@ export class OffresProfessionnelles {
   });
   private readonly api = inject(ApiMs4);
   private readonly missions = inject(MissionsEtat);
+  readonly vehicule = resource({
+    params: () => this.chauffeur() ? this.session.utilisateur()?.id : undefined,
+    loader: () => this.api.monVehicule()
+  });
   readonly absences = resource({loader: () => this.api.absences()});
   private libre(date:string) {
-    return this.absences.hasValue() && !this.absences.value().some(a => a.debut <= date && date <= a.fin)
+    return (!this.chauffeur() || (this.vehicule.hasValue() && this.vehicule.value()?.disponible !== false))
+      && this.absences.hasValue() && !this.absences.value().some(a => a.debut <= date && date <= a.fin)
       && !this.missions.invitations().some(({invitation:i}) => i?.statut === 'RETENUE'
         && i.mission.statut !== 'TERMINEE' && i.mission.statut !== 'ANNULEE'
         && i.mission.dateDebut <= date && date <= i.mission.dateFin);
@@ -177,7 +187,7 @@ export class OffresProfessionnelles {
   }
 
   private nouvelleOffre(): Omit<OffreProfessionnelle, 'tarif'> & { tarif: number | null } {
-    return { id: '', titre: '', type: 'Guide touristique', zone: '', description: '', langue: 'Français', tarif: null,
+    return { id: '', titre: '', type: this.chauffeur() ? 'Chauffeur' : 'Guide touristique', zone: '', description: '', langue: 'Français', tarif: null,
       debut: '', fin: '', statut: 'Publiée', image: '' };
   }
 }

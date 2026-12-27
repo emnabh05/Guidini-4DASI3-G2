@@ -6,32 +6,32 @@
 </ng-template>
 
 <section class="banniere">
-  <h1>Bonjour Amine <span aria-hidden="true">👋</span></h1>
+  <h1>Bonjour {{session.identitePro().prenom}} <span aria-hidden="true">👋</span></h1>
   <p class="bienvenue">Bienvenue sur Guidini ! Gérez vos missions, offres et invitations en toute simplicité.</p>
 </section>
     <div class="tableau-bord">
       <section class="indicateurs" aria-label="Résumé de votre activité">
         <a routerLink="/missions" class="indicateur">
           <span class="indicateur-icone bleu"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'brief' }" /></span>
-          <span><strong>5</strong><small>Missions</small></span>
-          <span class="tendance" aria-label="Hausse de 25 %">↑ +25%</span>
+          <span><strong>{{etat.actives().length}}</strong><small>Missions actives</small></span>
+
         </a>
         <a routerLink="/professionnel/invitations" class="indicateur">
           <span class="indicateur-icone orange"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" /></span>
           <span><strong>{{ etat.enAttente() }}</strong><small>Invitations</small></span>
-          <span class="tendance" aria-label="Hausse de 50 %">↑ +50%</span>
+
         </a>
         <a routerLink="/professionnel/offres" class="indicateur">
           <span class="indicateur-icone violet"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'brief' }" /></span>
           <span><strong>{{ offresEtat.publiees().length }}</strong><small>Offres publiées</small></span>
         </a>
-        <a routerLink="/prestataire" fragment="reservations" class="indicateur">
+        <a routerLink="/professionnel/planning" class="indicateur">
           <span class="indicateur-icone bleu"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" /></span>
-          <span><strong>1</strong><small>Réservation</small></span>
+          <span><strong>{{etat.engagements().length}}</strong><small>Historique et planning</small></span>
         </a>
         <div class="indicateur">
           <span class="indicateur-icone rose"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'star' }" /></span>
-          <span><strong>4.8/5</strong><small>Évaluation</small></span>
+          <span><strong>{{terminees()}}</strong><small>Missions terminées</small></span>
         </div>
       </section>
 
@@ -49,13 +49,13 @@
                 <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'pin' }" />{{ entree.mission.lieu }}</p>
                 <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />{{ entree.mission.dates }}</p>
               </div>
-              <span class="statut" [class.attente]="entree.statut === 'En attente'">{{ entree.statut }}</span>
+              <span class="statut" [class.attente]="entree.statut === 'À venir'">{{ entree.statut }}</span>
               <button type="button" class="ic-bouton detail-mission" [attr.aria-label]="'Détails de ' + entree.mission.titre"
                       (click)="etat.ouvrir(entree.mission, 'details')">
                 <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'chevron' }" />
               </button>
             </article>
-          }
+          } @empty { <p>Aucune mission confirmée à venir ou en cours.</p> }
         </section>
 
         <app-panneau-professionnel section="invitations" />

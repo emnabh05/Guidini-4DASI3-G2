@@ -73,7 +73,7 @@ export class CatalogueOffres {
     const f = this.filtres();
     const liste = this.offres().filter(o => {
       const p = this.profils().get(o.prestataireId);
-      const texte = normaliser([o.services, o.typePrestation, o.localisation, o.langue, p?.prenom, p?.nom].join(' '));
+      const texte = normaliser([o.services, o.typePrestation, o.localisation, o.langue, o.vehicule?.marque, o.vehicule?.modele, o.vehicule?.type, p?.prenom, p?.nom].join(' '));
       return this.planning.libre(o.prestataireId) && (!this.favorisSeuls() || this.favoris().has(o.id))
         && (!f.type || o.typePrestation === f.type)
         && (!f.destination || o.localisation === f.destination)

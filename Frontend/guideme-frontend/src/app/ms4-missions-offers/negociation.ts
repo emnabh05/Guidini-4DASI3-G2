@@ -35,13 +35,17 @@ export class Negociation {
   });
   readonly libelle = computed(() => {
     const i = this.invitation();
-    if (this.expiree()) return 'Invitation expirée';
+    const spontanee = i.origineInvitation === 'SPONTANEE';
+    if (this.expiree()) return spontanee ? 'Candidature expirée' : 'Invitation expirée';
     if (i.mission.statut === 'ANNULEE') return 'Mission annulée';
     if (i.statut === 'REFUSEE') return 'Refusée';
     if (i.statut === 'RETIREE') return 'Candidature retirée';
-    if (i.statut === 'RETENUE') return 'Candidature retenue';
+    if (i.statut === 'RETENUE') return i.mission.statut === 'TERMINEE' ? 'Mission terminée' : 'Mission confirmée';
+    if (i.statut === 'ANNULEE') return spontanee ? 'Candidature clôturée' : 'Invitation clôturée';
     if (i.statut === 'NON_RETENUE' || i.mission.statut !== 'OUVERTE') return 'Non retenu';
     if (i.statut === 'ACCEPTEE') return i.tarifFinal == null ? 'Réponse reçue' : 'Tarif accepté · sélection en attente';
+    if (spontanee && i.statut === 'EN_NEGOCIATION' && i.attendAgence && i.historique.length === 1)
+      return this.agence() ? 'Nouvelle candidature' : 'Candidature envoyée · en attente de réponse';
     return this.monTour() ? 'À vous de répondre' : 'En attente de réponse';
   });
   readonly monTour = computed(() => {

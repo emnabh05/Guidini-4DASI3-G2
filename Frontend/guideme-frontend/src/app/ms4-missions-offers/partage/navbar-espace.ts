@@ -16,7 +16,7 @@ const calendrier = 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2';
 
 const professionnel: Lien[] = [
   { label: 'Accueil', route: '/professionnel', icone: accueil },
-  { label: 'Missions', route: '/missions', icone: missions },
+  { label: 'Mes missions', route: '/missions', icone: missions },
   { label: 'Mes Offres', route: '/professionnel/offres', icone: missions },
   { label: 'Mes Invitations', route: '/professionnel/invitations', icone: missions },
   { label: 'Planning', route: '/professionnel/planning', icone: calendrier },
@@ -38,7 +38,7 @@ const prestataire: Lien[] = [
   styleUrl: './navbar-espace.scss',
 })
 export class NavbarEspace {
-  private readonly session = inject(Session);
+  readonly session = inject(Session);
   readonly espace = input<'prestataire' | 'professionnel'>('prestataire');
   readonly invitationsEnAttente = input(0);
   readonly estProfessionnel = computed(() => this.espace() === 'professionnel');
