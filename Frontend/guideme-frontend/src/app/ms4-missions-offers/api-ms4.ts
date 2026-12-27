@@ -3,7 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export type TypePrestation = 'GUIDE' | 'CHAUFFEUR';
+export interface Absence { id:number; debut:string; fin:string; motif:string }
 export interface MissionMs4 {
+  createurId: number;
   id: number;
   titre: string;
   description: string;
@@ -13,21 +15,51 @@ export interface MissionMs4 {
   langue: string;
   typePrestation: TypePrestation | null;
   nombreProfessionnels: number;
+  dureeInvitationMinutes: number;
+  heureDebut: string;
+  tarifGuide: number | null;
+  tarifChauffeur: number | null;
   nombreGuides: number;
   nombreChauffeurs: number;
   statut: 'BROUILLON' | 'OUVERTE' | 'ATTRIBUEE' | 'TERMINEE' | 'ANNULEE';
 }
 
+export type ActionTarif = 'PROPOSER' | 'ACCEPTER' | 'REFUSER' | 'RETIRER';
 export interface InvitationMs4 {
+  origineInvitation?: 'MANUELLE' | 'AUTOMATIQUE' | 'DEPUIS_OFFRE' | 'SPONTANEE' | null;
+  nomCandidat?:string|null;
+  message?:string|null;
+  offreId?: number|null;
+  retenueLe?: string|null;
+  selectionAnnulee?: boolean;
+  dateExpiration: string | null;
+  expireeLe: string | null;
+  notifieeLe: string;
+  tarifInitial: number | null;
+  tarifFinal: number | null;
+  attendAgence: boolean;
+  historique: { action: ActionTarif; montant: number | null; auteurId: number; horodatage: string }[];
   id: number;
   mission: MissionMs4;
   prestataireId: number;
   typeProfessionnel: TypePrestation | null;
-  statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE' | 'RETENUE' | 'ANNULEE';
+  statut: 'EXPIREE' | 'EN_ATTENTE' | 'EN_NEGOCIATION' | 'RETIREE' | 'NON_RETENUE' | 'ACCEPTEE' | 'REFUSEE' | 'RETENUE' | 'ANNULEE';
   tarifPropose: number | null;
 }
 
+export interface Vehicule {
+  marque:string;
+  modele:string;
+  type:string;
+  places:number;
+  bagages:number;
+  climatisation:boolean;
+  disponible:boolean;
+  photo:string|null;
+}
+
 export interface OffreMs4 {
+  vehicule?:Vehicule|null;
   id: number;
   prestataireId: number;
   typePrestation: TypePrestation;
@@ -41,6 +73,13 @@ export interface OffreMs4 {
   statut: string;
 }
 
+export interface ProfilHub extends ProfilOffreMs4 {
+  idUtilisateur: number;
+  nom: string;
+  prenom: string;
+  typeProfessionnel: TypePrestation;
+}
+
 export interface ProfilOffreMs4 {
   description: string | null;
   disponibilite: string;
@@ -51,15 +90,25 @@ export interface ProfilOffreMs4 {
 @Injectable({ providedIn: 'root' })
 export class ApiMs4 {
   private readonly http = inject(HttpClient);
+  private readonly planning = '/api/missions/planning';
+  absences() { return firstValueFrom(this.http.get<Absence[]>(this.planning)); }
+  ajouterAbsence(saisie: Omit<Absence,'id'>) { return firstValueFrom(this.http.post<void>(this.planning,saisie)); }
+  retirerAbsence(id:number) { return firstValueFrom(this.http.delete<void>(this.planning+'/'+id)); }
+  occupes(debut:string, fin=debut) {
+    return firstValueFrom(this.http.get<number[]>(this.planning+'/occupes',{params:{debut,fin}}));
+  }
   missions() { return firstValueFrom(this.http.get<MissionMs4[]>('/api/missions')); }
   invitations() { return firstValueFrom(this.http.get<InvitationMs4[]>('/api/invitations')); }
+  monVehicule() { return firstValueFrom(this.http.get<Vehicule|null>('/api/offres/vehicule')); }
+  enregistrerVehicule(v:Vehicule) { return firstValueFrom(this.http.put<Vehicule>('/api/offres/vehicule',v)); }
+  detailOffre(id:number) { return firstValueFrom(this.http.get<OffreMs4>('/api/offres/'+id)); }
   offres() { return firstValueFrom(this.http.get<OffreMs4[]>('/api/offres')); }
 
   profilProfessionnel(id: number) {
     return firstValueFrom(this.http.get<ProfilOffreMs4>(`/api/utilisateurs/${id}/profil-professionnel`));
   }
 
-  enregistrerMission(saisie: Omit<MissionMs4, 'id' | 'statut' | 'typePrestation' | 'nombreProfessionnels'>, id?: number) {
+  enregistrerMission(saisie: Omit<MissionMs4, 'createurId' | 'id' | 'statut' | 'typePrestation' | 'nombreProfessionnels'>, id?: number) {
     return firstValueFrom(id ? this.http.put<MissionMs4>(`/api/missions/${id}`, saisie)
       : this.http.post<MissionMs4>('/api/missions', saisie));
   }
@@ -68,10 +117,19 @@ export class ApiMs4 {
     return firstValueFrom(this.http.post<MissionMs4>(`/api/missions/${id}/${action}`, null));
   }
 
+  annuaire() {
+    return firstValueFrom(this.http.get<ProfilHub[]>('/api/professionnels'));
+  }
+
   professionnels(type: TypePrestation, langue: string) {
-    return firstValueFrom(this.http.get<{ idUtilisateur: number; nom: string; prenom: string; langues: string }[]>(
+    return firstValueFrom(this.http.get<{ idUtilisateur: number; nom: string; prenom: string; langues: string; experienceAns: number | null }[]>(
       '/api/professionnels', { params: { type, langue } },
     ));
+  }
+
+  postuler(missionId:number, tarif:number, motivation:string) {
+    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/candidatures',
+      {tarif, motivation}, {params:{missionId}}));
   }
 
   inviter(missionId: number, prestataireId: number) {
@@ -86,12 +144,18 @@ export class ApiMs4 {
     return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${id}/selection`, null));
   }
 
-  repondre(id: number, statut: 'ACCEPTEE' | 'REFUSEE', tarifPropose?: number) {
-    return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${id}/reponse`, { statut, tarifPropose }));
+  negocier(invitation: InvitationMs4, action: ActionTarif, montant?: number) {
+    return firstValueFrom(this.http.post<InvitationMs4>(`/api/invitations/${invitation.id}/negociation`, {
+      action, montant, revision: invitation.historique.length,
+    }));
   }
 
-  inviterDepuisOffre(missionId: number, offreId: number) {
-    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/depuis-offre', null, { params: { missionId, offreId } }));
+  agence(id: number) {
+    return firstValueFrom(this.http.get<{raisonSociale:string}>(`/api/utilisateurs/${id}/prestataire`));
+  }
+
+  inviterDepuisOffre(missionId: number, offreId: number, tarif:number) {
+    return firstValueFrom(this.http.post<InvitationMs4>('/api/invitations/depuis-offre', null, { params: { missionId, offreId, tarif } }));
   }
 
   enregistrerOffre(saisie: Omit<OffreMs4, 'id' | 'statut' | 'prestataireId'>, id?: number) {

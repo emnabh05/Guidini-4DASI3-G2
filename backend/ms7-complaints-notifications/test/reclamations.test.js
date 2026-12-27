@@ -17,6 +17,31 @@ function depotEnMemoire() {
       const { historique, ...corps } = ligne;
       return { ...corps, evenementId: evenement++ };
     },
+    async modifier(id, champs) {
+      const l = lignes.get(id);
+      return l.statut === 'OUVERTE' ? Object.assign(l, champs) : null;
+    },
+    async annuler(id) {
+      const l = lignes.get(id);
+      if (!['OUVERTE', 'EN_COURS'].includes(l.statut)) return null;
+      l.statut = 'ANNULEE';
+      return { ...l, evenementId: evenement++ };
+    },
+    async ajouterPiece(id, p) {
+      const l = lignes.get(id);
+      l.pieces ??= [];
+      if (l.pieces.length >= 3) return null;
+      const piece = { id: l.pieces.length + 1, ...p };
+      l.pieces.push(piece);
+      return { id: piece.id, nom: p.nom, type: p.type, taille: p.contenu.length };
+    },
+    async trouverPiece(id, pieceId) { return lignes.get(id)?.pieces?.find((p) => p.id === pieceId) ?? null; },
+    async supprimerPiece(id, pieceId) {
+      const l = lignes.get(id);
+      const avant = l.pieces?.length ?? 0;
+      l.pieces = (l.pieces ?? []).filter((p) => p.id !== pieceId);
+      return l.pieces.length < avant;
+    },
     async listerParAuteur(auteurId) { return [...lignes.values()].filter((l) => l.auteurId === auteurId); },
     async lister({ statut }) { return [...lignes.values()].filter((l) => !statut || l.statut === statut); },
     async trouver(id) { return lignes.get(id) ?? null; },
@@ -89,6 +114,50 @@ test('cycle complet d’une réclamation : création, suivi, traitement et notif
     assert.deepEqual(recues.slice(1).map((n) => [n.destinataire, n.type]),
       [[5, 'COMPLAINT_EN_COURS'], [5, 'COMPLAINT_EN_COURS'], [5, 'COMPLAINT_RESOLUE']]);
     assert.equal(new Set(recues.map((n) => n.id)).size, recues.length);
+  } finally {
+    serveur.close();
+  }
+});
+
+test('auteur : priorité, modification, pièces jointes et annulation', async () => {
+  const emetteur = await creerEmetteur();
+  const serveur = creerApplication({ async enregistrer(n) { return n; } }, emetteur.verificateur, undefined, {
+    reclamations: depotEnMemoire(), administrateurs: { async lister() { return [2]; } },
+  }).listen(0);
+  await once(serveur, 'listening');
+  const base = `http://127.0.0.1:${serveur.address().port}/api/reclamations`;
+  const auteur = await emetteur.jeton({ id: 5, role: 'TOURISTE' });
+  const autre = await emetteur.jeton({ id: 6, role: 'TOURISTE' });
+  const appeler = (chemin, { jeton = auteur, method = 'GET', body, type = 'application/json' } = {}) =>
+    fetch(base + chemin, { method, body, headers: { Authorization: `Bearer ${jeton}`, 'Content-Type': type } });
+  const demande = { sujet: 'Guide absent', description: 'Le guide n’est pas venu.', priorite: 'HAUTE', concerne: 'Balade' };
+
+  try {
+    const r = await (await appeler('', { method: 'POST', body: JSON.stringify(demande) })).json();
+    assert.equal(r.priorite, 'HAUTE');
+    assert.equal((await appeler('', { method: 'POST', body: JSON.stringify({ ...demande, priorite: 'X' }) })).status, 400);
+
+    const modifier = (jeton) => appeler(`/${r.id}`, { jeton, method: 'PATCH', body: JSON.stringify({ ...demande, sujet: 'Guide en retard' }) });
+    assert.equal((await modifier(autre)).status, 404);
+    assert.equal((await (await modifier()).json()).sujet, 'Guide en retard');
+
+    const envoyer = (contenu, jeton) => appeler(`/${r.id}/pieces?nom=preuve.pdf`, { jeton, method: 'POST', body: contenu, type: 'application/pdf' });
+    assert.equal((await envoyer(Buffer.from('<script></script>'))).status, 400);
+    assert.equal((await envoyer(Buffer.from('%PDF-1.4'), autre)).status, 404);
+    assert.equal((await envoyer(Buffer.alloc(6 * 1024 * 1024))).status, 413);
+    const piece = await (await envoyer(Buffer.from('%PDF-1.4'))).json();
+    assert.equal(piece.type, 'application/pdf');
+    assert.equal((await appeler(`/${r.id}/pieces/${piece.id}`, { jeton: autre })).status, 404);
+    const fichier = await appeler(`/${r.id}/pieces/${piece.id}`);
+    assert.match(fichier.headers.get('content-disposition'), /^attachment/);
+    assert.equal(await fichier.text(), '%PDF-1.4');
+    assert.equal((await appeler(`/${r.id}/pieces/${piece.id}`, { method: 'DELETE' })).status, 204);
+
+    assert.equal((await appeler(`/${r.id}/annuler`, { jeton: autre, method: 'PATCH' })).status, 404);
+    assert.equal((await (await appeler(`/${r.id}/annuler`, { method: 'PATCH' })).json()).statut, 'ANNULEE');
+    assert.equal((await appeler(`/${r.id}/annuler`, { method: 'PATCH' })).status, 409);
+    assert.equal((await modifier()).status, 409);
+    assert.equal((await envoyer(Buffer.from('%PDF-1.4'))).status, 409);
   } finally {
     serveur.close();
   }

@@ -1,31 +1,74 @@
 <section class="page">
   <div class="shell">
     <aside class="visual">
-      <div class="welcome">
-        <h2>La Tunisie, de la médina au désert</h2>
+      <div class="accroche">
+        <a routerLink="/" aria-label="Guidini, retour à l'accueil"><img class="logo" src="/logo-guidini.svg" alt="Guidini" width="266" height="99" /></a>
+        <h2>La Tunisie, de<br />la médina au désert</h2>
+        <svg class="trait" viewBox="0 0 250 34" aria-hidden="true"><path d="M4 26C70 12 140 8 204 11" /><path class="eclat" d="M222 12l8-10M228 19l16-5M225 27l12 5" /></svg>
         <p>Réservez vos activités et circuits auprès de professionnels locaux.</p>
       </div>
+
+      @defer (on immediate) {
+        <app-robot-mascot [connexion]="connexion" [inscription]="inscription" [demande]="demande()" (etat)="etatRobot.set($event)" />
+      } @error {
+        <img class="robot-fixe" src="/connexion/robot-guidini.webp" alt="" />
+      }
     </aside>
 
     <div class="panel">
-      <h1>Connexion à Guidini</h1>
-      <p class="intro">Retrouvez votre espace personnel.</p>
+      <svg class="vol" viewBox="0 0 350 100" aria-hidden="true">
+        <path class="trajet" pathLength="100" d="M4 92C60 48 122 14 168 18c50 5 52 52 98 50 20-1 32-8 44-18" />
+        <path class="avion" d="M346 6c-4-4-10-2-14 2l-12 12-36-10-6 6 30 17-13 14-11-2-5 5 14 8 8 14 5-5-2-11 14-13 17 30 6-6-10-36 12-12c4-4 7-9 3-13z" />
+      </svg>
 
-      <ul class="points">
-        @for (point of points; track point) {
-          <li>
+      <div class="contenu">
+        <h1>Connexion à Guidini</h1>
+        <p class="intro">Retrouvez votre espace personnel.</p>
+
+        <ul class="points">
+          @for (point of points; track point.icone) {
+            <li>
+              <span class="rond">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  @switch (point.icone) {
+                    @case ('calendrier') { <path d="M4 6.5h16V20H4zM4 10.5h16M8 4v4M16 4v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /> }
+                    @case ('boussole') { <circle cx="12" cy="12" r="9" /><path d="M16 8l-2.4 5.6L8 16l2.4-5.6z" /> }
+                    @case ('casque') { <path d="M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5.5a1.5 1.5 0 0 1-1.5-1.5zM20 13h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5zM18.5 19c0 2-2 2.5-5 2.5" /> }
+                  }
+                </svg>
+              </span>
+              {{ point.texte }}
+            </li>
+          }
+        </ul>
+
+        <button #connexion type="button" class="primary" [class.invite]="etatRobot() === 'POINT_LOGIN'" [class.ok]="connecte()" [attr.aria-busy]="enCours()"
+          (click)="seConnecter()" (mouseenter)="survol.set('POINT_LOGIN')" (mouseleave)="survol.set(null)" (focus)="survol.set('POINT_LOGIN')" (blur)="survol.set(null)">
+          @if (connecte()) {
+            Connexion réussie
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-            {{ point }}
-          </li>
-        }
-      </ul>
+          } @else {
+            Se connecter
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          }
+        </button>
 
-      <button type="button" class="primary" (click)="seConnecter()">
-        Se connecter
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-      </button>
+        <p class="signup">
+          Pas encore de compte ?
+          <a #inscription routerLink="/register" [class.invite]="etatRobot() === 'POINT_REGISTER'"
+            (mouseenter)="survol.set('POINT_REGISTER')" (mouseleave)="survol.set(null)" (focus)="survol.set('POINT_REGISTER')" (blur)="survol.set(null)">Créer un compte</a>
+        </p>
+      </div>
 
-      <p class="signup">Pas encore de compte ? <a routerLink="/register">Créer un compte</a></p>
+      <svg class="paysage" viewBox="0 0 774 200" preserveAspectRatio="none" aria-hidden="true">
+        <g class="ville">
+          <path d="M250 200v-42q80-14 170-16l0-30h10a38 38 0 0 1 74 0h8v26h12v-32h50v-20a24 24 0 0 1 46 0v18h34v32h26V44h-5v-7h7l10-20 10 20h7v7h-5v86h30v-34h44v-12a20 20 0 0 1 20-8v124z" />
+          <path d="M292 158q3-36-1-62l7-1q5 30 3 62zM295 96q-24-14-36 10 14-10 34-6-22 2-24 24 10-16 26-20 0 14 6 24 4-14-2-24 18 2 26 18 0-22-22-24 18-6 30 6-10-24-38-8zM350 150q2-40-1-68l7-1q4 34 3 68zM353 82q-26-16-38 10 14-10 36-6-24 4-24 26 10-18 26-22 0 16 6 26 4-16-2-26 20 2 26 20 2-24-22-26 18-6 32 6-12-26-40-8z" />
+          <path class="ouverture" d="M455 200v-36a12 12 0 0 1 24 0v36zM540 122h8v18h-8zM560 122h8v18h-8zM584 122h8v18h-8zM596 122h8v18h-8zM676 66h6v14h-6z" />
+        </g>
+        <path class="orange" d="M0 92C150 150 300 190 480 168S690 100 774 116V200H0z" />
+        <path class="marine" d="M0 112C150 160 300 194 480 170S690 102 774 118V200H0z" />
+      </svg>
     </div>
   </div>
 </section>

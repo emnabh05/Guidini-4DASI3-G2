@@ -50,6 +50,12 @@ public class Reservation {
 
     private LocalDateTime dateExperience;
 
+    private LocalDateTime dateExpiration;
+
+    private Integer nombreAdultes;
+
+    private Integer nombreEnfants;
+
     private LocalDateTime dateAnnulation;
 
     @Column(length = 500)
@@ -57,6 +63,9 @@ public class Reservation {
 
     @Enumerated(EnumType.STRING)
     private StatutReservation statut;
+
+    @Version
+    private Long version;
 
     public void confirmer() {
         this.statut = StatutReservation.CONFIRMEE;

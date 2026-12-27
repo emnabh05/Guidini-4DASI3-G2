@@ -27,12 +27,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.guideme.ms3_reservations_payments.repository.PaiementRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import com.guideme.ms3_reservations_payments.messaging.ReservationEventPublisher;
-import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 @RequiredArgsConstructor
@@ -46,9 +50,6 @@ public class ReservationService {
     @Transactional
     public ReservationResponse creerReservation(ReservationRequest req) {
         verifierCible(req);
-        if (req.dateExperience() == null || !req.dateExperience().isAfter(LocalDateTime.now())) {
-            throw new BadRequestException("La date de l'experience doit etre dans le futur.");
-        }
         verifierParticipants(req.participants(), req.nombrePlaces());
         DisponibiliteResponse disponibilite = calculerDisponibilite(
                 req.typeReservation(), req.idActivite(), req.idOffre());
@@ -57,15 +58,34 @@ public class ReservationService {
                     + " disponible(s), " + req.nombrePlaces() + " demandée(s)");
         }
 
+        int adultes = req.nombreAdultes() == null ? req.nombrePlaces() : req.nombreAdultes();
+        int enfants = req.nombreEnfants() == null ? 0 : req.nombreEnfants();
+        if (adultes < 1 || enfants < 0 || adultes + enfants != req.nombrePlaces()) {
+            throw new BadRequestException("Le nombre d'adultes et d'enfants doit correspondre au nombre de places.");
+        }
+        LocalDateTime dateExperience = disponibilite.datePrevue() == null
+                ? (req.typeReservation() == TypeReservation.OFFRE ? req.dateExperience() : null)
+                : disponibilite.datePrevue().atTime(12, 0);
+        if (dateExperience != null && dateExperience.toLocalDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("La date de l'experience doit etre aujourd'hui ou dans le futur.");
+        }
+        BigDecimal prixEnfant = disponibilite.prixEnfant() == null
+                ? disponibilite.prixUnitaire() : disponibilite.prixEnfant();
+        BigDecimal montant = disponibilite.prixUnitaire().multiply(BigDecimal.valueOf(adultes))
+                .add(prixEnfant.multiply(BigDecimal.valueOf(enfants)));
+
         Reservation reservation = Reservation.builder()
                 .idClient(req.idClient())
                 .typeReservation(req.typeReservation())
                 .idActivite(req.idActivite())
                 .idOffre(req.idOffre())
                 .nombrePlaces(req.nombrePlaces())
+                .nombreAdultes(adultes)
+                .nombreEnfants(enfants)
                 .participants(new ArrayList<>(req.participants()))
-                .montantTotal(calculerMontant(disponibilite.prixUnitaire(), req.nombrePlaces()))
-                .dateExperience(req.dateExperience())
+                .montantTotal(montant)
+                .dateExperience(dateExperience)
+                .dateExpiration(LocalDateTime.now().plusMinutes(expirationMinutes))
                 .statut(StatutReservation.EN_ATTENTE_PAIEMENT)
                 .build();
         reservation = reservationRepository.save(reservation);
@@ -92,6 +112,8 @@ public class ReservationService {
                                                          Long idActivite,
                                                          Long idOffre) {
         BigDecimal prixUnitaire;
+        BigDecimal prixEnfant = null;
+        LocalDate datePrevue = null;
         long capaciteTotale;
         long placesReservees;
         List<StatutReservation> statutsOccupants = List.of(
@@ -104,6 +126,8 @@ public class ReservationService {
                     "activité " + idActivite);
             prixUnitaire = exigerPrix(produit.prixAdulte(), "activité " + idActivite);
             capaciteTotale = exigerCapacite(produit.capaciteMax(), "activité " + idActivite);
+            prixEnfant = produit.prixEnfant();
+            datePrevue = produit.datePrevue();
             placesReservees = reservationRepository.sommePlacesReserveesPourActivite(
                     TypeReservation.ACTIVITE, idActivite, statutsOccupants);
         } else {
@@ -118,6 +142,7 @@ public class ReservationService {
 
         long placesDisponibles = Math.max(0, capaciteTotale - placesReservees);
         return new DisponibiliteResponse(typeReservation, idActivite, idOffre, prixUnitaire,
+                prixEnfant, datePrevue,
                 capaciteTotale, placesReservees, placesDisponibles);
     }
 
@@ -173,6 +198,43 @@ public class ReservationService {
         return reservations.stream().map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ReservationResponse> getReservationsPrestataire(Long idPrestataire) {
+        if (idPrestataire == null) {
+            throw new ForbiddenException("Identifiant du prestataire introuvable dans le jeton.");
+        }
+        Map<Long, Long> proprietairesProduits = new HashMap<>();
+        Map<Long, Long> proprietairesOffres = new HashMap<>();
+        return reservationRepository.findAll().stream()
+                .filter(reservation -> appartientAuPrestataire(reservation, idPrestataire,
+                        proprietairesProduits, proprietairesOffres))
+                .sorted(Comparator.comparing(Reservation::getDateReservation,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private boolean appartientAuPrestataire(Reservation reservation, Long idPrestataire,
+                                             Map<Long, Long> proprietairesProduits,
+                                             Map<Long, Long> proprietairesOffres) {
+        try {
+            if (reservation.getTypeReservation() == TypeReservation.ACTIVITE && reservation.getIdActivite() != null) {
+                Long proprietaire = proprietairesProduits.computeIfAbsent(reservation.getIdActivite(), id ->
+                        appelerMs2(() -> ms2CatalogueClient.getProduitPublie(id), "activité " + id).proprietaireId());
+                return Objects.equals(proprietaire, idPrestataire);
+            }
+            if (reservation.getTypeReservation() == TypeReservation.OFFRE && reservation.getIdOffre() != null) {
+                Long proprietaire = proprietairesOffres.computeIfAbsent(reservation.getIdOffre(), id ->
+                        appelerMs2(() -> ms2CatalogueClient.getOffrePubliee(id), "offre " + id).proprietaireId());
+                return Objects.equals(proprietaire, idPrestataire);
+            }
+        } catch (ResourceNotFoundException nonPubliee) {
+            // Une publication retiree du catalogue n'est jamais exposee a une autre agence.
+            return false;
+        }
+        return false;
+    }
+
     @Transactional
     public ReservationResponse modifierParticipants(Long id, ParticipantsRequest req) {
         Reservation reservation = trouver(id);
@@ -198,7 +260,7 @@ public class ReservationService {
         return prixUnitaire.multiply(BigDecimal.valueOf(nombrePlaces));
     }
 
-    @Value("${ms3.expiration-minutes:30}")
+    @Value("${ms3.expiration-minutes:15}")
     private long expirationMinutes;
 
     @Transactional
@@ -212,18 +274,17 @@ public class ReservationService {
                 && reservation.getStatut() != StatutReservation.EN_ATTENTE_PAIEMENT) {
             throw new ConflictException("Reservation deja annulee ou expiree.");
         }
-        if (reservation.getDateReservation() == null) {
-            throw new BadRequestException("La date de réservation manque pour vérifier le délai d'annulation.");
-        }
-        if (LocalDateTime.now().isAfter(reservation.getDateReservation().plusHours(10))) {
-            throw new BadRequestException("L'annulation est possible uniquement dans les 10 heures suivant la réservation.");
+        if (reservation.getDateExperience() != null && LocalDateTime.now().isAfter(reservation.getDateExperience())) {
+            throw new BadRequestException("Cette expérience est déjà passée; elle ne peut plus être annulée.");
         }
 
         Paiement paiement = paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(id).orElse(null);
-        boolean remboursementEffectue = paiement != null && paiement.getStatut() == StatutPaiement.VALIDE;
-        if (remboursementEffectue) paiement.setStatut(StatutPaiement.REMBOURSE);
+        boolean remboursementEffectue = paiement != null && paiement.getStatut() == StatutPaiement.VALIDE
+                && reservation.getDateExperience() != null
+                && LocalDateTime.now().isBefore(reservation.getDateExperience().minusHours(48));
+        if (remboursementEffectue) MachineEtatsReservation.paiement(paiement, StatutPaiement.REMBOURSE);
         reservation.setMotifAnnulation(motif == null || motif.isBlank() ? null : motif.trim());
-        reservation.annuler();
+        MachineEtatsReservation.reservation(reservation, StatutReservation.ANNULEE);
         reservationRepository.save(reservation);
         if (paiement != null) paiementRepository.save(paiement);
         eventPublisher.publierReservationAnnulee(reservation,
@@ -244,21 +305,19 @@ public class ReservationService {
     }
 
     @Transactional
-    @Scheduled(fixedDelayString = "${ms3.expiration-check-ms:60000}")
     public int expirerReservationsNonPayees() {
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(expirationMinutes);
         List<Reservation> aExpirer = reservationRepository
-                .findByStatutAndDateReservationBefore(StatutReservation.EN_ATTENTE_PAIEMENT, limite);
-        aExpirer.forEach(Reservation::expirer);
+                .findByStatutAndDateExpirationBefore(StatutReservation.EN_ATTENTE_PAIEMENT, LocalDateTime.now());
+        aExpirer.forEach(r -> MachineEtatsReservation.reservation(r, StatutReservation.EXPIREE));
         reservationRepository.saveAll(aExpirer);
         return aExpirer.size();
     }
 
     private ReservationResponse toResponse(Reservation reservation) {
-        StatutPaiement statutPaiement = paiementRepository
+        Paiement paiement = paiementRepository
                 .findFirstByIdReservationOrderByDatePaiementDesc(reservation.getIdReservation())
-                .map(Paiement::getStatut).orElse(null);
-        return ReservationResponse.from(reservation, statutPaiement);
+                .orElse(null);
+        return ReservationResponse.from(reservation, paiement);
     }
 
     Reservation trouver(Long id) {

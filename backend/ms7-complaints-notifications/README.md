@@ -174,3 +174,25 @@ Le JWT fournit l'identifiant et le rôle de l'appelant. MS7 vérifie le défende
 - Les notifications `CONFLICT_*` utilisent `resourceType: "CONFLIT"`. La création alerte le défendeur et les
   administrateurs configurés dans `MS7_ADMIN_IDS`. Les messages et les transitions alertent les parties concernées.
   Les notifications sont enregistrées et diffusées après la transaction de conflit.
+
+## Messagerie et appels (API externe Stream)
+
+Les messages, les photos, les messages vocaux et les appels passent par [Stream](https://getstream.io). MS7 n'en stocke aucun :
+il contrôle qui peut écrire à qui, puis signe un jeton Stream d'une heure pour l'utilisateur connecté.
+
+Dans le fichier `.env` à la racine (jamais dans Git) : `STREAM_API_KEY` et `STREAM_API_SECRET`. Sans ces clés, les routes répondent 503
+et le reste de MS7 fonctionne normalement. Le secret ne doit jamais être mis dans Angular.
+
+| Route (tous les rôles) | Rôle |
+| --- | --- |
+| `POST /api/messagerie/session` | clé publique et jeton Stream de l'utilisateur |
+| `GET /api/messagerie/contacts` | comptes à qui il peut écrire |
+| `POST /api/messagerie/conversations` `{ "destinataireId": 2 }` | ouvre la conversation, ou retrouve celle qui existe |
+| `POST /api/messagerie/conversations/{id}/appels` | prépare un appel entre les deux membres ; vidéo avec `{ "video": true }` |
+
+- L'administration écrit à tout le monde et tout le monde peut lui écrire.
+- Un touriste peut écrire à une agence, un guide ou un chauffeur. Une agence peut écrire à un guide ou un chauffeur.
+- Un touriste n'est jamais démarché : les autres peuvent seulement répondre s'il a écrit le premier.
+- Deux comptes du même rôle ne peuvent pas s'écrire (sauf administration).
+- À la première connexion après un démarrage, MS7 retire les droits par défaut de l'application Stream (créer un canal ou un appel,
+  chercher des comptes, changer son nom). L'application Stream doit donc être réservée à Guidini.

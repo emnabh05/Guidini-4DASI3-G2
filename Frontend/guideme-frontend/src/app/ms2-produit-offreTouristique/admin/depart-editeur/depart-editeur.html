@@ -1,0 +1,119 @@
+<div class="bloc">
+  <h3>Comment les clients rejoignent-ils le lieu de l’activité ?</h3>
+  <label class="choix"><input type="radio" name="type-depart" [checked]="p().typeDepart === 'RENDEZ_VOUS'" (change)="choisirType('RENDEZ_VOUS')" />
+    <span>Ils viennent par leurs propres moyens<small>Ex : à un lieu de rendez-vous, à l’entrée du site.</small></span></label>
+  <label class="choix"><input type="radio" name="type-depart" [checked]="p().typeDepart === 'PRISE_EN_CHARGE'" (change)="choisirType('PRISE_EN_CHARGE')" />
+    <span>Je viens les chercher<small>En bus, en minibus, en voiture… à des arrêts précis ou dans une zone.</small></span></label>
+</div>
+
+@if (p().typeDepart; as type) {
+  <div class="bloc">
+    <h3>{{ type === 'RENDEZ_VOUS' ? 'Lieu de rendez-vous' : circuit() ? 'Lieu de début du circuit' : 'Lieu de début de l’activité' }}</h3>
+    <div class="grid">
+      @if (circuit()) {
+        <div class="field c4">
+          <label for="ville">Ville de départ</label>
+          <input id="ville" class="input" [ngModel]="p().lieuDepart" (ngModelChange)="changerVille($event)" name="ville" maxlength="200" placeholder="Ex : Tozeur" />
+        </div>
+      }
+      <div class="field" [class.c8]="circuit()">
+        <label for="adresse-rdv">Adresse précise</label>
+        <div class="avec-carte">
+          <input id="adresse-rdv" class="input" [(ngModel)]="p().pointRendezVous" name="adresse-rdv" maxlength="255" placeholder="Ex : Devant l’entrée de la médina de Tozeur" />
+          <button type="button" class="btn" (click)="choixRdv.set(true)">Choisir sur la carte</button>
+        </div>
+      </div>
+      @if (points().length) {
+        <div class="field">
+          <app-carte-lieux [points]="points()" />
+          <div><button type="button" class="btn sm" (click)="placer(null)">Retirer le point</button></div>
+        </div>
+      }
+      <div class="field c4">
+        <label for="date-depart">Date de départ</label>
+        <input id="date-depart" class="input" type="date" [(ngModel)]="p().datePrevue" name="date-depart" />
+      </div>
+      <div class="field c4">
+        <label for="heure-depart">{{ type === 'RENDEZ_VOUS' ? 'Heure de départ' : circuit() ? 'Début du circuit' : 'Début de l’activité' }}</label>
+        <input id="heure-depart" class="input" type="time" [(ngModel)]="p().heureDepart" name="heure-depart" />
+      </div>
+      @if (type === 'RENDEZ_VOUS' || p().modePriseEnCharge === 'ZONE') {
+      <div class="field c4">
+        <label for="avance">{{ type === 'RENDEZ_VOUS' ? 'Quand les clients doivent-ils se présenter ?' : 'Quand passez-vous les chercher ?' }}</label>
+        <select id="avance" class="input" [(ngModel)]="p().minutesAvance" name="avance">
+          <option [ngValue]="null">Non précisé</option>
+          @for (m of avancesProposees; track m) { <option [ngValue]="m">{{ m ? m + ' minutes avant' : 'À l’heure du début' }}</option> }
+        </select>
+      </div>
+      }
+    </div>
+  </div>
+
+  @if (type === 'PRISE_EN_CHARGE') {
+    <div class="bloc">
+      <h3>Service de prise en charge</h3>
+      <span class="lbl">Où prenez-vous les clients en charge ?</span>
+      <label class="choix"><input type="radio" name="mode" [checked]="p().modePriseEnCharge === 'ZONE'" (change)="p().modePriseEnCharge = 'ZONE'" />
+        <span>À n’importe quelle adresse dans une zone donnée<small>Vous dessinez une ou plusieurs zones sur la carte.</small></span></label>
+      <label class="choix"><input type="radio" name="mode" [checked]="p().modePriseEnCharge === 'ARRETS'" (change)="p().modePriseEnCharge = 'ARRETS'" />
+        <span>À des arrêts précis<small>Vous passez à plusieurs endroits, chacun avec son heure. Seul le choix coché ici est enregistré.</small></span></label>
+
+      @if (p().modePriseEnCharge === 'ARRETS') {
+        <ol class="arrets">
+          @for (a of p().arrets; track a; let i = $index) {
+            <li>
+              <span class="num">{{ i + 1 }}</span>
+              <input class="input nom" [(ngModel)]="a.nom" [name]="'arret-nom-' + i" maxlength="200" placeholder="Ex : Hammamet, gare" [attr.aria-label]="'Lieu de l’arrêt ' + (i + 1)" />
+              <input class="input heure" type="time" [(ngModel)]="a.heure" [name]="'arret-heure-' + i" [attr.aria-label]="'Heure de passage à l’arrêt ' + (i + 1)" />
+              <button type="button" class="btn sm" [attr.aria-label]="'Choisir l’arrêt ' + (i + 1) + ' sur la carte'" (click)="ouvrirArret(i)">{{ a.latitude != null ? 'Carte ✓' : 'Carte' }}</button>
+              <button type="button" class="btn sm icon" [disabled]="!i" (click)="deplacerArret(i, -1)" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
+              <button type="button" class="btn sm icon" [disabled]="i === p().arrets.length - 1" (click)="deplacerArret(i, 1)" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
+              <button type="button" class="btn sm icon danger" (click)="retirerArret(i)" aria-label="Supprimer l’arrêt"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+            </li>
+          }
+        </ol>
+        <div class="ajouts">
+          <button type="button" class="btn primary" [disabled]="p().arrets.length >= 20" (click)="ajouterArretSurCarte()">+ Ajouter un arrêt sur la carte</button>
+          <button type="button" class="btn" [disabled]="p().arrets.length >= 20" (click)="ajouterArret()">Écrire un arrêt</button>
+        </div>
+        @if (pointsArrets().length) { <app-carte-lieux class="apercu" [points]="pointsArrets()" [zone]="zones()" [relier]="true" /> }
+      } @else {
+        <div class="zone">
+          <span>{{ resumeZones(p().zone) || 'Aucune zone pour l’instant.' }}</span>
+          <button type="button" class="btn primary" (click)="dessin.set(true)">{{ p().zone.length ? 'Modifier les zones' : 'Ajouter une zone' }}</button>
+        </div>
+        @if (p().zone.length) { <app-carte-lieux class="apercu" [zone]="p().zone" /> }
+      }
+
+      <span class="lbl espace">Quand confirmez-vous aux clients les détails de leur prise en charge ?</span>
+      <label class="choix"><input type="radio" name="confirmation" [checked]="p().confirmationDepart === 'LA_VEILLE'" (change)="p().confirmationDepart = 'LA_VEILLE'" /><span>La veille de l’activité</span></label>
+      <label class="choix"><input type="radio" name="confirmation" [checked]="p().confirmationDepart === 'A_LA_RESERVATION'" (change)="p().confirmationDepart = 'A_LA_RESERVATION'" /><span>Dès la réservation</span></label>
+    </div>
+  }
+
+  <div class="bloc">
+    <div class="field">
+      <label for="desc-depart">{{ type === 'RENDEZ_VOUS' ? 'Décrivez le lieu de rendez-vous' : 'Décrivez la prise en charge' }} <small>(facultatif)</small></label>
+      <textarea id="desc-depart" class="input" [(ngModel)]="p().descriptionDepart" name="desc-depart" maxlength="1000" placeholder="Y a-t-il un monument à repérer ? Comment reconnaître le guide ou le véhicule ?"></textarea>
+      <span class="hint droite">{{ (p().descriptionDepart ?? '').length }} / 1000</span>
+    </div>
+    <div class="field">
+      <span class="lbl">Photo du lieu <small>(facultatif)</small></span>
+      <app-photo-champ [(url)]="p().photoDepart" />
+    </div>
+  </div>
+
+  <div class="bloc">
+    <h3>Retour</h3>
+    <span class="lbl">Où déposez-vous les clients à la fin ?</span>
+    <label class="choix"><input type="radio" name="retour" [checked]="!autreRetour()" (change)="retour(false)" /><span>Au même endroit que le départ</span></label>
+    <label class="choix"><input type="radio" name="retour" [checked]="autreRetour()" (change)="retour(true)" /><span>À un autre endroit</span></label>
+    @if (autreRetour()) { <input class="input" [(ngModel)]="p().lieuArrivee" name="arrivee" maxlength="200" placeholder="Ex : Douz" aria-label="Lieu de retour" /> }
+  </div>
+}
+
+@if (dessin()) { <app-zone-editeur [zone]="p().zone" (fermer)="finDessin($event)" /> }
+@if (choixArret(); as c) { <app-zone-editeur [arret]="c" (fermer)="choixArret.set(null)" (lieu)="arretChoisi($event)" /> }
+@if (choixRdv()) {
+  <app-lieu-carte titre="Choisir le lieu de départ" [depart]="{ nom: p().pointRendezVous ?? '', latitude: p().latitude, longitude: p().longitude }" (fermer)="rdvChoisi($event)" />
+}

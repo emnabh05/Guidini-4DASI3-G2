@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
 
@@ -10,6 +10,7 @@ export interface Utilisateur {
   prenom?: string;
   email?: string;
   roleReel?: string;
+  metier?: string;
 }
 
 /** Noms d'affichage des agences des données de démonstration de MS2. */
@@ -32,6 +33,28 @@ const ROLES: Role[] = ['ADMIN', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'TOURISTE']
  */
 @Injectable({ providedIn: 'root' })
 export class Session {
+  readonly identitePro = computed(() => {
+    const u = this.utilisateur();
+    const prenom = u?.prenom?.trim() || '';
+    const nom = u?.nom?.trim() || '';
+    const role = u?.metier ?? u?.role;
+    return {
+      prenom: prenom || nom,
+      nom: [prenom, nom].filter(Boolean).join(' ') || 'Mon compte',
+      initiales: ((prenom[0] || '') + (nom[0] || '')).toLocaleUpperCase('fr') || '?',
+      metier: role === 'GUIDE' ? 'Guide touristique' : role === 'CHAUFFEUR' ? 'Chauffeur' : 'Professionnel'
+    };
+  });
+  private lecture = 0;
+  private revisionPhoto = 0;
+  private revisionNom = 0;
+
+  majPhoto(id: number, photo: string | null) {
+    if (this.utilisateur()?.id !== id) return;
+    this.revisionPhoto++;
+    this.photo.set(photo);
+  }
+
   private readonly router = inject(Router);
   private readonly keycloak = new Keycloak(KEYCLOAK_CONFIG);
   private actualisation?: ReturnType<typeof setInterval>;
@@ -40,6 +63,8 @@ export class Session {
   readonly token = signal<string | null>(null);
   /** `null` : visiteur non connecté. */
   readonly utilisateur = signal<Utilisateur | null>(null);
+   /** Photo de profil (data URL) lue dans MS1 ; null = avatar par défaut. */
+  readonly photo = signal<string | null>(null);
 
   /** Appelé au démarrage de l'application (APP_INITIALIZER) : restaure la session SSO sans rediriger le visiteur. */
   async initialiser(): Promise<void> {
@@ -80,6 +105,12 @@ export class Session {
   /** Met à jour le profil affiché (ex. après lecture dans MS1). */
   definirProfil(profil: Utilisateur) {
     this.utilisateur.set(profil);
+  }
+    /** Met à jour nom/prénom affichés après modification du profil (le jeton Keycloak garde l'ancien nom). */
+  majIdentite(prenom: string, nom: string) {
+    const u = this.utilisateur();
+    this.revisionNom++;
+    if (u) this.utilisateur.set({ ...u, prenom, nom });
   }
 
   /** Conserve l'identité du jeton ; un visiteur n'obtient plus aucun espace de démonstration. */
@@ -132,15 +163,47 @@ export class Session {
       this.vider();
       return;
     }
+    const precedent = this.utilisateur();
     this.token.set(this.keycloak.token);
-    this.utilisateur.set({
-      id, role, nom: jeton?.['family_name'], prenom: jeton?.['given_name'], email: jeton?.['email'],
-    });
+    if (!precedent || precedent.id !== id || precedent.role !== role) {
+      this.photo.set(null);
+      this.utilisateur.set({
+        id, role, nom: jeton?.['family_name'], prenom: jeton?.['given_name'], email: jeton?.['email'],
+      });
+    }
+    void this.chargerDepuisMs1();
+  }
+
+  private async chargerDepuisMs1() {
+    const u = this.utilisateur();
+    if (!u || !this.keycloak.token) return;
+    const lecture = ++this.lecture;
+    const photo = this.revisionPhoto;
+    const nom = this.revisionNom;
+    const active = () => lecture === this.lecture && this.utilisateur()?.id === u.id;
+    const headers = { Authorization: `Bearer ${this.keycloak.token}` };
+    const lire = async (chemin: string) => {
+      const r = await fetch('/api/utilisateurs/' + chemin, { headers });
+      return r.ok ? r.json() : null;
+    };
+    // Une photo indisponible ne doit pas bloquer le chargement du profil.
+    await Promise.allSettled([
+      lire('me').then(m => {
+        if (!active() || m?.idUtilisateur !== u.id || nom !== this.revisionNom) return;
+        this.utilisateur.set({ ...u, prenom: m.prenom, nom: m.nom, email: m.email,
+          metier: m.role === 'GUIDE' || m.role === 'CHAUFFEUR' ? m.role : undefined });
+      }),
+      lire(`${u.id}/photo`).then(p => {
+        if (active() && p && photo === this.revisionPhoto) this.photo.set(p.photo || null);
+      })
+    ]);
   }
 
   private vider() {
+    this.lecture++;
     clearInterval(this.actualisation);
     this.token.set(null);
     this.utilisateur.set(null);
+    this.photo.set(null);
   }
 }

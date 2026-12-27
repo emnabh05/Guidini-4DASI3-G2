@@ -9,6 +9,8 @@ import java.util.Optional;
 
 public interface PaiementRepository extends JpaRepository<Paiement, Long> {
 
+    java.util.Optional<Paiement> findByCleIdempotence(String cleIdempotence);
+
     List<Paiement> findByIdReservation(Long idReservation);
 
     boolean existsByIdReservationAndStatut(Long idReservation, StatutPaiement statut);

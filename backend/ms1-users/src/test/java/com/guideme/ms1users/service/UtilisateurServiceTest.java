@@ -32,6 +32,8 @@ import org.mockito.quality.Strictness;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
+import com.guideme.ms1users.dto.PrestataireRequest;
+import com.guideme.ms1users.dto.ProfilTouristeRequest;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -49,6 +51,7 @@ class UtilisateurServiceTest {
     void init() {
         service = new UtilisateurService(repository, profilTouristeService, prestataireService,
                 profilProfessionnelService, keycloak, acces);
+
         when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
             Utilisateur u = i.getArgument(0);
             if (u.getIdUtilisateur() == null) u.setIdUtilisateur(42L);
@@ -83,10 +86,33 @@ class UtilisateurServiceTest {
         assertThat(r.statut()).isEqualTo(StatutUtilisateur.ACTIF);
     }
 
-    @Test
-    void prestataire_estCreeEnAttenteDeValidation() {
+       @Test
+    void prestataire_estCreeEnAttenteDeValidation_etSonProfilEstCree() {
         when(keycloak.creer(any())).thenReturn("kc-2");
-        assertThat(service.create(demande(Role.PRESTATAIRE)).statut()).isEqualTo(StatutUtilisateur.EN_ATTENTE_VALIDATION);
+        UtilisateurRequest req = new UtilisateurRequest("Ben", "Ali", "ali@test.tn", "20123456",
+                Role.PRESTATAIRE, "Motdepasse1",
+                null, new PrestataireRequest("Agence Test", "1234567A", "Tunis", null), null);
+
+        assertThat(service.create(req).statut()).isEqualTo(StatutUtilisateur.EN_ATTENTE_VALIDATION);
+        verify(prestataireService).create(eq(42L), any(PrestataireRequest.class));
+    }
+
+    @Test
+    void prestataireSansRaisonSociale_400() {
+        when(keycloak.creer(any())).thenReturn("kc-2");
+        assertThatThrownBy(() -> service.create(demande(Role.PRESTATAIRE)))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
+    }
+
+    @Test
+    void touriste_avecPreferences_creeSonProfil() {
+        when(keycloak.creer(any())).thenReturn("kc-4");
+        UtilisateurRequest req = new UtilisateurRequest("Ben", "Ali", "ali@test.tn", "20123456",
+                Role.TOURISTE, "Motdepasse1",
+                new ProfilTouristeRequest("Culture", "Tunisie", "fr"), null, null);
+
+        service.create(req);
+        verify(profilTouristeService).create(eq(42L), any(ProfilTouristeRequest.class));
     }
 
     @Test

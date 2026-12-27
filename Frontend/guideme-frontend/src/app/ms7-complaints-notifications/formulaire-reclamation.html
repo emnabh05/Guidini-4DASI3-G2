@@ -1,0 +1,79 @@
+<main class="page large">
+  <nav class="fil"><a routerLink="/touriste">Accueil</a> › <a routerLink="/touriste/reclamations">Mes réclamations</a> ›
+    <b>{{ id ? 'Modifier' : 'Déposer une réclamation' }}</b></nav>
+
+  <div class="colonnes">
+    @if (!connecte()) {
+      <p class="etat">Connectez-vous pour déposer une réclamation.</p>
+    } @else if (!pret()) {
+      <p class="etat">{{ erreur() || 'Chargement…' }}</p>
+    } @else {
+      <form class="carte bloc" #f="ngForm" (ngSubmit)="envoyer(f)">
+        <h1>{{ id ? 'Modifier la réclamation' : 'Déposer une réclamation' }}</h1>
+        <p class="intro">Décrivez votre problème et notre équipe vous répondra dans les meilleurs délais.</p>
+
+        <div class="duo">
+          <label>Sujet *
+            <input name="sujet" [(ngModel)]="demande.sujet" required minlength="3" maxlength="150" autocomplete="off"
+                   placeholder="Problème lors de l'activité" />
+          </label>
+          <label>Catégorie *
+            <select name="categorie" [(ngModel)]="demande.categorie">
+              @for (c of categories; track c.code) { <option [value]="c.code">{{ c.libelle }}</option> }
+            </select>
+          </label>
+          <label>Priorité *
+            <select name="priorite" [(ngModel)]="demande.priorite">
+              @for (p of priorites; track p[0]) { <option [value]="p[0]">{{ p[1] }}</option> }
+            </select>
+          </label>
+          <label>Activité, offre ou réservation concernée
+            <input name="concerne" [(ngModel)]="demande.concerne" maxlength="150" autocomplete="off"
+                   placeholder="Balade en chameau" />
+          </label>
+        </div>
+
+        <label>Description détaillée *
+          <textarea name="description" [(ngModel)]="demande.description" required minlength="10" maxlength="4000" rows="5"
+                    placeholder="Que s'est-il passé, à quelle date et à quelle heure ?"></textarea>
+          <small class="compteur">{{ demande.description.length }} / 4000</small>
+        </label>
+
+        <span class="titre-champ">Pièces jointes (facultatif, 3 au maximum)</span>
+        <div class="pieces">
+          <label class="depot" (dragover)="$event.preventDefault()" (drop)="deposer($event)">
+            <span>Glissez-déposez vos fichiers ici ou <u>cliquez pour parcourir</u></span>
+            <small>Images ou PDF, 5 Mo au maximum</small>
+            <input type="file" multiple [accept]="types" #champ (change)="choisir(champ.files); champ.value = ''" />
+          </label>
+          @for (p of existantes(); track p.id) {
+            <div class="vignette"><span>📄</span><small>{{ p.nom }}</small>
+              <button type="button" [attr.aria-label]="'Retirer ' + p.nom" (click)="retirer(p)">×</button></div>
+          }
+          @for (x of fichiers(); track x) {
+            <div class="vignette">
+              @if (x.apercu) { <img [src]="x.apercu" alt="" /> } @else { <span>📄</span> }
+              <small>{{ x.fichier.name }} · {{ taille(x.fichier.size) }}</small>
+              <button type="button" [attr.aria-label]="'Retirer ' + x.fichier.name" (click)="oublier(x)">×</button>
+            </div>
+          }
+        </div>
+
+        @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+        <div class="boutons">
+          <a class="secondaire" [routerLink]="id ? ['/touriste/reclamations', id] : ['/touriste/reclamations']">× Annuler</a>
+          <button type="submit" class="principal" [disabled]="envoi()">
+            {{ envoi() ? 'Envoi…' : id ? 'Enregistrer' : 'Envoyer la réclamation' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <aside class="carte bloc conseils">
+      <h2>Bon à savoir !</h2>
+      <p>🕒 Notre équipe traite votre réclamation dès que possible.</p>
+      <p>🔔 Vous serez notifié de chaque mise à jour : prise en charge, réponse, résolution.</p>
+      <p>🛡️ Seuls vous et l'administrateur voyez votre réclamation.</p>
+    </aside>
+  </div>
+</main>

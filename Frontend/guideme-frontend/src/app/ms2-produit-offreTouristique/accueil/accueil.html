@@ -1,26 +1,15 @@
+<app-avion-tour />
 <section class="hero">
-  <div class="stage">
+  <div class="scene">
+    <div class="stage"></div>
+    <svg class="vague" viewBox="0 0 3344 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 62C500 0 1000 8 1600 48S2800 110 3344 22V101H0Z" /></svg>
     <h1 class="sr">Découvrez la Tunisie avec Guidini</h1>
-    <p class="sr">Activités authentiques, circuits uniques et expériences inoubliables, en toute simplicité.</p>
-
   </div>
 
     <form class="search" role="search" (ngSubmit)="search()">
-      <label class="f dest">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-        <span><b>Destination</b><input name="dest" [(ngModel)]="destination" placeholder="Où voulez-vous aller ?" autocomplete="off" /></span>
-      </label>
-      <label class="f">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-        <span><b>Date</b><input name="date" type="date" [(ngModel)]="date" /></span>
-      </label>
-      <label class="f">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 7M18 14c2.5.7 4 2.5 4 6" /></svg>
-        <span><b>Voyageurs</b><input name="trav" type="number" min="1" [(ngModel)]="travelers" placeholder="Ajouter" /></span>
-      </label>
-      <button type="submit" class="go">
+      <input name="dest" [(ngModel)]="destination" placeholder="Où voulez-vous aller ?" aria-label="Destination" autocomplete="off" />
+      <button type="submit" class="go" aria-label="Rechercher">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-        Rechercher
       </button>
     </form>
 </section>
@@ -52,75 +41,67 @@
   </div>
 </section>
 
-
-<section class="trust">
-  @for (t of trust; track t.label) {
-    <div class="t">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1a56db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        @for (p of t.paths; track p) { <path [attr.d]="p" /> }
-      </svg>
-      <b>{{ t.label }}</b>
-    </div>
-  }
+<section class="block">
+  <div class="title">
+    <small>Inspirations</small>
+    <h2>Que voulez-vous vivre ?</h2>
+  </div>
+  <div class="envies">
+    @for (e of envies; track e.titre) {
+      <a class="envie" [routerLink]="e.lien" [fragment]="e.ancre">
+        <img [src]="e.image" alt="" loading="lazy" />
+        <span><b>{{ e.titre }}</b><small>{{ e.texte }}</small></span>
+      </a>
+    }
+  </div>
 </section>
 
-<section class="block" aria-label="Les atouts de votre séjour">
-  <div class="dest-grid">
-    @for (atout of atouts; track atout.titre) {
-      <article class="dest-card">
-        <span class="emoji" aria-hidden="true">{{ atout.icone }}</span>
-        <div><h3>{{ atout.titre }}</h3><p>{{ atout.description }}</p></div>
+<section class="block">
+  <div class="title">
+    <small>Pourquoi Guidini</small>
+    <h2>Un voyage simple à organiser</h2>
+  </div>
+  <div class="atouts">
+    @for (a of atouts; track a.titre) {
+      <article class="atout">
+        <svg viewBox="0 0 24 24" aria-hidden="true">@for (p of a.paths; track p) { <path [attr.d]="p" /> }</svg>
+        <h3>{{ a.titre }}</h3>
+        <p>{{ a.texte }}</p>
       </article>
     }
   </div>
 </section>
 
-<section class="block steps-wrap">
+<section class="block">
   <div class="title">
     <small>Simple et rapide</small>
     <h2>Comment ça marche ?</h2>
   </div>
-  <div class="steps">
+  <ol class="steps">
     @for (s of steps; track s.title; let i = $index) {
-      <div class="step">
-        <div class="num">{{ i + 1 }}</div>
+      <li class="step">
+        <span class="num" aria-hidden="true">{{ i + 1 }}</span>
         <h3>{{ s.title }}</h3>
         <p>{{ s.text }}</p>
-      </div>
+      </li>
     }
-  </div>
+  </ol>
 </section>
 
 <section class="promo">
+  <img src="/img/offres-desert.jpg" alt="" loading="lazy" />
   <div>
-    <small>Offre spéciale</small>
-    <h2>-20% sur votre premier circuit</h2>
-    <p>Réservez avant la fin du mois et profitez d’une réduction exclusive sur nos circuits guidés.</p>
-  </div>
-  <a routerLink="/catalogue" [queryParams]="{ type: 'OFFRE' }" class="cta">Découvrir les offres →</a>
-</section>
-
-<section class="block">
-  <div class="title">
-    <small>Témoignages</small>
-    <h2>Ils ont vécu la Tunisie avec Guidini</h2>
-  </div>
-  <div class="reviews">
-    @for (r of reviews; track r.name) {
-      <figure class="review">
-        <div class="stars">★★★★★</div>
-        <blockquote>« {{ r.text }} »</blockquote>
-        <figcaption><span class="avatar">{{ r.name[0] }}</span><div><b>{{ r.name }}</b><small>{{ r.from }}</small></div></figcaption>
-      </figure>
-    }
+    <h2>Plusieurs expériences, un seul prix</h2>
+    <p>Nos offres regroupent activités et circuits dans un même séjour.</p>
+    <a routerLink="/catalogue" [queryParams]="{ type: 'OFFRE' }" class="cta">Découvrir les offres</a>
   </div>
 </section>
 
-<section class="newsletter">
-  <h2>Recevez nos meilleures idées de voyage</h2>
-  <p>Inscrivez-vous et ne manquez aucune offre ni nouveau circuit.</p>
-  <form (ngSubmit)="subscribe()">
-    <input name="email" type="email" [(ngModel)]="email" placeholder="Votre adresse e-mail" required />
-    <button type="submit">{{ subscribed ? '✓ Merci !' : 'S’abonner' }}</button>
-  </form>
+<section class="rejoindre">
+  <h2>Prêt à partir ?</h2>
+  <p>Créez votre compte pour réserver, ou découvrez d’abord les récits des voyageurs.</p>
+  <div>
+    <a routerLink="/register" class="cta">Créer un compte</a>
+    <a routerLink="/communaute" class="cta secondaire">Voir la communauté</a>
+  </div>
 </section>

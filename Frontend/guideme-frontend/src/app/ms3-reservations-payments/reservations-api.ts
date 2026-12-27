@@ -15,18 +15,22 @@ export interface ReservationRequest {
   idActivite: number | null;
   idOffre: number | null;
   nombrePlaces: number;
+  nombreAdultes?: number;
+  nombreEnfants?: number;
   participants: string[];
-  dateExperience: string;
+  dateExperience: string | null;
 }
 
 export interface ReservationResponse extends ReservationRequest {
   idReservation: number;
   numeroReservation: string;
+  dateExpiration: string | null;
   montantTotal: number;
   dateReservation: string;
-  dateExperience: string;
+  dateExperience: string | null;
   dateAnnulation: string | null;
   motifAnnulation: string | null;
+  modePaiement: ModePaiement | null;
   statut: 'EN_ATTENTE_PAIEMENT' | 'CONFIRMEE' | 'ANNULEE' | 'EXPIREE';
   statutPaiement: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE' | 'REMBOURSE' | null;
 }
@@ -35,6 +39,8 @@ export interface PaiementResponse {
   idPaiement: number;
   idReservation: number;
   montant: number;
+  marqueCarte?: string | null;
+  quatreDerniersChiffres?: string | null;
   mode: ModePaiement;
   datePaiement: string;
   statut: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE';
@@ -45,6 +51,8 @@ export interface DisponibiliteResponse {
   idActivite: number | null;
   idOffre: number | null;
   prixUnitaire: number;
+  prixEnfant: number | null;
+  datePrevue: string | null;
   capaciteTotale: number;
   placesReservees: number;
   placesDisponibles: number;
@@ -64,16 +72,37 @@ export class ReservationsApi {
     return this.http.post<ReservationResponse>(`${API_URL}/reservations`, request);
   }
 
-  payer(idReservation: number, mode: ModePaiement, simulationEchec = false): Observable<PaiementResponse> {
-    return this.http.post<PaiementResponse>(`${API_URL}/paiements`, { idReservation, mode, simulationEchec });
-  }
-
   listerPourClient(idClient: number): Observable<ReservationResponse[]> {
     return this.http.get<ReservationResponse[]>(`${API_URL}/reservations/client/${idClient}`);
   }
 
-  getReservation(idReservation: number): Observable<ReservationResponse> {
+  listerPourPrestataire(): Observable<ReservationResponse[]> {
+    return this.http.get<ReservationResponse[]>(`${API_URL}/reservations/prestataire`);
+  }
+
+  reservation(idReservation: number): Observable<ReservationResponse> {
     return this.http.get<ReservationResponse>(`${API_URL}/reservations/${idReservation}`);
+  }
+
+  getReservation(idReservation: number): Observable<ReservationResponse> {
+    return this.reservation(idReservation);
+  }
+
+  payer(idReservation: number, mode: ModePaiement, simulationEchec = false,
+        carte?: {
+          numeroCarte: string;
+          titulaireCarte: string;
+          expirationCarte: string;
+          cryptogramme: string;
+          codeSecure: string;
+          otpEssais: number;
+        }): Observable<PaiementResponse> {
+    return this.http.post<PaiementResponse>(`${API_URL}/paiements`, {
+      idReservation, mode, simulationEchec,
+      numeroCarte: carte?.numeroCarte, titulaireCarte: carte?.titulaireCarte,
+      expirationCarte: carte?.expirationCarte, cryptogramme: carte?.cryptogramme,
+      codeSecure: carte?.codeSecure, otpEssais: carte?.otpEssais,
+    }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   }
 
   annuler(idReservation: number, motif?: string): Observable<ReservationResponse> {

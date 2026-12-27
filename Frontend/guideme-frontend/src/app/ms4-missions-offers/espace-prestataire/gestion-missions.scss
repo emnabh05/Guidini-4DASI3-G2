@@ -87,3 +87,34 @@ dialog::backdrop { background: #17183e70; }
   .panneau-titre { flex-wrap: wrap; }
   .banniere { background-image: linear-gradient(90deg, #f5f8fcf7, #f5f8fcb8 66%, transparent), url('/prestataire/hero.jpg'); }
 }
+
+dialog.fiche { width: min(440px, calc(100% - 28px)); }
+.detail-offre {
+  padding: clamp(16px, 4vw, 24px);
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+
+  header, .conditions, .profil { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  header span { padding: 3px 11px; font-size: 12px; border-radius: 20px; color: #0754cb; background: #edf4ff; font-weight: 650; }
+  header button { border-radius: 50%; width: 30px; height: 30px; font-size: 21px; line-height: 1; color: #425474; background: #f4f6fa; border: 0; }
+  h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; letter-spacing: -.035em; }
+  p { margin: 0; color: #50607b; }
+  .auteur { color: #18386c; font-weight: 600; margin-bottom: 2px; }
+  .conditions, .resume { background: #f5f8fd; border-radius: 10px; padding: 11px 13px; flex-wrap: wrap; }
+  strong { font-size: 17px; color: #075bd8; }
+  small { font-weight: 500; font-size: 12px; }
+  .profil { color: #0754cb; font-weight: 600; text-align: left; border: 0; border-bottom: 1px solid #e6ebf4; background: none; padding: 0 0 10px; }
+  .profil span { font-size: 18px; }
+  label { min-width: 0; gap: 7px; font-weight: 600; }
+  select { font-weight: 450; padding: 10px; text-overflow: ellipsis; }
+  .dialogue-actions { margin-top: 4px; }
+  .dialogue-actions button { font-size: 13px; font-weight: 600; min-height: 36px; border-radius: 9px; padding: 8px 12px; }
+  .principal { color: white; background: #075bd8; }
+  .principal:hover:enabled { background: #0648af; }
+  .principal:disabled { background: #e8eef8; color: #596c8a; cursor: not-allowed; }
+  [role=alert] { color: #b52131; }
+}

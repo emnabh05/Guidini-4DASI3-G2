@@ -32,6 +32,9 @@ public class Utilisateur {
 
     private String telephone;
 
+    @Column(columnDefinition = "LONGTEXT")
+    private String photo;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

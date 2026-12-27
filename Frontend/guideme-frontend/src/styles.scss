@@ -13,6 +13,9 @@ body { font-family: 'Poppins', sans-serif; color: var(--navy); background: var(-
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
+/* Logo Guidini : version « clair » (texte blanc) sur les fonds foncés. */
+.logo-guidini { display: block; flex: none; width: auto; }
+
 /* ===== Mode sombre (toute l'application) =====
    La page entière est inversée ; les photos et les zones déjà foncées sont ré-inversées pour garder leurs couleurs. */
 html.sombre {
@@ -22,7 +25,7 @@ html.sombre {
   --garde: invert(1) hue-rotate(180deg);
   img, video, iframe,
   [style*='background-image'],
-  app-accueil .stage,
+  app-accueil :is(.stage, .envie, .promo),
   app-se-connecter .visual,
   app-signup .decor,
   app-catalogue-liste .tete,
@@ -36,7 +39,36 @@ html.sombre {
   app-touriste .hero,
   app-footer .footer { filter: var(--garde); }
 
+  /* Les barres claires deviennent foncées : le logo passe en texte blanc. */
+  img.logo-guidini { content: url('/logo-guidini-clair.svg'); }
+
   /* Un élément situé dans une zone déjà ré-inversée ne doit pas l'être une seconde fois. */
-  :is([style*='background-image'], app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero)
+  :is([style*='background-image'], app-se-connecter .visual, app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero, app-accueil .envie, app-accueil .promo)
     :is(img, video, [style*='background-image']) { filter: none; }
+}
+
+/* Logo Guidini : arrivee avec rebond, puis petit balancement au survol. */
+@media (prefers-reduced-motion: no-preference) {
+  img.logo-guidini, app-se-connecter img.logo {
+    animation: logo-arrivee 1.4s cubic-bezier(.22, 1, .36, 1) both;
+    transform-origin: 18% 85%;
+  }
+
+  a:hover > img.logo-guidini, img.logo-guidini:hover {
+    animation: logo-salut .8s ease-in-out;
+  }
+}
+
+@keyframes logo-arrivee {
+  0% { opacity: 0; transform: translateY(-40px) scale(.85); clip-path: inset(0 100% 0 0); }
+  35% { opacity: 1; }
+  55% { transform: translateY(6px) scale(1.04); }
+  75% { transform: translateY(-3px) scale(.99); }
+  100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes logo-salut {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-5deg) scale(1.06); }
+  65% { transform: rotate(3deg) scale(1.04); }
 }

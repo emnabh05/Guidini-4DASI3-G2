@@ -1,0 +1,20 @@
+:host { display: block; color: #0b2a6f; font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif; }
+.page { max-width: 1240px; margin: 0 auto; padding: 36px 24px 90px; }
+h1 { margin: 0; font-size: 32px; letter-spacing: -.03em; }
+.intro { margin: 6px 0 24px; color: #5d6b8a; }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 22px; }
+article { position: relative; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 6px 22px rgba(11, 42, 111, .1); transition: transform .2s; }
+article:hover { transform: translateY(-3px); }
+.photo { height: 180px; background: #dfe8f7 center / cover; }
+.photo span { display: inline-block; margin: 14px; padding: 5px 12px; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; }
+.corps { padding: 16px 18px 20px; }
+.corps h2 { margin: 0; font-size: 17px; }
+.corps p { margin: 8px 0 12px; color: #5d6b8a; font-size: 14px; }
+.corps b { color: #d9570d; font-size: 14.5px; }
+button { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; color: #e5484d; cursor: pointer; }
+button svg { width: 21px; fill: currentColor; }
+a:focus-visible, button:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+.vide { margin-top: 26px; padding: 56px 24px; border-radius: 18px; background: #fff; text-align: center; box-shadow: 0 6px 22px rgba(11, 42, 111, .08); }
+.vide h2 { margin: 0; font-size: 20px; }
+.vide p { margin: 10px 0 22px; color: #5d6b8a; }
+.vide a { display: inline-block; padding: 12px 22px; border-radius: 999px; background: #f26a1b; color: #fff; font-weight: 700; }

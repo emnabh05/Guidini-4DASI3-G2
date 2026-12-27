@@ -3,17 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogueStore } from '../admin/catalogue.store';
 import { cartesPubliques, typeLabel } from '../visiteur/catalogue-public';
+import { AvionTour } from './avion-tour';
 
 @Component({
   selector: 'app-accueil',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AvionTour],
   templateUrl: './accueil.html',
   styleUrl: './accueil.scss',
 })
 export class Accueil {
   destination = '';
-  date = '';
-  travelers: number | null = null;
 
   private readonly router = inject(Router);
   private readonly store = inject(CatalogueStore);
@@ -25,40 +24,29 @@ export class Accueil {
   );
   readonly typeLabel = typeLabel;
 
-  trust = [
-    { label: 'Réservation sécurisée', paths: ['M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z', 'M8.5 12l2.5 2.5L15.5 10'] },
-    { label: 'Support 24/7', paths: ['M4 14v-2a8 8 0 0116 0v2', 'M4 13h2.5v5H5a1 1 0 01-1-1zM20 13h-2.5v5H19a1 1 0 001-1z', 'M18 18c0 2-2 3-5 3'] },
-    { label: 'Professionnels vérifiés', paths: ['M12 2.5l2.2 1.6 2.7-.2 1 2.5 2.3 1.5-.8 2.6.8 2.6-2.3 1.5-1 2.5-2.7-.2L12 21.5l-2.2-1.6-2.7.2-1-2.5-2.3-1.5.8-2.6-.8-2.6 2.3-1.5 1-2.5 2.7.2z', 'M12 8.5l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.2-2.3 1.2.5-2.5-1.8-1.7 2.5-.3z'] },
-    { label: 'Expériences authentiques', paths: ['M5 19C4 11 9 5 20 4c0 11-6 16-14 15z', 'M5 19c3-5 6-8 10-10'] },
+  /** Chaque tuile ouvre une rubrique existante du menu. */
+  readonly envies = [
+    { titre: 'Culture', texte: 'Sites antiques et médinas', image: '/img/amphitheatre-el-jem.jpg', lien: '/experiences', ancre: 'culture' },
+    { titre: 'Aventure', texte: 'Quad, dunes et bivouac', image: '/touriste/hero-desert.jpg', lien: '/activities', ancre: 'aventure' },
+    { titre: 'Mer & Plage', texte: 'Villages blancs et bleus', image: '/images/sidi-terrasse.jpg', lien: '/experiences', ancre: 'mer-et-plage' },
+    { titre: 'Nature', texte: 'Forêts et montagnes', image: '/img/aindraham.jpg', lien: '/activities', ancre: 'nature' },
   ];
 
+  /** Uniquement des services qui existent dans l'application. */
   readonly atouts = [
-    { icone: '🏕️', titre: 'Camp entre les dunes', description: "Un emplacement calme à Sabria, loin de l’agitation, facilement accessible en voiture normale. Le silence du Sahara à portée de volant." },
-    { icone: '🥘', titre: 'Saveurs tunisiennes', description: 'Dîner traditionnel, pain de sable cuit dans les braises et moments partagés autour du feu sous un ciel étoilé exceptionnel.' },
-    { icone: '🌅', titre: 'Activités à votre rythme', description: 'Coucher de soleil dans les dunes, quad, dromadaire, excursion 4×4, sandboarding ou simple contemplation — vous choisissez.' },
-    { icone: '🛡️', titre: 'Réservation sécurisée', description: 'Réservez via GetYourGuide avec garantie de remboursement, ou directement par WhatsApp pour un programme sur mesure.' },
-    { icone: '👨‍👩‍👧', titre: 'Pour tous les voyageurs', description: 'Familles, couples, groupes d’amis ou voyageurs solos. Nous adaptons le programme à chaque profil et chaque budget.' },
-    { icone: '📍', titre: 'Équipe locale expérimentée', description: 'Guides, chauffeurs et personnel du camp connaissent le désert depuis des années. Votre sécurité et votre confort sont notre priorité.' },
-  ];
-  steps = [
-    { title: 'Choisissez', text: 'Parcourez des centaines d’activités et de circuits proposés par des professionnels locaux.' },
-    { title: 'Réservez', text: 'Réservez en quelques clics avec un paiement 100 % sécurisé et une confirmation immédiate.' },
-    { title: 'Vivez l’expérience', text: 'Profitez de moments authentiques avec un guide vérifié et laissez votre avis.' },
+    { titre: 'Annonces vérifiées', texte: 'Chaque activité, circuit et offre est validé par notre équipe avant d’être publié.', paths: ['M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z', 'M8.5 12l2.5 2.5L15.5 10'] },
+    { titre: 'Trajet et météo', texte: 'La carte du trajet et la météo de la destination sont sur la fiche de l’expérience.', paths: ['M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z', 'M12 12a2.5 2.5 0 100-5 2.500 2.500 0 000 5z'] },
+    { titre: 'Contact direct', texte: 'Une question ? Écrivez à l’agence depuis la messagerie de votre compte.', paths: ['M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z', 'M9 12h.01M13 12h.01M17 12h.01'] },
+    { titre: 'Suivi en ligne', texte: 'Retrouvez vos réservations, vos paiements et vos réclamations au même endroit.', paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4', 'M9 15.5l2 2 4-4'] },
   ];
 
-  reviews = [
-    { name: 'Sarah M.', from: 'Paris, France', text: 'Une organisation parfaite et un guide passionné à Carthage. Je recommande à 100 % !' },
-    { name: 'Karim B.', from: 'Tunis, Tunisie', text: 'J’ai redécouvert mon propre pays grâce aux circuits proposés. Le Sahara était magique.' },
-    { name: 'Julia W.', from: 'Berlin, Allemagne', text: 'Réservation simple, prix clairs et support très réactif. Une super expérience.' },
+  readonly steps = [
+    { title: 'Choisissez', text: 'Parcourez les activités, circuits et offres proposés par des professionnels locaux.' },
+    { title: 'Réservez', text: 'Connectez-vous, choisissez le nombre de places et payez en ligne.' },
+    { title: 'Partez', text: 'Vivez votre expérience, puis partagez-la avec la communauté.' },
   ];
-
-  email = '';
-  subscribed = false;
-  subscribe() { if (this.email) this.subscribed = true; }
 
   search() {
-    this.router.navigate(['/catalogue'], {
-      queryParams: { q: this.destination.trim() || null, date: this.date || null, voyageurs: this.travelers || null },
-    });
+    this.router.navigate(['/catalogue'], { queryParams: { q: this.destination.trim() || null } });
   }
 }

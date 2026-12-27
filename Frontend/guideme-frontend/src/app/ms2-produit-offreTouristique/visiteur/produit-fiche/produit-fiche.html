@@ -1,101 +1,158 @@
 @if (p(); as p) {
   <article class="fiche">
-    <nav class="fil"><a [routerLink]="base || '/'">Accueil</a> › <a [routerLink]="base + '/catalogue'">Catalogue</a> › <b>{{ p.titre }}</b></nav>
+    <nav class="fil" aria-label="Fil d’Ariane"><a [routerLink]="base || '/'">Accueil</a> <i>›</i> <a [routerLink]="base + '/catalogue'">Catalogue</a> <i>›</i> <span>{{ p.titre }}</span></nav>
 
-    <div class="visuel" [style.background-image]="p.imagePrincipale ? 'url(' + p.imagePrincipale + ')' : null">
-      <span class="badge">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span>
-      <div class="hero-facts">{{ duree() }} · {{ p.lieuDepart || p.destination }} · <strong>Dès {{ p.prixAdulte }} TND</strong></div>
-      <h1>{{ p.titre }}</h1>
-      <p class="hero-description">{{ p.description }}</p>
-    </div>
+    <header class="tete">
+      <div class="photo">
+        @if (p.imagePrincipale) { <img [src]="p.imagePrincipale" [alt]="p.titre" /> }
+      </div>
+
+      <div class="intro">
+        <span class="genre">{{ p.categorie === 'CIRCUIT' ? 'Circuit' : 'Activité' }}</span>
+        <h1>{{ p.titre }}</h1>
+        <p class="lieu"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icones.lieu" /></svg><span class="nom">{{ p.destination || p.lieuDepart }}</span></p>
+        <p class="description" [class.coupee]="descriptionLongue()">{{ p.description }}</p>
+        @if (descriptionLongue()) { <button type="button" class="lien" (click)="aller('apropos')">Lire la suite</button> }
+        <dl class="reperes">
+          @for (r of reperes(); track r.nom) {
+            <div><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="r.icone" /></svg><dt>{{ r.nom }}</dt><dd>{{ r.valeur }}</dd></div>
+          }
+        </dl>
+        @if (p.sousCategorie) { <span class="theme">{{ p.sousCategorie }}</span> }
+      </div>
+
+      <div class="prix">
+        <small>À partir de</small>
+        <p><strong>{{ p.prixAdulte }} TND</strong> / adulte</p>
+        @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
+        @if (touriste()) {
+          <a class="btn" [routerLink]="['/touriste/reservation', p.idProduit]">Réserver maintenant</a>
+        } @else {
+          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver maintenant</button>
+        }
+        @if (p.prestataire) { <span class="par">Proposé par <b>{{ p.prestataire }}</b></span> }
+      </div>
+    </header>
+
+    <nav class="sommaire" aria-label="Sommaire">
+      @if (descriptionLongue()) { <button type="button" (click)="aller('apropos')">Détails</button> }
+      @if (etapes().length) { <button type="button" (click)="aller('programme')">Programme</button> }
+      @if (parcoursVisible()) { <button type="button" (click)="aller('parcours')">{{ p.categorie === 'CIRCUIT' ? 'Carte & itinéraire' : 'Carte' }}</button> }
+      @if (p.typeDepart) { <button type="button" (click)="aller('depart')">Départ</button> }
+      @if (meteo()) { <button type="button" (click)="aller('meteo')">Météo</button> }
+      <button type="button" (click)="aller('pratique')">Infos pratiques</button>
+      @if (inclus().length || nonInclus().length) { <button type="button" (click)="aller('inclus')">Inclus / Non inclus</button> }
+      @if (p.conditions) { <button type="button" (click)="aller('conditions')">Conditions</button> }
+    </nav>
 
     <div class="corps">
       <div class="contenu">
-        <div class="highlights" aria-label="Informations clés">
-          <span>▦ {{ duree() }}</span><span>📍 {{ p.destination }}</span>
-          @if (p.langues) { <span>{{ p.langues }}</span> }
-          @if (p.niveauDifficulte) { <span>{{ p.niveauDifficulte }}</span> }
-        </div>
-        <section>
-          <h2>Description</h2>
-          <p>{{ p.description }}</p>
-        </section>
-
-        <section>
-          <h2>Informations pratiques</h2>
-          <dl>
-            <div><dt>Durée</dt><dd>{{ duree() }}</dd></div>
-            @if (p.categorie === 'CIRCUIT') {
-              @if (p.lieuDepart) { <div><dt>Départ</dt><dd>{{ p.lieuDepart }}</dd></div> }
-              @if (p.lieuArrivee) { <div><dt>Arrivée</dt><dd>{{ p.lieuArrivee }}</dd></div> }
-              @if (p.transport) { <div><dt>Transport</dt><dd>{{ p.transport }}</dd></div> }
-              @if (p.distanceKm) { <div><dt>Distance</dt><dd>{{ p.distanceKm }} km</dd></div> }
-            } @else if (p.pointRendezVous) {
-              <div><dt>Point de rendez-vous</dt><dd>{{ p.pointRendezVous }}</dd></div>
-            }
-            @if (p.adresse) { <div><dt>Adresse</dt><dd>{{ p.adresse }}</dd></div> }
-            @if (p.niveauDifficulte) { <div><dt>Difficulté</dt><dd>{{ p.niveauDifficulte }}</dd></div> }
-            @if (p.langues) { <div><dt>Langues</dt><dd>{{ p.langues }}</dd></div> }
-            @if (p.capaciteMax) { <div><dt>Groupe</dt><dd>{{ p.capaciteMin ?? 1 }} à {{ p.capaciteMax }} personnes</dd></div> }
-            @if (p.ageMinimum) { <div><dt>Âge minimum</dt><dd>{{ p.ageMinimum }} ans</dd></div> }
-            <div><dt>Accès PMR</dt><dd>{{ p.accessiblePMR ? 'Oui' : 'Non' }}</dd></div>
-          </dl>
-        </section>
-
-        @if (jours().length) {
-          <section>
-            <h2>Programme</h2>
-            @for (j of jours(); track j.jour) {
-              <h3>Jour {{ j.jour }}</h3>
-              <ol class="etapes">
-                @for (e of j.etapes; track e.ordre) {
-                  <li>
-                    <b>{{ e.lieu }}</b>
-                    @if (e.heureDebut) { <small>{{ e.heureDebut }}{{ e.heureFin ? ' – ' + e.heureFin : '' }}</small> }
-                    @if (e.description) { <p>{{ e.description }}</p> }
-                  </li>
-                }
-              </ol>
-            }
+        @if (descriptionLongue()) {
+          <section id="apropos" class="large">
+            <h2>Détails</h2>
+            <p class="texte">{{ p.description }}</p>
           </section>
         }
 
-        @if (p.inclus || p.nonInclus || p.equipement || p.conditions) {
-          <section>
-            <h2>À savoir</h2>
-            @if (p.inclus) { <p><b>✓ Inclus :</b> {{ p.inclus }}</p> }
-            @if (p.nonInclus) { <p><b>✕ Non inclus :</b> {{ p.nonInclus }}</p> }
-            @if (p.equipement) { <p><b>Équipement :</b> {{ p.equipement }}</p> }
-            @if (p.conditions) { <p><b>Conditions :</b> {{ p.conditions }}</p> }
+        @if (etapes().length) {
+          <section id="programme" class="large itineraire">
+            <div class="jours">
+              <h2>Itinéraire</h2>
+              <app-programme-circuit [etapes]="etapes()" [titres]="p.titresJours" [choisi]="choisi()" (choisir)="choisir($event)" />
+            </div>
+            <div id="parcours" class="plan"><ng-container [ngTemplateOutlet]="carte" /></div>
+          </section>
+        } @else if (parcoursVisible()) {
+          <section id="parcours" class="large"><ng-container [ngTemplateOutlet]="carte" /></section>
+        }
+
+        @if (p.typeDepart) { <section id="depart" class="large"><app-depart-infos [p]="p" /></section> }
+
+        <div id="meteo" class="large">@defer (on idle) { <app-meteo-produit [p]="p" (disponible)="meteo.set($event)" /> }</div>
+
+        <ng-template #carte>
+          <div class="titre-section">
+            <h2>{{ p.categorie === 'CIRCUIT' ? 'Carte & itinéraire' : 'Où exactement ?' }}</h2>
+            @if (choisi() !== null) { <button type="button" class="lien" (click)="choisi.set(null)">Tout le parcours</button> }
+          </div>
+          @if (surCarte().length || recherche.isLoading()) {
+            <app-carte-lieux [points]="surCarte()" [relier]="etapes().length > 0" [route]="true" [noms]="!points().length || !etapes().length" [zoomInitial]="!etapes().length ? 6 : null" [centre]="centre()" (routeTrouvee)="route.set($event)" />
+            @if (etapes().length && surCarte().length) {
+              @if (joursPlaces().length > 1) {
+                <ul class="legende">@for (j of joursPlaces(); track j) { <li><i [style.background]="couleur(j)"></i>Jour {{ j }}</li> }</ul>
+              }
+              <p class="note">{{ route() ? 'Route conseillée en voiture, dans l’ordre des étapes.' : 'La ligne pointillée indique l’ordre des étapes, pas la route suivie.' }}
+                @if (etapesPlacees() < etapes().length) { {{ etapesPlacees() }} étape(s) sur {{ etapes().length }} sont placées. }
+              </p>
+            } @else if (points().length) {
+              <p class="note"><a [href]="itineraire(points()[0])" target="_blank" rel="noopener">Calculer mon itinéraire ↗</a></p>
+            }
+            @if (approches().length) { <p class="note">Position approximative, d’après les noms de lieux. <a [href]="lienApproche()" target="_blank" rel="noopener">Ouvrir dans Google Maps ↗</a></p> }
+          } @else {
+            <iframe class="carte-approchee" [src]="carteApprochee()" [title]="'Carte : ' + lieuxApproches().join(', ')" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <p class="note">Position approximative, d’après les noms de lieux. <a [href]="lienApproche()" target="_blank" rel="noopener">Ouvrir dans Google Maps ↗</a></p>
+          }
+          @defer (on idle) { <app-qr-carte [lien]="lienTelephone()" [texte]="etapes().length && choisi() === null ? 'le trajet' : 'le lieu'" /> }
+        </ng-template>
+
+        @if (p.conditions) {
+          <section id="conditions" class="large">
+            <h2>Conditions</h2>
+            <p class="texte">{{ p.conditions }}</p>
           </section>
         }
       </div>
 
       <aside>
-        <div class="prix">
-          <span class="reservation-label">Réservation</span>
-          <h2>{{ p.titre }}</h2>
-          <small>À partir de</small>
-          <strong>{{ p.prixAdulte }} TND</strong>
-          <span>par adulte</span>
-          @if (p.prixEnfant != null) { <span>Enfant : {{ p.prixEnfant }} TND</span> }
-          <div class="booking-facts"><p><b>Durée :</b> {{ duree() }}</p><p><b>{{ p.categorie === 'CIRCUIT' ? 'Départ' : 'Lieu' }} :</b> {{ p.lieuDepart || p.destination }}</p></div>
-          @if (p.inclus) { <div class="booking-included"><b>Inclus dans l’expérience</b><p>{{ p.inclus }}</p></div> }
-          <button type="button" class="btn" (click)="booking.ouvrir()">Réserver cette expérience</button>
-          @if (p.prestataire) { <span>Proposé par {{ p.prestataire }}</span> }
-        </div>
+        <section id="pratique">
+          <h2>Informations pratiques</h2>
+          <dl class="infos">
+            @if (p.categorie === 'CIRCUIT') {
+              @if (p.lieuDepart) { <div><dt>Départ</dt><dd class="nom">{{ p.lieuDepart }}</dd></div> }
+              @if (p.lieuArrivee) { <div><dt>Arrivée</dt><dd class="nom">{{ p.lieuArrivee }}</dd></div> }
+              @if (p.transport) { <div><dt>Transport</dt><dd>{{ p.transport }}</dd></div> }
+              @if (p.distanceKm) { <div><dt>Distance</dt><dd>{{ p.distanceKm }} km</dd></div> }
+            } @else if (p.pointRendezVous) {
+              <div><dt>Rendez-vous</dt><dd>{{ p.pointRendezVous }}</dd></div>
+            }
+            @if (p.adresse) { <div><dt>Adresse</dt><dd>{{ p.adresse }}</dd></div> }
+            @if (p.ageMinimum) { <div><dt>Âge minimum</dt><dd>{{ p.ageMinimum }} ans</dd></div> }
+            <div><dt>Accès PMR</dt><dd>{{ p.accessiblePMR ? 'Oui' : 'Non' }}</dd></div>
+          </dl>
+        </section>
+
+        @if (inclus().length || nonInclus().length) {
+          <section id="inclus">
+            @if (inclus().length) {
+              <h2>Inclus dans le prix</h2>
+              <ul class="liste oui">@for (x of inclus(); track $index) { <li>{{ x }}</li> }</ul>
+            }
+            @if (nonInclus().length) {
+              <h2>Non inclus</h2>
+              <ul class="liste non">@for (x of nonInclus(); track $index) { <li>{{ x }}</li> }</ul>
+            }
+          </section>
+        }
+
+        @if (p.equipement) {
+          <section class="prevoir">
+            <h2>À prévoir</h2>
+            <p class="texte">{{ p.equipement }}</p>
+          </section>
+        }
 
         @if (offres().length) {
-          <div class="lies">
-            <h3>Inclus dans ces offres</h3>
+          <section class="lies">
+            <h2>Disponible dans ces offres</h2>
             @for (o of offres(); track o.idOffre) {
-              <a [routerLink]="[base + '/catalogue/offres', o.idOffre]"><b>{{ o.titre }}</b><span>{{ o.prixGlobal }} TND</span></a>
+              <a [routerLink]="[base + '/catalogue/offres', o.idOffre]"><span>{{ o.titre }}</span><b>{{ o.prixGlobal }} TND</b></a>
             }
-          </div>
+          </section>
         }
       </aside>
     </div>
   </article>
+  <!-- Visiteur : invitation à se connecter ou à créer un compte. -->
   <app-reservation-dialog #booking [article]="{ id: p.idProduit, type: 'ACTIVITE', titre: p.titre, lieu: p.destination, image: p.imagePrincipale, prixIndicatif: p.prixAdulte }" />
 } @else {
   <div class="absent">

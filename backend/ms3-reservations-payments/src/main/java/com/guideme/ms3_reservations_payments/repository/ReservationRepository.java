@@ -18,6 +18,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByStatutAndDateReservationBefore(StatutReservation statut, LocalDateTime date);
 
+    List<Reservation> findByStatutAndDateExpirationBefore(StatutReservation statut, LocalDateTime date);
+
     @Query("select coalesce(sum(r.nombrePlaces), 0L) from Reservation r "
             + "where r.typeReservation = :type and r.idActivite = :idActivite and r.statut in :statuts")
     long sommePlacesReserveesPourActivite(@Param("type") TypeReservation type,

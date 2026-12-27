@@ -1,8 +1,10 @@
-export const STATUTS = ['OUVERTE', 'EN_COURS', 'RESOLUE', 'REJETEE'];
+export const STATUTS = ['OUVERTE', 'EN_COURS', 'RESOLUE', 'REJETEE', 'ANNULEE'];
+export const PRIORITES = ['BASSE', 'NORMALE', 'HAUTE'];
+export const MAX_PIECES = 3;
 export const CATEGORIES = ['RESERVATION', 'PAIEMENT', 'PRODUIT', 'OFFRE', 'MISSION', 'COMPTE', 'AUTRE'];
 export const TAILLE_PAGE = 20;
 
-const champs = `id, auteur_id AS "auteurId", auteur_role AS "auteurRole", sujet, description, categorie, statut,
+const champs = `id, auteur_id AS "auteurId", auteur_role AS "auteurRole", sujet, description, categorie, priorite, concerne, statut,
                 reponse, traitee_par AS "traiteePar", cree_le AS "creeLe", maj_le AS "majLe"`;
 
 const reclamation = (row) => ({ ...row, id: Number(row.id), auteurId: Number(row.auteurId),
@@ -25,12 +27,12 @@ export function creerDepotReclamations(pool) {
   }
 
   return {
-    async creer({ auteurId, auteurRole, sujet, description, categorie }) {
+    async creer({ auteurId, auteurRole, sujet, description, categorie, priorite = 'NORMALE', concerne = null }) {
       return enTransaction(async (client) => {
         const { rows } = await client.query(
-          `INSERT INTO reclamations (auteur_id, auteur_role, sujet, description, categorie)
-           VALUES ($1, $2, $3, $4, $5) RETURNING ${champs}`,
-          [auteurId, auteurRole, sujet, description, categorie],
+          `INSERT INTO reclamations (auteur_id, auteur_role, sujet, description, categorie, priorite, concerne)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${champs}`,
+          [auteurId, auteurRole, sujet, description, categorie, priorite, concerne],
         );
         const creee = reclamation(rows[0]);
         const h = await client.query(
@@ -69,7 +71,69 @@ export function creerDepotReclamations(pool) {
          FROM reclamations_historique WHERE reclamation_id = $1 ORDER BY cree_le, id`,
         [id],
       );
-      return { ...reclamation(rows[0]), historique: h.rows.map((l) => ({ ...l, auteurId: Number(l.auteurId) })) };
+      const p = await pool.query(
+        'SELECT id, nom, type, taille FROM reclamations_pieces WHERE reclamation_id = $1 ORDER BY id', [id],
+      );
+      return { ...reclamation(rows[0]), historique: h.rows.map((l) => ({ ...l, auteurId: Number(l.auteurId) })),
+        pieces: p.rows.map((l) => ({ ...l, id: Number(l.id) })) };
+    },
+
+    /** Modification par l'auteur, tant que l'administrateur n'a pas pris la réclamation en charge. */
+    async modifier(id, { sujet, description, categorie, priorite, concerne }) {
+      const { rows } = await pool.query(
+        `UPDATE reclamations SET sujet = $2, description = $3, categorie = $4, priorite = $5, concerne = $6,
+                maj_le = CURRENT_TIMESTAMP
+         WHERE id = $1 AND statut = 'OUVERTE' RETURNING ${champs}`,
+        [id, sujet, description, categorie, priorite, concerne],
+      );
+      return rows.length ? reclamation(rows[0]) : null;
+    },
+
+    async annuler(id, auteurId) {
+      return enTransaction(async (client) => {
+        const { rows } = await client.query('SELECT statut FROM reclamations WHERE id = $1 FOR UPDATE', [id]);
+        const ancien = rows[0]?.statut;
+        if (!['OUVERTE', 'EN_COURS'].includes(ancien)) return null;
+        const maj = await client.query(
+          `UPDATE reclamations SET statut = 'ANNULEE', maj_le = CURRENT_TIMESTAMP WHERE id = $1 RETURNING ${champs}`,
+          [id],
+        );
+        const h = await client.query(
+          `INSERT INTO reclamations_historique (reclamation_id, ancien_statut, nouveau_statut, auteur_id)
+           VALUES ($1, $2, 'ANNULEE', $3) RETURNING id`,
+          [id, ancien, auteurId],
+        );
+        return { ...reclamation(maj.rows[0]), evenementId: Number(h.rows[0].id) };
+      });
+    },
+
+    /** `null` si la réclamation porte déjà le nombre maximal de pièces. */
+    async ajouterPiece(id, { nom, type, contenu }) {
+      return enTransaction(async (client) => {
+        await client.query('SELECT 1 FROM reclamations WHERE id = $1 FOR UPDATE', [id]);
+        const n = await client.query('SELECT COUNT(*) AS n FROM reclamations_pieces WHERE reclamation_id = $1', [id]);
+        if (Number(n.rows[0].n) >= MAX_PIECES) return null;
+        const { rows } = await client.query(
+          `INSERT INTO reclamations_pieces (reclamation_id, nom, type, taille, contenu)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id, nom, type, taille`,
+          [id, nom, type, contenu.length, contenu],
+        );
+        return { ...rows[0], id: Number(rows[0].id) };
+      });
+    },
+
+    async trouverPiece(id, pieceId) {
+      const { rows } = await pool.query(
+        'SELECT nom, type, contenu FROM reclamations_pieces WHERE reclamation_id = $1 AND id = $2', [id, pieceId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async supprimerPiece(id, pieceId) {
+      const { rowCount } = await pool.query(
+        'DELETE FROM reclamations_pieces WHERE reclamation_id = $1 AND id = $2', [id, pieceId],
+      );
+      return rowCount > 0;
     },
 
     /**

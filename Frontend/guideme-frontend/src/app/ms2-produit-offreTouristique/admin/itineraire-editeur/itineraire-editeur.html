@@ -1,0 +1,157 @@
+<label class="case">
+  <input type="checkbox" [ngModel]="p().afficherItineraire !== false" (ngModelChange)="p().afficherItineraire = $event" name="afficher" />
+  <span><b>Afficher l’itinéraire aux clients</b><small>Si cette case est décochée, le programme et sa carte sont cachés aux touristes. Vos étapes restent enregistrées.</small></span>
+</label>
+
+<h3 class="titre">Itinéraire jour par jour</h3>
+<p class="aide">Dans chaque jour, ajoutez vos segments : transfert, visite, repas, pause… Les durées sont facultatives.</p>
+
+@if (sansPoint || bilan()) {
+  <div class="placer">
+    <span role="status">{{ bilan() || sansPoint + (sansPoint > 1 ? ' segments ne sont pas' : ' segment n’est pas') + ' sur la carte des touristes.' }}</span>
+    @if (sansPoint) { <button type="button" class="btn blue" [disabled]="placement() || !!brouillon" (click)="placerTout()">{{ placement() ? 'Placement en cours…' : 'Placer les segments sur la carte' }}</button> }
+  </div>
+}
+
+@for (j of jours; track j) {
+  <article class="jour">
+    <header>
+      <b>Jour {{ j }}</b>
+      <input class="input" [ngModel]="titreJour(j)" (ngModelChange)="nommerJour(j, $event)" [name]="'titre-jour-' + j" maxlength="200"
+        placeholder="Ex : Tunis – El Jem – Matmata – Douz" [attr.aria-label]="'Titre du jour ' + j" />
+      <button type="button" class="btn sm icon" [disabled]="j === 1" (click)="deplacerJour(j, -1)" [attr.aria-label]="'Monter le jour ' + j"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
+      <button type="button" class="btn sm icon" [disabled]="j === jours.length" (click)="deplacerJour(j, 1)" [attr.aria-label]="'Descendre le jour ' + j"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
+      @if (jours.length > 1 && !etapes(j).length) {
+        <button type="button" class="btn sm icon danger" (click)="retirerJour(j)" [attr.aria-label]="'Retirer le jour ' + j"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+      }
+    </header>
+
+    <ol [style.--jour]="couleur(j)">
+      <li class="borne">
+        <b>{{ j === 1 ? 'Départ :' : 'Début du jour ' + j }}</b>
+        @if (j === 1) { <span>{{ p().typeDepart === 'PRISE_EN_CHARGE' ? 'Prise en charge des clients' : p().pointRendezVous || p().lieuDepart || 'À préciser dans « Lieu de rendez-vous »' }}</span> }
+      </li>
+
+      @for (e of etapes(j); track e; let first = $first; let last = $last) {
+        <li class="segment">
+          <span class="rond"><svg viewBox="0 0 24 24"><path [attr.d]="icone(e)" /></svg></span>
+          @if (origine === e) {
+            <ng-container [ngTemplateOutlet]="saisie" />
+          } @else {
+            <div class="resume">
+              <div>
+                <b>{{ titre(e) }}</b>
+                <small>
+                  @if (e.type) { {{ typeLabel(e) }} · } {{ e.lieu }}
+                  @if (e.heureDebut) { · {{ e.heureDebut }} }
+                  @if (duree(e)) { · {{ minutesLabel(duree(e)) }} }
+                  @if (e.distanceKm) { · {{ e.distanceKm }} km }
+                </small>
+                @if (e.tempsFort || e.optionnelle || e.latitude != null) {
+                  <small class="marques">
+                    @if (e.tempsFort) { <span>★ Temps fort</span> } @if (e.optionnelle) { <span>En option</span> } @if (e.latitude != null) { <span>Placé sur la carte</span> }
+                  </small>
+                }
+                @if (e.description) { <p>{{ e.description }}</p> }
+              </div>
+              <div class="actions">
+                <button type="button" class="btn sm" (click)="modifier(e)">Modifier</button>
+                <button type="button" class="btn sm icon" [disabled]="first" (click)="deplacer(e, -1)" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
+                <button type="button" class="btn sm icon" [disabled]="last" (click)="deplacer(e, 1)" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
+                <button type="button" class="btn sm icon danger" (click)="supprimer(e)" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+
+      <li class="ajout">
+        @if (brouillon && !origine && brouillon.numeroJour === j) {
+          <ng-container [ngTemplateOutlet]="saisie" />
+        } @else {
+          @if (!etapes(j).length) {
+            <p class="vide">Aucun segment pour l’instant. Un segment est une partie du circuit : un transfert, une visite, une pause, un repas. Ajoutez le premier, celui qui suit le départ.</p>
+          }
+          <button type="button" class="btn primary" (click)="nouveau(j)">Ajouter un segment d’itinéraire</button>
+        }
+      </li>
+
+      <li class="borne">
+        <b>{{ j === jours.length ? 'Arrivée :' : 'Fin du jour ' + j }}</b>
+        @if (j === jours.length) { <span>{{ p().lieuArrivee || p().lieuDepart || 'À préciser dans « Lieu de rendez-vous »' }}</span> }
+        @if (total(j)) { <small>{{ minutesLabel(total(j)) }} prévues ce jour-là</small> }
+      </li>
+    </ol>
+  </article>
+}
+
+<div class="pied">
+  <span>{{ jours.length }} jour{{ jours.length > 1 ? 's' : '' }} de programme, soit la durée du circuit.</span>
+  <button type="button" class="btn primary" (click)="ajouterJour()">+ Ajouter un jour de programme</button>
+</div>
+
+<ng-template #saisie>
+  @if (brouillon; as b) {
+    <div class="saisie">
+      <h4>{{ origine ? 'Modifier le segment' : 'Nouveau segment' }}</h4>
+      <div class="types" role="group" aria-label="Type de segment">
+        @for (t of types; track t.cle) {
+          <button type="button" [class.on]="b.type === t.cle" [attr.aria-pressed]="b.type === t.cle" (click)="b.type = t.cle"><svg viewBox="0 0 24 24"><path [attr.d]="t.icone" /></svg>{{ t.label }}</button>
+        }
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="seg-titre">Titre</label>
+          <input id="seg-titre" class="input" [(ngModel)]="b.titre" name="seg-titre" maxlength="200" placeholder="Ex : Balade en dromadaire au coucher du soleil" />
+        </div>
+        <div class="field">
+          <label for="seg-lieu">Lieu <em>*</em></label>
+          <div class="avec-carte">
+            <input id="seg-lieu" class="input" [(ngModel)]="b.lieu" name="seg-lieu" maxlength="200" placeholder="Ex : Dunes de Douz" />
+            <button type="button" class="btn" (click)="choixLieu.set(true)">Choisir sur la carte</button>
+          </div>
+        </div>
+        <div class="field c4">
+          <label for="seg-debut">Heure de début</label>
+          <input id="seg-debut" class="input" type="time" [(ngModel)]="b.heureDebut" name="seg-debut" />
+        </div>
+        <div class="field c4">
+          <span class="lbl">{{ b.type === 'TRANSFERT' ? 'Durée du trajet' : 'Temps sur place' }}</span>
+          <div class="duree">
+            <div class="suffix"><input class="input" type="number" min="0" max="23" [ngModel]="heures" (ngModelChange)="regler($event, minutes)" name="seg-h" aria-label="Heures" /><span>h</span></div>
+            <div class="suffix"><input class="input" type="number" min="0" max="59" step="5" [ngModel]="minutes" (ngModelChange)="regler(heures, $event)" name="seg-m" aria-label="Minutes" /><span>min</span></div>
+          </div>
+        </div>
+        <div class="field c4">
+          <label for="seg-km">Distance</label>
+          <div class="suffix"><input id="seg-km" class="input" type="number" min="0" [(ngModel)]="b.distanceKm" name="seg-km" /><span>km</span></div>
+        </div>
+        <div class="field">
+          <label class="case"><input type="checkbox" [(ngModel)]="b.tempsFort" name="seg-fort" /><span><b>Temps fort</b><small>Mis en avant avec une étoile dans le programme.</small></span></label>
+          <label class="case"><input type="checkbox" [(ngModel)]="b.optionnelle" name="seg-option" /><span><b>En option</b><small>Le client peut choisir de ne pas y participer.</small></span></label>
+        </div>
+        <div class="field">
+          <label for="seg-desc">Description</label>
+          <textarea id="seg-desc" class="input" [(ngModel)]="b.description" name="seg-desc" maxlength="1000" placeholder="Ce que les voyageurs y font"></textarea>
+        </div>
+        <div class="field">
+          <span class="lbl">Photo</span>
+          <app-photo-champ [(url)]="b.imageUrl" />
+        </div>
+        @if (b.latitude != null) {
+          <div class="field">
+            <span class="lbl">Position sur la carte</span>
+            <app-carte-lieux [points]="points" />
+            <div><button type="button" class="btn sm" (click)="retirerPoint()">Retirer le point</button></div>
+          </div>
+        }
+      </div>
+      @if (erreur(); as message) { <p class="erreur" role="alert">{{ message }}</p> }
+      <div class="fin">
+        <button type="button" class="btn" (click)="fermer()">Annuler</button>
+        <button type="button" class="btn primary" (click)="valider()">{{ origine ? 'Valider le segment' : 'Ajouter ce segment' }}</button>
+      </div>
+    </div>
+    @if (choixLieu()) { <app-lieu-carte titre="Choisir le lieu du segment" [depart]="{ nom: b.lieu, latitude: b.latitude, longitude: b.longitude }" (fermer)="lieuChoisi($event)" /> }
+  }
+</ng-template>

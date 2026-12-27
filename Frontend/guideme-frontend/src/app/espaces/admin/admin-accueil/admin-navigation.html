@@ -43,10 +43,7 @@
 </header>
 <aside class="side" [class.open]="menuOpen()" (keydown.escape)="menuOpen.set(false)">
   <a routerLink="/" class="brand"
-    ><span class="pin"
-      ><svg viewBox="0 0 24 24">
-        <path d="M4 11l6 1 7-8 2 1-5 9 2 6-2 1-4-6-6-2z" fill="white" stroke="none" /></svg></span
-    ><span><b>Guidini</b><small>Administration</small></span></a
+    ><span><img class="logo-guidini" src="/logo-guidini-clair.svg" alt="Guidini" width="167" height="62" /><small>Administration</small></span></a
   >
   <nav aria-label="Administration">
     @for (n of nav(); track n.label) {

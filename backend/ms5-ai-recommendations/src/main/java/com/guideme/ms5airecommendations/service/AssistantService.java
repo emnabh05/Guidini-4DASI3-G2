@@ -91,6 +91,11 @@ public class AssistantService {
     }
 
     public ReponseAssistant repondre(DemandeAssistant demande) {
+        // Salutations et questions sur la plateforme : reponse immediate, sans catalogue ni modele.
+        var aide = AideGuidini.repondre(demande.message());
+        if (aide.isPresent()) {
+            return new ReponseAssistant(Source.GUIDE, aide.get(), List.of());
+        }
         int limite = demande.limite() == null ? LIMITE_PAR_DEFAUT : demande.limite();
         BigDecimal budget = budget(demande.message());
         List<ProduitDto> candidats = catalogue().stream()

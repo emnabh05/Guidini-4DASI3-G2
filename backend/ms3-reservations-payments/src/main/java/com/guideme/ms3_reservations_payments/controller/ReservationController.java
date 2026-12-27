@@ -42,6 +42,12 @@ public class ReservationController {
         return reservationService.getReservationsClient(idClient);
     }
 
+    @GetMapping("/prestataire")
+    @PreAuthorize("hasRole('PRESTATAIRE')")
+    public List<ReservationResponse> parPrestataire() {
+        return reservationService.getReservationsPrestataire(KeycloakSecurity.idMetier());
+    }
+
     @GetMapping("/disponibilite")
     public DisponibiliteResponse disponibilite(
             @RequestParam TypeReservation typeReservation,

@@ -1,0 +1,36 @@
+<div class="page large">
+  <nav class="fil">
+    @if (admin) { <a routerLink="/admin/reclamations">Réclamations</a> › <b>Conflits</b> }
+    @else { <a [routerLink]="base">Accueil</a> › <b>Mes conflits</b> }
+  </nav>
+  <h1>{{ admin ? 'Conflits' : 'Mes conflits' }}</h1>
+  <p class="intro">{{ admin ? 'Arbitrez les désaccords entre voyageurs et prestataires.' : 'Échangez avec l’autre partie et suivez la médiation.' }}</p>
+
+  @if (admin) {
+    <div class="onglets" role="tablist">
+      @for (f of filtres; track f[0]) {
+        <button type="button" role="tab" [attr.aria-selected]="filtre() === f[0]" (click)="filtrer(f[0])">{{ f[1] }}</button>
+      }
+    </div>
+  } @else {
+    <div class="barre"><a class="principal" routerLink="nouveau">＋ Ouvrir un conflit</a></div>
+  }
+
+  @if (erreur()) {
+    <div class="etat" role="alert"><p>{{ erreur() }}</p>
+      <button type="button" class="secondaire" (click)="charger()">Réessayer</button></div>
+  } @else if (!liste().length) {
+    <p class="etat">{{ chargement() ? 'Chargement…' : 'Aucun conflit.' }}</p>
+  }
+  @for (c of liste(); track c.id) {
+    <a class="carte ligne" [routerLink]="[c.id]">
+      <span class="texte"><b>{{ c.objet }}</b>
+        <small>{{ types[c.type] }} · {{ c.creeLe | date: 'dd/MM/yyyy' }}</small></span>
+      <span class="statut" [attr.data-statut]="c.statut">{{ statuts[c.statut] }}</span>
+      <span class="chevron" aria-hidden="true">›</span>
+    </a>
+  }
+  @if (encore() && !erreur()) {
+    <button type="button" class="secondaire plus" [disabled]="chargement()" (click)="suite()">Voir plus</button>
+  }
+</div>

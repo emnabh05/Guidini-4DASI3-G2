@@ -9,6 +9,8 @@ public record DisponibiliteResponse(
         Long idActivite,
         Long idOffre,
         BigDecimal prixUnitaire,
+        BigDecimal prixEnfant,
+        java.time.LocalDate datePrevue,
         long capaciteTotale,
         long placesReservees,
         long placesDisponibles

@@ -40,6 +40,7 @@ b { font-weight: 700; }
 .user { left: 1155px; top: 13px; height: 46px; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: #0b2a6f; text-align: left;
   img { width: 43px; height: 43px; border-radius: 50%; } span { display: flex; flex-direction: column; line-height: 1.1; b { font-size: 17px; } small { font-size: 12.8px; font-weight: 500; margin-top: 2px; white-space: nowrap; } } svg { margin-left: 8px; } }
 .menu { left: 1163px; top: 64px; width: 200px; padding: 8px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(11,42,111,.18); border: 1px solid #e8edf6; z-index: 60; }
+.profil-l { box-sizing: border-box; width: 100%; position: static; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 8px; color: #0b2a6f; font-size: 15px; font-weight: 600; svg { width: 20px; height: 20px; } &:hover { background: #f3f6fc; } }
 .logout { width: 100%; position: static; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; border-radius: 8px; background: none; color: #d93025; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   svg { width: 20px; height: 20px; } &:hover { background: #fdecea; } }
 
@@ -141,3 +142,5 @@ b { font-weight: 600; }
 .acc { h2 { font-size: 18px; } .tile { font-size: 14px; font-weight: 400; box-shadow: none; background: #f8faff;
   svg { width: 30px; height: 30px; margin-bottom: 4px; } &.primary { background: #1366dd; box-shadow: none; } } }
 .val .vide { position: absolute; left: 61px; top: 75px; margin: 0; font-size: 13.5px; color: #6b778f; }
+.avatar-photo { border-radius: 50%; object-fit: cover; }
+.profil-lien { text-decoration: none; display: flex; align-items: center; gap: 8px; }

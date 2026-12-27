@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TouristeNav } from './touriste-nav';
 import { Session } from '../../ms1-users/session';
 import { Ligne, Recommandations } from '../../ms5-ai-recommendations/recommandations';
+import { Favoris } from '../../ms2-produit-offreTouristique/visiteur/favoris/favoris.service';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
 import { Carte, THEMES, aTheme, cartesPubliques, correspond } from '../../ms2-produit-offreTouristique/visiteur/catalogue-public';
 
@@ -26,7 +27,7 @@ export class Touriste {
 
   destination = '';
   activeCat = signal<string | null>(null);
-  favorites = signal<Set<string>>(new Set());
+  readonly favoris = inject(Favoris);
 
   categories: { label: string; color: string; paths: string[] }[] = [
     { label: 'Culture', color: '#4b5d7a', paths: ['M3 9l9-6 9 6', 'M5 9v9M9 9v9M15 9v9M19 9v9', 'M3 21h18'] },
@@ -100,8 +101,7 @@ export class Touriste {
   }
 
   aimer(c: Carte) {
-    const ajout = !this.favorites().has(c.titre);
-    this.toggleFav(c.titre);
+    const ajout = this.favoris.basculer(c.id);
     const id = this.idTouriste();
     if (ajout && id !== null) this.recommandations.noter(id, 'JAIME', c.id);
   }
@@ -126,12 +126,6 @@ export class Touriste {
   private noterRecherche(texte: string) {
     const id = this.idTouriste();
     if (id !== null && texte.trim()) this.recommandations.rechercher(id, texte.trim());
-  }
-
-  toggleFav(title: string) {
-    const s = new Set(this.favorites());
-    s.has(title) ? s.delete(title) : s.add(title);
-    this.favorites.set(s);
   }
 
   scroll(dir: number) {

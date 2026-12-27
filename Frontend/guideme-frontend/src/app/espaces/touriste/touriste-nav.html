@@ -1,10 +1,6 @@
 <header class="top">
   <a routerLink="/touriste" class="logo">
-    <svg width="34" height="46" viewBox="0 0 40 46" aria-hidden="true">
-      <path d="M20 0C9 0 1 8 1 18c0 12 19 28 19 28s19-16 19-28C39 8 31 0 20 0z" fill="#f26a1b" />
-      <path d="M29 11l-7 7-10-3-2 2 8 4-3 6-3 .5 1 2 4-1 4 1 .5-3 4-3 3 6 2-2-3-9 6-6c1-1 0-3-2-2z" fill="#fff" transform="translate(0 1) scale(.9)" />
-    </svg>
-    <span class="brand"><b>Guidini</b><small>Explore · Réservez · Vivez la Tunisie</small></span>
+    <img class="logo-guidini" src="/logo-guidini.svg" alt="Guidini" width="156" height="58" />
   </a>
 
   <nav class="links">
@@ -19,7 +15,7 @@
   </nav>
 
   <div class="right">
-    <a href="#" class="mini fav-l">
+    <a routerLink="/touriste/favoris" class="mini fav-l">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z" /></svg>
       Mes favoris
     </a>
@@ -35,6 +31,12 @@
     </button>
 @if (menuOpen()) {
   <div class="menu um" role="menu">
+    <a routerLink="/touriste/profil" class="profil-l" role="menuitem" (click)="menuOpen.set(false)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg>Mon profil
+    </a>
+    <a routerLink="/touriste/reclamations" class="profil-l" role="menuitem" (click)="menuOpen.set(false)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z" /><path d="M12 8v4M12 15h.01" /></svg>Mes réclamations
+    </a>
     <button type="button" class="logout" role="menuitem" (click)="mesInterets()">✨ Mes intérêts</button>
     <button type="button" class="logout" role="menuitem" (click)="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" /></svg>Déconnexion</button>
   </div>

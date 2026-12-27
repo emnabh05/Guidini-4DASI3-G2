@@ -7,7 +7,7 @@ import { TouristeNav } from './touriste-nav';
   selector: 'app-touriste-shell',
   imports: [RouterOutlet, TouristeNav],
   template: `<div [style.zoom]="zoom()"><app-touriste-nav /></div><router-outlet />`,
-  styles: `:host { display: block; min-height: 100vh; background: #f8faff; overflow-x: hidden; }
+  styles: `:host { display: block; min-height: 100vh; background: #f8faff; overflow-x: clip; }
     /* Les pages réservent 68 px pour la navbar publique fixe, absente ici. */
     :host ::ng-deep router-outlet + * { padding-top: 0; }`,
 })

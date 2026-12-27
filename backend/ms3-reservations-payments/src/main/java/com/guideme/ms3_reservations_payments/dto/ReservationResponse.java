@@ -4,6 +4,8 @@ import com.guideme.ms3_reservations_payments.entity.Reservation;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
 import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
+import com.guideme.ms3_reservations_payments.enums.ModePaiement;
+import com.guideme.ms3_reservations_payments.entity.Paiement;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -17,21 +19,26 @@ public record ReservationResponse(
         Long idActivite,
         Long idOffre,
         Integer nombrePlaces,
+        Integer nombreAdultes,
+        Integer nombreEnfants,
         List<String> participants,
         BigDecimal montantTotal,
         LocalDateTime dateReservation,
         LocalDateTime dateExperience,
+        LocalDateTime dateExpiration,
         StatutReservation statut,
         LocalDateTime dateAnnulation,
         String motifAnnulation,
-        StatutPaiement statutPaiement
+        StatutPaiement statutPaiement,
+        ModePaiement modePaiement
 ) {
-    public static ReservationResponse from(Reservation r, StatutPaiement paiement) {
+    public static ReservationResponse from(Reservation r, Paiement paiement) {
         return new ReservationResponse(
                 r.getIdReservation(), r.getNumeroReservation(), r.getIdClient(), r.getTypeReservation(),
                 r.getIdActivite(), r.getIdOffre(), r.getNombrePlaces(),
-                List.copyOf(r.getParticipants()), r.getMontantTotal(),
-                r.getDateReservation(), r.getDateExperience(), r.getStatut(),
-                r.getDateAnnulation(), r.getMotifAnnulation(), paiement);
+                r.getNombreAdultes(), r.getNombreEnfants(), List.copyOf(r.getParticipants()), r.getMontantTotal(),
+                r.getDateReservation(), r.getDateExperience(), r.getDateExpiration(), r.getStatut(),
+                r.getDateAnnulation(), r.getMotifAnnulation(),
+                paiement == null ? null : paiement.getStatut(), paiement == null ? null : paiement.getMode());
     }
 }

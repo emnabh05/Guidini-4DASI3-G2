@@ -1,5 +1,5 @@
 :host { display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff; padding: 34px 20px 36px;
-  background: url('/img/eljem.jpg') center 45% / cover; }
+  background: linear-gradient(rgba(6,16,40,.25), rgba(6,16,40,.35)), url('/img/amphitheatre-el-jem.jpg') center 52% / cover; }
 svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .pastille { display: inline-flex; align-items: center; gap: 10px; padding: 7px 22px; border-radius: 999px; border: 1.5px solid var(--orange); background: rgba(40,20,30,.45); font-weight: 600; font-size: 13.5px;
