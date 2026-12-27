@@ -12,3 +12,7 @@ th { background: #f5f7fb; color: #0b2a6f; font-size: 13px; }
 .details td { background: #fafbfe; }
 .alerte { background: #fff4e5; color: #8a4b00; padding: 10px 14px; border-radius: 10px; }
 .alerte.erreur { background: #fdecec; color: #a12020; }
+.actions { white-space: nowrap; }
+.actions button { padding: 6px 12px; border-radius: 8px; border: 0; cursor: pointer; font: inherit; font-size: 13px; margin-right: 6px; }
+.actions .ok { background: #16a34a; color: #fff; }
+.actions .ko { background: #fff; color: #b91c1c; border: 1px solid #fca5a5; }
