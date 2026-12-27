@@ -1,0 +1,10 @@
+.carte { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #fff; border: 1px solid #f4b073; font-size: .86rem;
+  color: var(--sand-text); }
+label { display: grid; gap: 4px; font-size: .78rem; font-weight: 600; }
+input, select, textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid #cfd6e6; border-radius: 9px; font: inherit;
+  font-size: .86rem; font-weight: 400; color: #1f2a44; background: #fff; }
+textarea { resize: vertical; }
+.bouton { display: block; text-align: center; border: 0; border-radius: 10px; padding: 10px 14px; background: var(--orange);
+  color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.bouton:disabled { opacity: .5; cursor: not-allowed; }
+.erreur { color: #b42318; }
