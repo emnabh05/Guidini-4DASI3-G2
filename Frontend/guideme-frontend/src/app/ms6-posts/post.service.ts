@@ -48,6 +48,12 @@ export class PostService {
     return this.http.post<Post>(`${MS6_API}/posts`, req);
   }
 
+  uploadImage(file: File): Observable<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${MS6_API}/posts/images`, formData);
+  }
+
   modifierPost(id: number, req: PostUpdateRequest): Observable<Post> {
     return this.http.put<Post>(`${MS6_API}/posts/${id}`, req);
   }
@@ -58,6 +64,14 @@ export class PostService {
 
   supprimerPost(id: number): Observable<void> {
     return this.http.delete<void>(`${MS6_API}/posts/${id}`);
+  }
+
+  likerPost(id: number): Observable<Post> {
+    return this.http.post<Post>(`${MS6_API}/posts/${id}/like`, {});
+  }
+
+  retirerLike(id: number): Observable<Post> {
+    return this.http.delete<Post>(`${MS6_API}/posts/${id}/like`);
   }
 
   // ---------- commentaires ----------

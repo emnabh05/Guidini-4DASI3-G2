@@ -107,11 +107,47 @@ export class Communaute implements OnInit {
   // création
   nouveau = { titre: '', contenu: '', imageUrl: '', brouillon: false };
   envoiPost = signal(false);
+  uploadEnCours = signal(false);
   composerOuvert = signal(false);
 
   // édition d'un post
   enEdition = signal<number | null>(null);
   edition = { titre: '', contenu: '', imageUrl: '' };
+
+  selectionnerImage(event: Event, cible: 'create' | 'edit') {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.erreur.set('Veuillez sélectionner un fichier image.');
+      return;
+    }
+    this.erreur.set('');
+    this.uploadEnCours.set(true);
+    this.api.uploadImage(file).subscribe({
+      next: ({ url }) => {
+        if (cible === 'create') {
+          this.nouveau.imageUrl = url;
+        } else {
+          this.edition.imageUrl = url;
+        }
+        this.uploadEnCours.set(false);
+      },
+      error: (e) => {
+        this.uploadEnCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  retirerImage(cible: 'create' | 'edit') {
+    if (cible === 'create') {
+      this.nouveau.imageUrl = '';
+    } else {
+      this.edition.imageUrl = '';
+    }
+  }
 
   // commentaires, par post
   ouverts = signal<Set<number>>(new Set());
@@ -120,6 +156,50 @@ export class Communaute implements OnInit {
   reponseA = signal<Record<number, Commentaire | null>>({});
   commentaireEdite = signal<number | null>(null);
   texteEdite = '';
+
+  // likes (indicateur local persisté par navigateur + compteur global serveur)
+  likesLocal = signal<Set<number>>(this.chargerLikesLocaux());
+
+  private chargerLikesLocaux(): Set<number> {
+    try {
+      const brut = localStorage.getItem('guidini_post_likes');
+      const ids = brut ? JSON.parse(brut) : [];
+      return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'number') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  private sauvegarderLikesLocaux(ids: Set<number>) {
+    try {
+      localStorage.setItem('guidini_post_likes', JSON.stringify([...ids]));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  estAime(idPost: number): boolean {
+    return this.likesLocal().has(idPost);
+  }
+
+  basculerLike(p: Post) {
+    const dejaAime = this.estAime(p.idPost);
+    const req = dejaAime ? this.api.retirerLike(p.idPost) : this.api.likerPost(p.idPost);
+    req.subscribe({
+      next: (maj) => {
+        this.remplacer(maj);
+        const suivants = new Set(this.likesLocal());
+        if (dejaAime) {
+          suivants.delete(p.idPost);
+        } else {
+          suivants.add(p.idPost);
+        }
+        this.likesLocal.set(suivants);
+        this.sauvegarderLikesLocaux(suivants);
+      },
+      error: (e) => this.erreur.set(messageErreur(e)),
+    });
+  }
 
   ngOnInit() {
     this.synchroniserProfilCourant();
