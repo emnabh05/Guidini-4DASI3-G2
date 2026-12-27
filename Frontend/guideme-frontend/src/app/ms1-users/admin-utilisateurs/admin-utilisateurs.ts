@@ -1,9 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
+import { DatePipe, DecimalPipe } from '@angular/common';
 
 const API = 'http://localhost:8080/api';
 
@@ -11,7 +11,7 @@ interface Compte {
   idUtilisateur: number; nom: string; prenom: string; email: string | null;
   telephone: string | null; role: string; statut: string; dateCreation: string | null;
 }
-interface Detail { chargement: boolean; profil: any; docs: any[]; photo: string | null }
+interface Detail { chargement: boolean; profil: any; docs: any[]; photo: string | null; reservations: any[] | null }
 
 const ROLES: Record<string, string> = {
   TOURISTE: 'Touriste', PRESTATAIRE: 'Prestataire', GUIDE: 'Guide', CHAUFFEUR: 'Chauffeur', ADMIN: 'Administrateur',
@@ -22,7 +22,7 @@ const STATUTS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin-utilisateurs',
-  imports: [DatePipe],
+    imports: [DatePipe, DecimalPipe],
   template: `
     <div class="page-head">
       <div>
@@ -129,6 +129,21 @@ const STATUTS: Record<string, string> = {
                                 <small>{{ libelleRole(u.role) }}</small>
                               </div>
                             </div>
+                            <div class="activite">
+  <h3>Activité</h3>
+  @if (d.reservations === null) {
+    <p class="muted">Service réservations indisponible.</p>
+  } @else {
+    @for (r of d.reservations; track r.idReservation) {
+      <p>
+        <span>{{ r.dateReservation | date: 'dd/MM/yyyy' }}</span>
+        {{ nettoyer(r.typeReservation) }} · {{ r.montantTotal | number: '1.2-2' }} DT · {{ nettoyer(r.statut) }}
+      </p>
+    } @empty {
+      <p class="muted">{{ u.role === 'TOURISTE' ? 'Aucune réservation.' : 'Pas d’historique de réservation pour ce rôle.' }}</p>
+    }
+  }
+</div>
                             <div>
                               <h3>Profil</h3>
                               @for (l of lignesProfil(u.role, d.profil); track l[0]) {
@@ -184,7 +199,8 @@ const STATUTS: Record<string, string> = {
     .badge.EN_ATTENTE_VALIDATION { background: #fff1df; color: #c4670b; }
     .badge.SUSPENDU, .badge.DESACTIVE { background: #fde4e2; color: #c8322a; }
     tr.detail td { background: #fafcff; }
-    .detail-grid { display: grid; grid-template-columns: 220px 1fr 1fr; gap: 24px; padding: 6px 4px; }
+.detail-grid { display: grid; grid-template-columns: 220px 1fr 1fr 1.4fr; gap: 24px; padding: 6px 4px; }
+.activite p span { min-width: 80px; }
     .detail-id { display: flex; align-items: center; gap: 12px; }
     .detail-id small { display: block; color: var(--muted); }
     h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 8px; }
@@ -270,8 +286,7 @@ export class AdminUtilisateurs implements OnInit {
   voirDetail(u: Compte) {
     if (this.ouvert() === u.idUtilisateur) { this.ouvert.set(null); return; }
     this.ouvert.set(u.idUtilisateur);
-    this.detail.set({ chargement: true, profil: null, docs: [], photo: null });
-    const id = u.idUtilisateur;
+this.detail.set({ chargement: true, profil: null, docs: [], photo: null, reservations: [] });    const id = u.idUtilisateur;
     const urlProfil = u.role === 'TOURISTE' ? `${API}/utilisateurs/${id}/profil-touriste`
       : u.role === 'PRESTATAIRE' ? `${API}/utilisateurs/${id}/prestataire`
         : u.role === 'GUIDE' || u.role === 'CHAUFFEUR' ? `${API}/utilisateurs/${id}/profil-professionnel` : null;
@@ -282,9 +297,11 @@ export class AdminUtilisateurs implements OnInit {
         ? this.http.get<any[]>(`${API}/documents/mes-documents`, { params: { idUtilisateur: id } }).pipe(catchError(() => of([])))
         : of([] as any[]),
       photo: this.http.get<{ photo: string | null }>(`${API}/utilisateurs/${id}/photo`).pipe(catchError(() => of({ photo: null }))),
+      reservations: u.role === 'TOURISTE'
+        ? this.http.get<any[]>(`${API}/reservations/client/${id}`).pipe(catchError(() => of(null)))
+        : of([] as any[]),
     }).subscribe((r) => {
-      if (this.ouvert() === id) this.detail.set({ chargement: false, profil: r.profil, docs: r.docs, photo: r.photo.photo });
-    });
+if (this.ouvert() === id) this.detail.set({ chargement: false, profil: r.profil, docs: r.docs, photo: r.photo.photo, reservations: r.reservations });    });
   }
 
   lignesProfil(role: string, p: any): [string, string][] {
