@@ -741,3 +741,37 @@ textarea {
     display: none;
   }
 }
+
+.photo-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lien.like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #e1e8f5;
+  background: #fbfcfe;
+  transition: .2s;
+
+  .like-count {
+    font-weight: 700;
+  }
+
+  &:hover {
+    border-color: #f3b5c4;
+    background: #fff5f7;
+    color: #c62857;
+  }
+
+  &.liked {
+    border-color: #f08da6;
+    background: #ffe9ef;
+    color: #c62857;
+  }
+}

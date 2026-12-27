@@ -39,8 +39,10 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health/**", "/actuator/info", "/error", "/swagger-ui/**",
                         "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
-                // Lecture publique (un jeton fourni mais invalide est refuse) ; ecriture reservee aux comptes connectes
+                // Lecture publique (un jeton fourni mais invalide est refuse) ; likes ouverts a tous
                 .requestMatchers(HttpMethod.GET, "/api/posts", "/api/posts/**", "/api/commentaires/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/posts/*/like").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/posts/*/like").permitAll()
                 .anyRequest().authenticated());
         return http.build();
     }

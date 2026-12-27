@@ -143,6 +143,18 @@ public class PostService {
         return PostResponse.from(saved, auteur, nbCommentaires);
     }
 
+    /** Incrémente ou décrémente le compteur de likes d'un post (accessible à tous). */
+    @Transactional
+    public PostResponse modifierLike(Long id, int delta) {
+        Post post = trouver(id);
+        post.setNombreLikes(Math.max(0, post.getNombreLikes() + delta));
+        Post saved = postRepository.save(post);
+        AuteurInfo auteur = auteurService.resoudre(
+                saved.getIdAuteur(), saved.getAuteurNom(), saved.getAuteurPrenom(), saved.getAuteurRole());
+        long nbCommentaires = commentaireRepository.countByIdPost(saved.getIdPost());
+        return PostResponse.from(saved, auteur, nbCommentaires);
+    }
+
     /** Supprime le post et tous ses commentaires. */
     @Transactional
     public void supprimerPost(Long id, Long demandeurId, String demandeurRole) {

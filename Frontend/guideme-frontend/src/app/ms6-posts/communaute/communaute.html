@@ -92,8 +92,15 @@
       <textarea name="contenu" [(ngModel)]="nouveau.contenu" required rows="5"
         placeholder="Racontez votre expérience, un conseil, une question…" #contenu="ngModel"></textarea>
       @if (contenu.invalid && contenu.touched) { <span class="err">Le contenu est obligatoire</span> }
-      <input name="imageUrl" [(ngModel)]="nouveau.imageUrl" maxlength="255"
-        placeholder="Lien d'une image (optionnel)" />
+      <div class="photo-picker">
+        <input #fileCreate type="file" accept="image/*" hidden (change)="selectionnerImage($event, 'create')" />
+        <button type="button" class="btn ghost" [disabled]="uploadEnCours()" (click)="fileCreate.click()">
+          {{ uploadEnCours() ? 'Envoi de la photo…' : (nouveau.imageUrl ? 'Changer la photo' : '📷 Ajouter une photo') }}
+        </button>
+        @if (nouveau.imageUrl) {
+          <button type="button" class="btn ghost" (click)="retirerImage('create')">Retirer</button>
+        }
+      </div>
       @if (nouveau.imageUrl) { <img class="apercu" [src]="nouveau.imageUrl" alt="Aperçu" /> }
       <div class="actions">
         <label class="check"><input type="checkbox" name="brouillon" [(ngModel)]="nouveau.brouillon" /> Enregistrer
@@ -163,7 +170,16 @@
     <div class="edit">
       <input [(ngModel)]="edition.titre" placeholder="Titre" maxlength="255" />
       <textarea [(ngModel)]="edition.contenu" rows="5" placeholder="Contenu"></textarea>
-      <input [(ngModel)]="edition.imageUrl" placeholder="Lien d'une image (optionnel)" maxlength="255" />
+      <div class="photo-picker">
+        <input #fileEdit type="file" accept="image/*" hidden (change)="selectionnerImage($event, 'edit')" />
+        <button type="button" class="btn ghost" [disabled]="uploadEnCours()" (click)="fileEdit.click()">
+          {{ uploadEnCours() ? 'Envoi de la photo…' : (edition.imageUrl ? 'Changer la photo' : '📷 Ajouter une photo') }}
+        </button>
+        @if (edition.imageUrl) {
+          <button type="button" class="btn ghost" (click)="retirerImage('edit')">Retirer</button>
+        }
+      </div>
+      @if (edition.imageUrl) { <img class="apercu" [src]="edition.imageUrl" alt="Aperçu" /> }
       <div class="actions">
         <span class="spacer"></span>
         <button type="button" class="btn ghost" (click)="enEdition.set(null)">Annuler</button>
@@ -178,6 +194,13 @@
     }
 
     <footer>
+      <button type="button" class="lien like-btn" [class.liked]="estAime(p.idPost)"
+        [attr.aria-pressed]="estAime(p.idPost)" (click)="basculerLike(p)"
+        [title]="estAime(p.idPost) ? 'Retirer le j’aime' : 'Aimer cette publication'">
+        {{ estAime(p.idPost) ? '❤️' : '🤍' }}
+        <span class="like-count">{{ p.nombreLikes ?? 0 }}</span>
+        {{ (p.nombreLikes ?? 0) === 1 ? 'J’aime' : 'J’aimes' }}
+      </button>
       <button type="button" class="lien" (click)="basculerCommentaires(p)">
         💬 {{ ouverts().has(p.idPost) ? 'Masquer' : 'Commentaires' }}
         ({{ nbCommentaires(p) }})

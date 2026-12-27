@@ -18,6 +18,7 @@ export interface Post {
   dateModification: string | null;
   statut: StatutPost;
   nombreCommentaires: number;
+  nombreLikes: number;
 }
 
 export interface PostRequest {

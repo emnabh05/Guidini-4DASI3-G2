@@ -12,22 +12,106 @@ import com.guideme.ms6posts.service.CommentaireService;
 import com.guideme.ms6posts.service.PostService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
 
+    private static final Set<String> EXTENSIONS_IMAGE = Set.of(".png", ".jpg", ".jpeg", ".gif", ".webp");
+
     private final PostService postService;
     private final CommentaireService commentaireService;
+    private final Path uploadsDir;
 
     public PostController(PostService postService, CommentaireService commentaireService) {
+        this(postService, commentaireService, "uploads/posts");
+    }
+
+    @Autowired
+    public PostController(
+            PostService postService,
+            CommentaireService commentaireService,
+            @Value("${ms6.uploads.dir:uploads/posts}") String uploadsDir) {
         this.postService = postService;
         this.commentaireService = commentaireService;
+        this.uploadsDir = Paths.get(uploadsDir).toAbsolutePath().normalize();
+    }
+
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, String>> televerserImage(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Aucun fichier image fourni.");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le fichier doit être une image.");
+        }
+        String ext = extensionSure(file.getOriginalFilename(), contentType);
+        String nomFichier = UUID.randomUUID() + ext;
+        try {
+            Files.createDirectories(uploadsDir);
+            Path cible = uploadsDir.resolve(nomFichier).normalize();
+            Files.copy(file.getInputStream(), cible, StandardCopyOption.REPLACE_EXISTING);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(Map.of("url", "/api/posts/images/" + nomFichier));
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Impossible d'enregistrer l'image.", e);
+        }
+    }
+
+    @GetMapping("/images/{filename:.+}")
+    public ResponseEntity<Resource> lireImage(@PathVariable String filename) {
+        String nom = Paths.get(filename).getFileName().toString();
+        Path fichier = uploadsDir.resolve(nom).normalize();
+        if (!fichier.startsWith(uploadsDir) || !Files.isRegularFile(fichier)) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            Resource res = new UrlResource(fichier.toUri());
+            String mime = Files.probeContentType(fichier);
+            MediaType type = mime != null ? MediaType.parseMediaType(mime) : MediaType.APPLICATION_OCTET_STREAM;
+            return ResponseEntity.ok().contentType(type).body(res);
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    private static String extensionSure(String originalName, String contentType) {
+        if (originalName != null) {
+            int dot = originalName.lastIndexOf('.');
+            if (dot >= 0) {
+                String ext = originalName.substring(dot).toLowerCase();
+                if (EXTENSIONS_IMAGE.contains(ext)) {
+                    return ext;
+                }
+            }
+        }
+        return switch (contentType.toLowerCase()) {
+            case "image/png" -> ".png";
+            case "image/gif" -> ".gif";
+            case "image/webp" -> ".webp";
+            default -> ".jpg";
+        };
     }
 
     @PostMapping
@@ -77,6 +161,16 @@ public class PostController {
             @Valid @RequestBody StatutRequest req,
             HttpServletRequest request) {
         return postService.changerStatut(id, req.statut(), AccesUtilisateur.identifiant(request));
+    }
+
+    @PostMapping("/{id}/like")
+    public PostResponse liker(@PathVariable Long id) {
+        return postService.modifierLike(id, 1);
+    }
+
+    @DeleteMapping("/{id}/like")
+    public PostResponse retirerLike(@PathVariable Long id) {
+        return postService.modifierLike(id, -1);
     }
 
     @DeleteMapping("/{id}")

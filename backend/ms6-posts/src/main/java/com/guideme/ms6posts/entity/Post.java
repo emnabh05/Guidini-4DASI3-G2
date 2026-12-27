@@ -35,6 +35,9 @@ public class Post {
     @Enumerated(EnumType.STRING)
     private StatutPost statut;
 
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int nombreLikes = 0;
+
     // Constructors
     public Post() {
     }
@@ -127,5 +130,13 @@ public class Post {
 
     public void setStatut(StatutPost statut) {
         this.statut = statut;
+    }
+
+    public int getNombreLikes() {
+        return nombreLikes;
+    }
+
+    public void setNombreLikes(int nombreLikes) {
+        this.nombreLikes = Math.max(0, nombreLikes);
     }
 }
