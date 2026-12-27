@@ -46,3 +46,29 @@ html.sombre {
   :is([style*='background-image'], app-se-connecter .visual, app-admin-dashboard .side, app-admin-shell .adm-side, app-admin-navigation .side, app-footer .footer, app-communaute .hero, app-accueil .envie, app-accueil .promo)
     :is(img, video, [style*='background-image']) { filter: none; }
 }
+
+/* Logo Guidini : arrivee avec rebond, puis petit balancement au survol. */
+@media (prefers-reduced-motion: no-preference) {
+  img.logo-guidini, app-se-connecter img.logo {
+    animation: logo-arrivee 1.4s cubic-bezier(.22, 1, .36, 1) both;
+    transform-origin: 18% 85%;
+  }
+
+  a:hover > img.logo-guidini, img.logo-guidini:hover {
+    animation: logo-salut .8s ease-in-out;
+  }
+}
+
+@keyframes logo-arrivee {
+  0% { opacity: 0; transform: translateY(-40px) scale(.85); clip-path: inset(0 100% 0 0); }
+  35% { opacity: 1; }
+  55% { transform: translateY(6px) scale(1.04); }
+  75% { transform: translateY(-3px) scale(.99); }
+  100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes logo-salut {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-5deg) scale(1.06); }
+  65% { transform: rotate(3deg) scale(1.04); }
+}

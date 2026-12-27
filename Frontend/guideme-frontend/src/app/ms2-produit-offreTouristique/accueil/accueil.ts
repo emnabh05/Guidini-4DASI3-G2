@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogueStore } from '../admin/catalogue.store';
 import { cartesPubliques, typeLabel } from '../visiteur/catalogue-public';
+import { AvionTour } from './avion-tour';
 
 @Component({
   selector: 'app-accueil',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AvionTour],
   templateUrl: './accueil.html',
   styleUrl: './accueil.scss',
 })
