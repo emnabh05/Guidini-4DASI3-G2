@@ -74,6 +74,13 @@ export class PostService {
     return this.http.delete<Post>(`${MS6_API}/posts/${id}/like`);
   }
 
+  traduirePost(id: number, langue: 'en' | 'fr' | 'ar' | 'zh'): Observable<{ titre: string; contenu: string; langue: string }> {
+    return this.http.post<{ titre: string; contenu: string; langue: string }>(
+      `${MS6_API}/posts/${id}/traduire`,
+      { langue },
+    );
+  }
+
   // ---------- commentaires ----------
   getCommentaires(idPost: number): Observable<Commentaire[]> {
     return this.http.get<Commentaire[]>(`${MS6_API}/posts/${idPost}/commentaires`);

@@ -160,6 +160,49 @@ export class Communaute implements OnInit {
   // likes (indicateur local persisté par navigateur + compteur global serveur)
   likesLocal = signal<Set<number>>(this.chargerLikesLocaux());
 
+  // traduction IA (Groq) par post
+  readonly languesTraduction: { code: 'en' | 'fr' | 'ar' | 'zh'; label: string; drapeau: string }[] = [
+    { code: 'en', label: 'English', drapeau: '🇬🇧' },
+    { code: 'fr', label: 'Français', drapeau: '🇫🇷' },
+    { code: 'ar', label: 'العربية', drapeau: '🇹🇳' },
+    { code: 'zh', label: '中文', drapeau: '🇨🇳' },
+  ];
+  menuTraductionOuvert = signal<number | null>(null);
+  traductionEnCours = signal<number | null>(null);
+  traductions = signal<Record<number, { titre: string; contenu: string; langue: string }>>({});
+
+  basculerMenuTraduction(idPost: number) {
+    this.menuTraductionOuvert.update((actuel) => (actuel === idPost ? null : idPost));
+  }
+
+  libelleLangue(code: string): string {
+    return this.languesTraduction.find((l) => l.code === code)?.label ?? code;
+  }
+
+  traduire(p: Post, langue: 'en' | 'fr' | 'ar' | 'zh') {
+    this.menuTraductionOuvert.set(null);
+    this.traductionEnCours.set(p.idPost);
+    this.erreur.set('');
+    this.api.traduirePost(p.idPost, langue).subscribe({
+      next: (res) => {
+        this.traductions.update((map) => ({ ...map, [p.idPost]: res }));
+        this.traductionEnCours.set(null);
+      },
+      error: (e) => {
+        this.traductionEnCours.set(null);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  voirOriginal(idPost: number) {
+    this.traductions.update((map) => {
+      const copie = { ...map };
+      delete copie[idPost];
+      return copie;
+    });
+  }
+
   private chargerLikesLocaux(): Set<number> {
     try {
       const brut = localStorage.getItem('guidini_post_likes');
