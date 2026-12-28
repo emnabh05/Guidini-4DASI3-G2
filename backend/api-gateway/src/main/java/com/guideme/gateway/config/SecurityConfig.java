@@ -71,6 +71,7 @@ public class SecurityConfig {
                         // --- MS1 : routes publiques (inscription et recherche de professionnels uniquement) ---
                         .pathMatchers(HttpMethod.POST, "/api/utilisateurs").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/professionnels").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/reservations/billet/*").permitAll()
                         // --- MS1 : administration ---
                         .pathMatchers("/api/admin/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/utilisateurs").hasRole("ADMIN")

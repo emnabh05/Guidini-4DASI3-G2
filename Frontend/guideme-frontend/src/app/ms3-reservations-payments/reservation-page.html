@@ -1,83 +1,83 @@
 <main class="booking-page">
   <div class="booking-wrap">
-    <a routerLink="/touriste/catalogue" class="back-link">← Retour aux expériences</a>
-    <header class="booking-heading">
-      <span class="eyebrow">VOTRE PROCHAINE AVENTURE</span>
-      <h1>Préparez votre réservation</h1>
-      <p>Quelques informations et votre expérience sera réservée en quelques instants.</p>
-    </header>
+    @if (etape() === 1) {
+      <a routerLink="/touriste/catalogue" class="back-link">← Retour aux expériences</a>
+      <header class="booking-heading">
+        <div><span class="eyebrow">VOTRE PROCHAINE AVENTURE</span><h1>Préparez votre réservation</h1><p>Trois étapes, et ton billet est prêt.</p></div>
+        <div class="date-badge"><span aria-hidden="true">◷</span><div><b>{{ datePrevue() ? 'Date prévue' : 'Date à confirmer' }}</b><small>{{ datePrevue() ? (datePrevue() | date:'d MMMM y':'':'fr') : 'Le prestataire te la précisera' }}</small></div></div>
+      </header>
+    } @else {
+      <button class="back-link back-button" type="button" (click)="retour()">← Modifier les voyageurs</button>
+      <header class="booking-heading compact-heading"><div><span class="eyebrow">ÉTAPE 02</span><h1>Vérifie ton billet</h1><p>Voici exactement ce que tu vas recevoir.</p></div></header>
+    }
 
     <nav class="booking-steps" aria-label="Étapes de réservation">
-      <div class="progress-track"><span [style.width.%]="(etape() - 1) * 50"></span></div>
-      <div class="step" [class.active]="etape() >= 1" [class.current]="etape() === 1"><b>1</b><span>Date</span></div>
-      <div class="step" [class.active]="etape() >= 2" [class.current]="etape() === 2"><b>2</b><span>Voyageurs</span></div>
-      <div class="step" [class.active]="etape() >= 3" [class.current]="etape() === 3"><b>3</b><span>Récapitulatif</span></div>
+      <div class="step" [class.active]="true" [class.current]="etape() === 1"><b>{{ etape() > 1 ? '✓' : '1' }}</b><span>Voyageurs</span></div>
+      <div class="step-line"><span [style.width.%]="etape() === 2 ? 100 : 25"></span></div>
+      <div class="step" [class.active]="etape() === 2" [class.current]="etape() === 2"><b>2</b><span>Récapitulatif</span></div>
+      <div class="step-line"><span></span></div>
+      <div class="step"><b>3</b><span>Paiement</span></div>
     </nav>
 
     @if (chargement()) {
       <section class="panel loading" aria-live="polite"><span class="spinner"></span><p>Vérification des places disponibles…</p></section>
     } @else if (produit(); as p) {
-      <div class="booking-grid">
-        <section class="panel form-panel">
-          @if (etape() === 1) {
+      @if (etape() === 1) {
+        <div class="booking-grid traveler-grid">
+          <section class="panel form-panel">
             <span class="section-index">ÉTAPE 01</span>
-            <h2>Quand souhaitez-vous partir ?</h2>
-            @if (datePrevue(); as date) {
-              <div class="date-choice"><span class="date-icon">▦</span><div><b>Date de l’expérience</b><span>{{ date | date:'EEEE d MMMM y':'':'fr' }}</span></div><span class="selected-check">✓</span></div>
-              <p class="helper">Cette date est indiquée par le prestataire.</p>
-            } @else {
-              <div class="date-choice date-flexible"><span class="date-icon">◷</span><div><b>Date à confirmer</b><span>Le prestataire vous précisera la date de l’expérience.</span></div></div>
-              <p class="helper">Le catalogue ne fournit pas encore de date prévue pour cette expérience.</p>
-            }
-            @if (disponibilite(); as d) {
-              <div class="availability"><span class="pulse"></span>{{ d.placesDisponibles }} place(s) disponible(s)</div>
-            }
-          }
-
-          @if (etape() === 2) {
-            <span class="section-index">ÉTAPE 02</span>
             <h2>Qui participe à l’expérience ?</h2>
-            <p class="helper">Ajoute les voyageurs pour calculer le prix exact.</p>
+            <section class="seat-panel" aria-label="Disponibilité des places">
+              <div class="seat-heading"><b>Places pour cette sortie</b><span>{{ placesRestantesApresChoix() }} places après ton choix</span></div>
+              <div class="seat-row" aria-hidden="true">@for (seat of [0,1,2,3,4,5,6,7]; track seat) { <span [class.occupied]="seat < nombrePlaces()">♙</span> }</div>
+              <div class="seat-legend"><span><i class="occupied-dot"></i>Ton groupe</span><span><i></i>Libre</span></div>
+            </section>
+
             <div class="counter-row"><div><b>Adultes</b><span>13 ans et plus · {{ disponibilite()?.prixAdulte | currency:'TND':'symbol':'1.0-2' }}</span></div><div class="counter"><button type="button" aria-label="Retirer un adulte" [disabled]="adultes() <= 1" (click)="modifierNombre('adultes', -1)">−</button><strong>{{ adultes() }}</strong><button type="button" aria-label="Ajouter un adulte" [disabled]="nombrePlaces() >= (disponibilite()?.placesDisponibles ?? 0) || adultes() >= 20" (click)="modifierNombre('adultes', 1)">+</button></div></div>
             <div class="counter-row"><div><b>Enfants</b><span>Moins de 13 ans · {{ disponibilite()?.prixEnfant | currency:'TND':'symbol':'1.0-2' }}</span></div><div class="counter"><button type="button" aria-label="Retirer un enfant" [disabled]="enfants() <= 0" (click)="modifierNombre('enfants', -1)">−</button><strong>{{ enfants() }}</strong><button type="button" aria-label="Ajouter un enfant" [disabled]="nombrePlaces() >= (disponibilite()?.placesDisponibles ?? 0) || enfants() >= 20" (click)="modifierNombre('enfants', 1)">+</button></div></div>
-            <p class="availability"><span class="pulse"></span>Plus que {{ placesRestantesApresChoix() < 0 ? 0 : placesRestantesApresChoix() }} place(s) disponibles après ce choix</p>
+
             <div class="travellers"><h3>Nom complet des voyageurs</h3>
               @for (participant of participants.controls; track $index; let i = $index) {
-                <label class="field" [class.invalid]="nomInvalide(i)"><span>Voyageur {{ i + 1 }}{{ i < adultes() ? ' · adulte' : ' · enfant' }}</span><input type="text" [value]="nomVoyageur(i) || participant.value" (input)="setNom(i, $any($event.target).value)" (blur)="participant.markAsTouched()" placeholder="Prénom et nom" autocomplete="name" maxlength="50" [attr.aria-invalid]="nomInvalide(i)">@if (nomInvalide(i)) { <small class="field-error">Indique un prénom et un nom valides (2 à 50 caractères).</small> }</label>
+                <label class="field" [class.invalid]="nomInvalide(i)"><span>Voyageur {{ i + 1 }}{{ i < adultes() ? ' · adulte' : ' · enfant' }}</span><input type="text" [value]="participant.value || nomVoyageur(i)" (input)="setNom(i, $any($event.target).value)" (blur)="participant.markAsTouched()" placeholder="Prénom et nom" autocomplete="name" maxlength="50" [attr.aria-invalid]="nomInvalide(i)">@if (nomInvalide(i)) { <small class="field-error">Indique un prénom et un nom valides (2 à 50 caractères).</small> }</label>
               }
               @if (participants.hasError('participantsDupliques') && participants.touched) { <p class="error" role="alert">Chaque voyageur doit avoir un nom différent.</p> }
             </div>
-          }
+            @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
+            <div class="form-actions"><button type="button" class="primary" (click)="continuer()">Continuer · {{ total() | currency:'TND':'symbol':'1.0-2' }} →</button></div>
+          </section>
 
-          @if (etape() === 3) {
-            <span class="section-index">ÉTAPE 03</span>
-            <h2>Vérifiez votre réservation</h2>
-            <div class="summary-lines">
-              <div><span>Expérience</span><b>{{ p.titre }}</b></div>
-              <div><span>Date</span><b>{{ datePrevue() ? (datePrevue() | date:'d MMMM y':'':'fr') : 'À confirmer avec le prestataire' }}</b></div>
-              <div><span>Voyageurs</span><b>{{ adultes() }} adulte(s) · {{ enfants() }} enfant(s)</b></div>
-              <div><span>Prix adultes</span><b>{{ adultes() }} × {{ disponibilite()?.prixAdulte | currency:'TND':'symbol':'1.0-2' }}</b></div>
-              @if (enfants()) { <div><span>Prix enfants</span><b>{{ enfants() }} × {{ disponibilite()?.prixEnfant | currency:'TND':'symbol':'1.0-2' }}</b></div> }
-              <div class="summary-total"><span>Total à régler</span><b>{{ total() | currency:'TND':'symbol':'1.0-2' }}</b></div>
-            </div>
-            <p class="conditions">L’annulation avec remboursement est possible plus de 48 h avant la date de l’expérience. Si aucune date n’est indiquée, aucun remboursement ne peut être calculé automatiquement.</p>
-          }
+          <aside class="ticket-aside">
+            <div class="aside-heading"><span class="section-index">TON BILLET SE CONSTRUIT</span><small>Il se remplit à chaque étape.</small></div>
+            <article class="boarding-ticket">
+              <header><b>Guidini</b><span>E-BILLET</span></header>
+              <div class="ticket-landscape" [style.background-image]="imageUrl(p) ? 'linear-gradient(0deg,#10295715,#10295715),url(' + imageUrl(p) + ')' : null"></div>
+              <div class="boarding-copy"><h2>{{ p.titre }}</h2><div class="ticket-facts"><div><small>DATE</small><b>{{ datePrevue() ? (datePrevue() | date:'d MMM y':'':'fr') : 'À confirmer' }}</b></div><div><small>DURÉE</small><b>{{ duree(p) }}</b></div><div><small>LIEU</small><b>{{ p.destination || p.adresse || 'Tunisie' }}</b></div><div><small>VOYAGEURS</small><b>{{ nombrePlaces() }} personne(s)</b></div></div><div class="traveler-initial">{{ (nomVoyageur(0) || 'V').slice(0, 1) }}</div><div class="ticket-qr-preview"><span class="qr-placeholder" aria-hidden="true"></span><small>QR code débloqué après le paiement</small><b>{{ total() | currency:'TND':'symbol':'1.0-2' }}</b></div></div>
+            </article>
+            <div class="booking-promises"><p><span>✓</span> Annulation remboursée jusqu’à 48 h avant</p><p><span>◷</span> Tes places sont gardées 15 min au paiement</p><p><span>◇</span> Paiement simulé, aucune vraie transaction</p></div>
+          </aside>
+        </div>
+      } @else {
+        <div class="summary-grid">
+          <div class="summary-column">
+            <article class="boarding-ticket recap-ticket">
+              <div class="boarding-main"><header><b>Guidini</b><small>CARTE D’AVENTURE</small></header><div class="route-line"><div><small>Départ</small><b>{{ p.destination || p.adresse || 'TUNISIE' }}</b><small>Point de rencontre</small></div><span>······ ◉ ······</span><div><small>Aventure</small><b>{{ p.destination || 'EXPÉRIENCE' }}</b><small>{{ p.titre }}</small></div></div><div class="ticket-facts recap-facts"><div><small>DATE</small><b>{{ datePrevue() ? (datePrevue() | date:'d MMM y':'':'fr') : 'À confirmer' }}</b></div><div><small>DURÉE</small><b>{{ duree(p) }}</b></div><div><small>VOYAGEURS</small><b>{{ nombrePlaces() }} personne(s)</b></div><div><small>NOM</small><b>{{ participants.controls[0].value }}</b></div></div></div>
+              <aside class="ticket-seat"><small>PLACE</small><b>{{ nombrePlaces() < 10 ? '0' + nombrePlaces() : nombrePlaces() }}</b><span class="locked-qr">♙</span><small>QR après paiement</small></aside>
+            </article>
 
-          @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
-          <div class="form-actions">
-            @if (etape() > 1) { <button type="button" class="secondary" (click)="retour()">← Retour</button> }
-            <button type="button" class="primary" [disabled]="chargement() || envoi() || (etape() > 1 && !disponibilite())" (click)="continuer()">
-              {{ envoi() ? 'Création…' : etape() === 3 ? 'Continuer vers le paiement' : 'Continuer' }} <span>→</span>
-            </button>
+            <section class="panel options-panel"><h2>Options de paiement</h2>
+              <label class="option-row deposit-option" [class.selected]="acompte20()"><span class="option-icon">▤</span><span><b>Payer un acompte de 20 %</b><small>{{ (total() * 0.2) | currency:'TND':'symbol':'1.0-2' }} maintenant, {{ (total() * 0.8) | currency:'TND':'symbol':'1.0-2' }} sur place</small></span><input type="checkbox" [checked]="acompte20()" (change)="choisirAcompte($any($event.target).checked)" aria-label="Payer un acompte de 20 pour cent"><span class="toggle" aria-hidden="true"></span></label>
+              <label class="option-row solidarity-option" [class.accepted]="arrondiAccepte()"><span class="option-icon heart">♥</span><span><b>Arrondi solidaire · +{{ montantDon() | number:'1.3-3':'fr' }} DT</b><small>Pour soutenir l’association partenaire Guidini</small></span><input type="checkbox" [checked]="arrondiAccepte()" (change)="changerArrondi($any($event.target).checked)" aria-label="Activer l’arrondi solidaire"><span class="toggle" aria-hidden="true"></span></label>
+            </section>
+            <section class="panel cancellation-panel"><h2>Si tu dois annuler</h2><div class="cancel-progress"><span></span></div><div class="cancel-labels"><small>Aujourd’hui</small><b>48 h avant</b><small>Jour J</small></div><div class="cancel-legend"><span><i></i>Remboursé à 100 %</span><span><i></i>Paiement conservé</span></div><p>Les dates exactes s’afficheront dès que le prestataire fixera le jour.</p></section>
           </div>
-        </section>
-
-        <aside class="experience-card">
-          <img [src]="imageUrl(p)" [alt]="p.titre">
-          <div class="experience-content"><span class="card-label">VOTRE EXPÉRIENCE</span><h2>{{ p.titre }}</h2><p>⌖ {{ p.destination || p.adresse || 'Tunisie' }}</p>
-            <div class="card-divider"></div><div class="card-price"><span>Total estimé</span><b>{{ total() | currency:'TND':'symbol':'1.0-2' }}</b></div><small>Le paiement sera simulé · aucune transaction bancaire réelle</small></div>
-        </aside>
-      </div>
+          <aside class="panel order-summary"><span class="section-index">TON TOTAL</span><div class="order-line"><span>{{ adultes() }} × Adulte(s)</span><b>{{ adultes() * (disponibilite()?.prixAdulte ?? 0) | currency:'TND':'symbol':'1.0-2' }}</b></div>@if (enfants()) { <div class="order-line"><span>{{ enfants() }} × Enfant(s)</span><b>{{ enfants() * (disponibilite()?.prixEnfant ?? 0) | currency:'TND':'symbol':'1.0-2' }}</b></div> }
+            <div class="amount-box"><small>À payer maintenant</small><b>{{ montantAvecDon() | currency:'TND':'symbol':'1.0-2' }}</b></div>
+            @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
+            <button type="button" class="primary continue-payment" [disabled]="envoi() || !disponibilite()" (click)="continuer()">{{ envoi() ? 'Création…' : 'Continuer vers le paiement' }} →</button>
+            <small class="simulation-note">Paiement simulé · aucune transaction bancaire réelle</small>
+          </aside>
+        </div>
+      }
     } @else {
       <section class="panel empty"><h2>Expérience indisponible</h2><p>{{ erreur() }}</p><a routerLink="/touriste/catalogue" class="primary link-button">Retour au catalogue</a></section>
     }

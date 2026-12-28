@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { startWith } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CatalogueStore } from '../ms2-produit-offreTouristique/admin/catalogue.store';
-import { Produit } from '../ms2-produit-offreTouristique/admin/catalogue.model';
+import { Produit, dureeLabel } from '../ms2-produit-offreTouristique/admin/catalogue.model';
 import { Session } from '../ms1-users/session';
 import { ReservationsApi } from './reservations-api';
 import { nomComplet, participantsDistincts } from './validators/paiement.validators';
@@ -14,7 +14,7 @@ import { nomComplet, participantsDistincts } from './validators/paiement.validat
 @Component({
   selector: 'app-reservation-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe],
   templateUrl: './reservation-page.html',
   styleUrl: './reservation-page.scss',
 })
@@ -35,6 +35,16 @@ export class ReservationPage {
   readonly envoi = signal(false);
   readonly erreur = signal('');
   readonly datePrevue = computed(() => this.produit()?.datePrevue || null);
+  readonly arrondiAccepte = signal(false);
+  readonly acompte20 = signal(false);
+  readonly montantInitial = computed(() => this.acompte20() ? Math.round(this.total() * 0.2 * 1000) / 1000 : this.total());
+  readonly montantDon = computed(() => {
+    if (!this.arrondiAccepte() || this.montantInitial() <= 0) return 0;
+    const millieme = Math.round(this.montantInitial() * 1000);
+    const montantCible = millieme % 1000 === 0 ? millieme + 1000 : Math.ceil(millieme / 1000) * 1000;
+    return (montantCible - millieme) / 1000;
+  });
+  readonly montantAvecDon = computed(() => this.montantInitial() + this.montantDon());
 
   readonly form = this.fb.group({
     adultes: this.fb.nonNullable.control(1, [Validators.required, Validators.min(1)]),
@@ -102,16 +112,18 @@ export class ReservationPage {
 
   continuer() {
     this.erreur.set('');
-    if (this.etape() === 1) { this.etape.set(2); return; }
-    if (this.etape() === 2) {
+    if (this.etape() === 1) {
       this.form.markAllAsTouched();
       if (this.form.invalid) { this.erreur.set('Complète le nom de chaque voyageur.'); return; }
       if (this.nombrePlaces() > (this.disponibilite()?.placesDisponibles ?? 0)) { this.erreur.set('Il ne reste pas assez de places pour ce groupe.'); return; }
-      this.etape.set(3);
+      this.etape.set(2);
       return;
     }
     this.creerReservation();
   }
+
+  changerArrondi(accepte: boolean) { this.arrondiAccepte.set(accepte); }
+  choisirAcompte(accepte: boolean) { this.acompte20.set(accepte); }
 
   retour() { this.etape.update((valeur) => Math.max(1, valeur - 1)); }
 
@@ -135,7 +147,15 @@ export class ReservationPage {
       participants: this.participants.controls.map((controle) => controle.value.trim()),
       dateExperience,
     }).subscribe({
-      next: (reservation) => { this.envoi.set(false); void this.router.navigate(['/touriste/paiement', reservation.idReservation]); },
+      next: (reservation) => {
+        this.envoi.set(false);
+        void this.router.navigate(['/touriste/paiement', reservation.idReservation], {
+          queryParams: {
+            ...(this.arrondiAccepte() ? { arrondi: 'true' } : {}),
+            ...(this.acompte20() ? { acompte: '20' } : {}),
+          },
+        });
+      },
       error: (e: unknown) => {
         this.envoi.set(false);
         this.erreur.set(e instanceof HttpErrorResponse && e.error?.detail ? e.error.detail : 'La réservation n’a pas pu être créée.');
@@ -152,4 +172,5 @@ export class ReservationPage {
   }
 
   imageUrl(produit: Produit) { return produit.imagePrincipale || '/hero-accueil.jpg'; }
+  duree(produit: Produit) { return dureeLabel(produit); }
 }

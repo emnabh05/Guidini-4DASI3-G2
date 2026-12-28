@@ -24,6 +24,7 @@ export interface ReservationRequest {
 export interface ReservationResponse extends ReservationRequest {
   idReservation: number;
   numeroReservation: string;
+  jetonBillet: string;
   dateExpiration: string | null;
   montantTotal: number;
   dateReservation: string;
@@ -33,6 +34,35 @@ export interface ReservationResponse extends ReservationRequest {
   modePaiement: ModePaiement | null;
   statut: 'EN_ATTENTE_PAIEMENT' | 'CONFIRMEE' | 'ANNULEE' | 'EXPIREE';
   statutPaiement: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE' | 'REMBOURSE' | null;
+  arrondiAccepte: boolean;
+  montantDon: number;
+  associationId: string | null;
+  montantRemboursementEnAttente?: number | null;
+  dateRemboursementPrevue?: string | null;
+  montantSupplementaireEnAttente?: number | null;
+}
+
+export interface ReservationModificationResponse {
+  reservation: ReservationResponse;
+  montantSupplementaire: number;
+  montantRemboursement: number;
+}
+
+export interface BilletPublicResponse {
+  numeroReservation: string;
+  typeReservation: TypeReservation;
+  idActivite: number | null;
+  idOffre: number | null;
+  nombrePlaces: number;
+  participants: string[];
+  montantTotal: number;
+  dateExperience: string | null;
+  statutPaiement: PaiementResponse['statut'] | null;
+  modePaiement: ModePaiement | null;
+  montantPaye: number;
+  montantRestant: number;
+  arrondiAccepte: boolean;
+  montantDon: number;
 }
 
 export interface PaiementResponse {
@@ -43,7 +73,16 @@ export interface PaiementResponse {
   quatreDerniersChiffres?: string | null;
   mode: ModePaiement;
   datePaiement: string;
-  statut: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE';
+  statut: 'EN_ATTENTE' | 'VALIDE' | 'ECHOUE' | 'REMBOURSE';
+  arrondiAccepte: boolean;
+  montantDon: number;
+  associationId: string | null;
+  acompte20: boolean;
+}
+
+export interface PaiementImpactResponse {
+  totalDons: number;
+  nombreVoyageursSolidaires: number;
 }
 
 export interface DisponibiliteResponse {
@@ -84,6 +123,25 @@ export class ReservationsApi {
     return this.http.get<ReservationResponse>(`${API_URL}/reservations/${idReservation}`);
   }
 
+  modifierReservation(idReservation: number, modification: {
+    participants: string[];
+    nombreAdultes: number;
+    nombreEnfants: number;
+    typeReservation: TypeReservation;
+    idActivite: number | null;
+    idOffre: number | null;
+  }): Observable<ReservationModificationResponse> {
+    return this.http.put<ReservationModificationResponse>(`${API_URL}/reservations/${idReservation}/participants`, modification);
+  }
+
+  billetPublic(jeton: string): Observable<BilletPublicResponse> {
+    return this.http.get<BilletPublicResponse>(`${API_URL}/reservations/billet/${encodeURIComponent(jeton)}`);
+  }
+
+  paiementsReservation(idReservation: number): Observable<PaiementResponse[]> {
+    return this.http.get<PaiementResponse[]>(`${API_URL}/paiements/reservation/${idReservation}`);
+  }
+
   getReservation(idReservation: number): Observable<ReservationResponse> {
     return this.reservation(idReservation);
   }
@@ -96,13 +154,20 @@ export class ReservationsApi {
           cryptogramme: string;
           codeSecure: string;
           otpEssais: number;
-        }): Observable<PaiementResponse> {
+        }, arrondiAccepte = false, acompte20 = false, supplementaire = false): Observable<PaiementResponse> {
     return this.http.post<PaiementResponse>(`${API_URL}/paiements`, {
       idReservation, mode, simulationEchec,
+      arrondiAccepte,
+      acompte20,
+      supplementaire,
       numeroCarte: carte?.numeroCarte, titulaireCarte: carte?.titulaireCarte,
       expirationCarte: carte?.expirationCarte, cryptogramme: carte?.cryptogramme,
       codeSecure: carte?.codeSecure, otpEssais: carte?.otpEssais,
     }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+  }
+
+  impact(): Observable<PaiementImpactResponse> {
+    return this.http.get<PaiementImpactResponse>(`${API_URL}/paiements/impact`);
   }
 
   annuler(idReservation: number, motif?: string): Observable<ReservationResponse> {

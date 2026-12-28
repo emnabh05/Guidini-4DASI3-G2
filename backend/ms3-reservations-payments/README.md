@@ -140,6 +140,12 @@ MS3 applique le **Transactional Outbox** : l’événement est enregistré dans 
 
 MS7 consomme `reservation.confirmee`, enregistre la notification dans PostgreSQL, puis peut la pousser en temps réel par SSE au navigateur connecté. Le frontend lit aussi la liste et le nombre de notifications via l’API MS7. Kafka ne relie donc pas directement Angular à MS3 : il transporte l’événement de MS3 au service de notifications MS7.
 
+### Arrondi solidaire et confirmation visuelle
+
+À l’étape de paiement, le voyageur peut accepter l’arrondi solidaire. Le frontend envoie uniquement `arrondiAccepte`; MS3 calcule le don à partir du montant réglé (arrondi au dinar supérieur, ou +1 TND si le montant est déjà rond), enregistre `arrondiAccepte`, `montantDon` et l’identifiant configurable `ms3.don.association-id`. En espèces, le don est enregistré comme à régler sur place. Un remboursement à plus de 48 h rembourse le paiement avec son don; à moins de 48 h, le don reste acquis.
+
+`GET /api/paiements/impact` renvoie le total des dons et le nombre de voyageurs solidaires. La page de paiement affiche l’arrondi, le reçu présente le don séparément et les billets signalent le voyageur solidaire. Après confirmation, un composant Angular autonome joue l’ouverture animée d’une porte inspirée de Sidi Bou Saïd; les animations respectent `prefers-reduced-motion`.
+
 ## API REST de MS3
 
 Les routes peuvent être appelées avec le préfixe `http://localhost:8080` via Gateway, ou directement sur `http://localhost:8083` en développement.

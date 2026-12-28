@@ -28,6 +28,18 @@ public class Paiement {
 
     private BigDecimal montant;
 
+    @Column(nullable = false)
+    private boolean arrondiAccepte;
+
+    @Column(nullable = false)
+    private boolean acompte20;
+
+    @Column(precision = 10, scale = 3)
+    private BigDecimal montantDon;
+
+    @Column(length = 100)
+    private String associationId;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private ModePaiement mode;
