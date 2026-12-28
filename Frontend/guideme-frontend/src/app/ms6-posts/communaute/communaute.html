@@ -188,8 +188,19 @@
       </div>
     </div>
     } @else {
+    @if (traductions()[p.idPost]; as tr) {
+    <div class="translated-content" [attr.dir]="tr.langue === 'ar' ? 'rtl' : 'ltr'">
+      <h3>{{ tr.titre }}</h3>
+      <p class="texte">{{ tr.contenu }}</p>
+    </div>
+    <div class="translation-note">
+      <span>Traduit en <b>{{ libelleLangue(tr.langue) }}</b></span>
+      <button type="button" class="lien" (click)="voirOriginal(p.idPost)">Afficher l’original</button>
+    </div>
+    } @else {
     <h3>{{ p.titre }}</h3>
     <p class="texte">{{ p.contenu }}</p>
+    }
     @if (p.imageUrl) { <img class="photo" [src]="p.imageUrl" [alt]="p.titre" loading="lazy" /> }
     }
 
@@ -205,6 +216,21 @@
         💬 {{ ouverts().has(p.idPost) ? 'Masquer' : 'Commentaires' }}
         ({{ nbCommentaires(p) }})
       </button>
+      <div class="translate-wrap">
+        <button type="button" class="lien translate-btn" [disabled]="traductionEnCours() === p.idPost"
+          (click)="basculerMenuTraduction(p.idPost)">
+          {{ traductionEnCours() === p.idPost ? '⏳ Traduction…' : '🌐 Traduire' }}
+        </button>
+        @if (menuTraductionOuvert() === p.idPost) {
+        <div class="translate-menu" role="menu">
+          @for (l of languesTraduction; track l.code) {
+          <button type="button" role="menuitem" (click)="traduire(p, l.code)">
+            <span>{{ l.drapeau }}</span> {{ l.label }}
+          </button>
+          }
+        </div>
+        }
+      </div>
       <span class="spacer"></span>
       @if (peutModifierPost(p)) {
       @if (p.statut !== 'ARCHIVE' && enEdition() !== p.idPost) {

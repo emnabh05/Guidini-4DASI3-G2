@@ -10,6 +10,7 @@ import com.guideme.ms6posts.enums.PorteePosts;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.service.CommentaireService;
 import com.guideme.ms6posts.service.PostService;
+import com.guideme.ms6posts.service.TraductionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,9 @@ public class PostController {
     private final PostService postService;
     private final CommentaireService commentaireService;
     private final Path uploadsDir;
+
+    @Autowired(required = false)
+    private TraductionService traductionService;
 
     public PostController(PostService postService, CommentaireService commentaireService) {
         this(postService, commentaireService, "uploads/posts");
@@ -161,6 +165,17 @@ public class PostController {
             @Valid @RequestBody StatutRequest req,
             HttpServletRequest request) {
         return postService.changerStatut(id, req.statut(), AccesUtilisateur.identifiant(request));
+    }
+
+    @PostMapping("/{id}/traduire")
+    public TraductionService.TraductionResult traduire(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        if (traductionService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Service de traduction indisponible.");
+        }
+        String langue = body != null ? body.get("langue") : null;
+        return traductionService.traduirePost(id, langue);
     }
 
     @PostMapping("/{id}/like")
