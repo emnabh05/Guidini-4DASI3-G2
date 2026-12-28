@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,13 +9,14 @@ import { Session } from '../ms1-users/session';
 import { ModePaiement, PaiementResponse, ReservationResponse, ReservationsApi } from './reservations-api';
 import { ouvrirRecuImprimable } from './recu-imprimable';
 import { codeSecure, cryptogrammeCarte, expirationCarte, nomComplet, numeroCarte } from './validators/paiement.validators';
+import { ConfirmationCelebrationComponent } from './confirmation-celebration';
 
 type EcranPaiement = 'chargement' | 'choix' | 'securite' | 'resultat' | 'expire';
 
 @Component({
   selector: 'app-paiement-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, ConfirmationCelebrationComponent],
   templateUrl: './paiement-page.html',
   styleUrl: './paiement-page.scss',
 })
@@ -26,9 +27,11 @@ export class PaiementPage implements OnDestroy {
   private readonly session = inject(Session);
   private readonly catalogue = inject(CatalogueStore);
   private readonly fb = inject(FormBuilder);
+  readonly paiementSupplementaire = this.route.snapshot.queryParamMap.get('modification') === 'true';
   private intervalle?: number;
   private delaiPaypal?: number;
   private intervalleCode?: number;
+  private animationMontantFrame?: number;
 
   readonly reservationId = Number(this.route.snapshot.paramMap.get('reservationId'));
   readonly reservation = signal<ReservationResponse | null>(null);
@@ -45,6 +48,24 @@ export class PaiementPage implements OnDestroy {
   readonly secondesCodeRestantes = signal(300);
   readonly secondesAvantRenvoi = signal(0);
   readonly qrImage = signal('');
+  readonly arrondiAccepte = signal(false);
+  readonly acompte20 = signal(false);
+  readonly celebrationOpen = signal(false);
+  readonly messagePartage = signal('');
+  readonly montantAffiche = signal(0);
+  readonly montantInitialPreview = computed(() => {
+    if (this.paiementSupplementaire) return this.reservation()?.montantSupplementaireEnAttente ?? 0;
+    const total = this.reservation()?.montantTotal ?? 0;
+    return this.acompte20() ? Math.round(total * 0.2 * 1000) / 1000 : total;
+  });
+  readonly montantDonPreview = computed(() => this.calculerDonApercu(this.montantInitialPreview()));
+  readonly montantTotalPreview = computed(() => this.montantInitialPreview() + this.montantDonPreview());
+  readonly resteAPayer = computed(() => {
+    const reservation = this.reservation();
+    const paiement = this.paiement();
+    if (!reservation || !paiement?.acompte20) return 0;
+    return Math.max(0, reservation.montantTotal - paiement.montant + paiement.montantDon);
+  });
   readonly marque = computed(() => {
     const numero = this.form.controls.numero.value.replace(/\D/g, '');
     if (numero.startsWith('4')) return 'VISA';
@@ -65,20 +86,71 @@ export class PaiementPage implements OnDestroy {
     const reservation = this.reservation();
     return reservation?.idActivite ? this.catalogue.produit(reservation.idActivite) : undefined;
   });
-  readonly titreExperience = computed(() => this.reservationProduit()?.titre || 'Votre expérience Guidini');
+  readonly titreExperience = computed(() => {
+    const reservation = this.reservation();
+    return reservation?.typeReservation === 'OFFRE'
+      ? this.catalogue.offre(reservation.idOffre || 0)?.titre || 'Votre offre Guidini'
+      : this.reservationProduit()?.titre || 'Votre expérience Guidini';
+  });
+  readonly titreConfirmation = computed(() => {
+    const destination = this.reservationProduit()?.destination?.trim();
+    return destination ? `À toi ${destination} !` : 'C’est réservé !';
+  });
+  readonly tamponConfirmation = computed(() => this.mode() === 'ESPECES'
+    ? 'À RÉGLER SUR PLACE'
+    : this.paiement()?.acompte20 ? 'ACOMPTE VERSÉ' : 'CONFIRMÉ');
+  readonly couleurTamponConfirmation = computed(() => this.mode() === 'ESPECES'
+    ? '#1e3a8a'
+    : this.paiement()?.acompte20 ? '#f59e0b' : '#f97316');
+  readonly imageExperience = computed(() => {
+    const reservation = this.reservation();
+    const produit = reservation?.typeReservation === 'OFFRE'
+      ? this.catalogue.offre(reservation.idOffre || 0)?.produitIds.map((id) => this.catalogue.produit(id)).find((p) => !!p?.imagePrincipale)
+      : this.reservationProduit();
+    return produit?.imagePrincipale || '/hero-accueil.jpg';
+  });
 
   constructor() {
     this.api.reservation(this.reservationId).subscribe({
       next: (reservation) => {
         this.reservation.set(reservation);
+        const arrondiChoisiAvantPaiement = this.route.snapshot.queryParamMap.get('arrondi') === 'true';
+        this.acompte20.set(this.route.snapshot.queryParamMap.get('acompte') === '20');
+        this.arrondiAccepte.set(arrondiChoisiAvantPaiement);
+        this.montantAffiche.set(this.montantTotalPreview());
+        this.form.controls.titulaire.setValue([this.session.connecte()?.prenom, this.session.connecte()?.nom].filter(Boolean).join(' '));
+        if (this.paiementSupplementaire) {
+          if (reservation.statut !== 'CONFIRMEE' || (reservation.montantSupplementaireEnAttente ?? 0) <= 0) {
+            this.erreur.set('Aucun supplément n’est actuellement à régler.');
+            this.ecran.set('resultat');
+            return;
+          }
+          this.acompte20.set(false);
+          this.arrondiAccepte.set(false);
+          this.montantAffiche.set(this.montantInitialPreview());
+          this.ecran.set('choix');
+          return;
+        }
         const expiration = reservation.dateExpiration ? Date.parse(reservation.dateExpiration) : Date.now() + 15 * 60_000;
         if (!Number.isFinite(expiration) || expiration <= Date.now() || reservation.statut !== 'EN_ATTENTE_PAIEMENT') {
           this.ecran.set(reservation.statut === 'EXPIREE' || expiration <= Date.now() ? 'expire' : 'resultat');
-          if (reservation.statut === 'CONFIRMEE') void this.creerQr(reservation.numeroReservation);
+          if (reservation.statut === 'CONFIRMEE') {
+            void this.creerQr(reservation.jetonBillet);
+            this.api.paiementsReservation(reservation.idReservation).subscribe({
+              next: (paiements) => {
+                const dernierPaiement = paiements.at(-1);
+                if (!dernierPaiement) return;
+                this.paiement.set(dernierPaiement);
+                this.mode.set(dernierPaiement.mode);
+                this.acompte20.set(dernierPaiement.acompte20);
+                this.arrondiAccepte.set(dernierPaiement.arrondiAccepte);
+              },
+              error: () => undefined,
+            });
+          }
           return;
         }
         this.secondesRestantes.set(Math.ceil((expiration - Date.now()) / 1000));
-        this.form.controls.titulaire.setValue([this.session.connecte()?.prenom, this.session.connecte()?.nom].filter(Boolean).join(' '));
         this.ecran.set('choix');
         this.intervalle = window.setInterval(() => {
           const restant = Math.max(0, Math.ceil((expiration - Date.now()) / 1000));
@@ -90,7 +162,18 @@ export class PaiementPage implements OnDestroy {
     });
   }
 
-  choisirMode(mode: ModePaiement) { this.mode.set(mode); this.erreur.set(''); }
+  choisirMode(mode: ModePaiement) {
+    this.mode.set(mode);
+    if (mode === 'ESPECES') this.acompte20.set(false);
+    this.erreur.set('');
+    this.animerMontant(this.montantTotalPreview());
+  }
+
+  choisirAcompte(accepte: boolean) {
+    if (this.mode() === 'ESPECES') return;
+    this.acompte20.set(accepte);
+    this.animerMontant(this.montantTotalPreview());
+  }
 
   get tempsRestant() {
     const secondes = this.secondesRestantes();
@@ -276,7 +359,7 @@ export class PaiementPage implements OnDestroy {
         }
       : undefined;
     const simulationEchec = forcerEchec || (this.mode() === 'CARTE_BANCAIRE' && this.form.controls.cryptogramme.value === '000');
-    this.api.payer(reservation.idReservation, this.mode(), simulationEchec, carte).pipe(finalize(() => this.envoi.set(false))).subscribe({
+    this.api.payer(reservation.idReservation, this.mode(), simulationEchec, carte, this.arrondiAccepte(), this.acompte20(), this.paiementSupplementaire).pipe(finalize(() => this.envoi.set(false))).subscribe({
       next: (paiement) => {
         this.paiement.set(paiement);
         if (paiement.statut === 'ECHOUE') {
@@ -285,7 +368,7 @@ export class PaiementPage implements OnDestroy {
           return;
         }
         this.ecran.set('resultat');
-        void this.creerQr(reservation.numeroReservation);
+        if (!this.paiementSupplementaire) void this.creerQr(reservation.jetonBillet).then(() => this.celebrationOpen.set(true));
       },
       error: (e: { error?: { detail?: string; message?: string }; status?: number }) => {
         this.erreur.set(e.error?.detail || e.error?.message || 'Le paiement n’a pas abouti. Réessaie.');
@@ -294,9 +377,52 @@ export class PaiementPage implements OnDestroy {
     });
   }
 
-  private async creerQr(reference: string) {
-    try { this.qrImage.set(await QRCode.toDataURL(`GUIDINI:${reference}`, { width: 180, margin: 1, color: { dark: '#102957', light: '#ffffff' } })); }
+  private async creerQr(jeton: string) {
+    try { this.qrImage.set(await QRCode.toDataURL(`${window.location.origin}/billet/${encodeURIComponent(jeton)}`, { width: 180, margin: 1, color: { dark: '#102957', light: '#ffffff' } })); }
     catch { this.qrImage.set(''); }
+  }
+
+  changerArrondi(accepte: boolean) {
+    this.arrondiAccepte.set(accepte);
+    this.animerMontant(this.montantTotalPreview());
+  }
+
+  private calculerDonApercu(montant: number) {
+    if (!this.arrondiAccepte() || montant <= 0) return 0;
+    const millieme = Math.round(montant * 1000);
+    const cible = millieme % 1000 === 0 ? millieme + 1000 : Math.ceil(millieme / 1000) * 1000;
+    return (cible - millieme) / 1000;
+  }
+
+  private animerMontant(cible: number) {
+    if (this.animationMontantFrame !== undefined) cancelAnimationFrame(this.animationMontantFrame);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.montantAffiche.set(cible);
+      return;
+    }
+    const depart = this.montantAffiche();
+    const debut = performance.now();
+    const duree = 550;
+    const avancer = (maintenant: number) => {
+      const progression = Math.min(1, (maintenant - debut) / duree);
+      const adoucie = 1 - Math.pow(1 - progression, 3);
+      this.montantAffiche.set(depart + (cible - depart) * adoucie);
+      if (progression < 1) this.animationMontantFrame = requestAnimationFrame(avancer);
+      else this.animationMontantFrame = undefined;
+    };
+    this.animationMontantFrame = requestAnimationFrame(avancer);
+  }
+
+  fermerCelebration() { this.celebrationOpen.set(false); }
+
+  voirBilletCelebration() {
+    this.fermerCelebration();
+    window.setTimeout(() => document.getElementById('ticket-confirmation')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 40);
+  }
+
+  telechargerDepuisCelebration() {
+    this.fermerCelebration();
+    this.telechargerRecu();
   }
 
   recommencer() {
@@ -318,7 +444,9 @@ export class PaiementPage implements OnDestroy {
         ? new Date(reservation.dateExperience).toLocaleDateString('fr-TN', { dateStyle: 'long' })
         : 'À confirmer avec le prestataire',
       nombreVoyageurs: reservation.nombrePlaces,
-      montant: reservation.montantTotal,
+      montant: paiement?.montant ?? (reservation.montantTotal + (this.arrondiAccepte() ? this.montantDonPreview() : 0)),
+      montantDon: paiement?.montantDon ?? this.montantDonPreview(),
+      voyageurSolidaire: paiement?.arrondiAccepte ?? this.arrondiAccepte(),
       modePaiement: mode,
       statutPaiement: paiement?.statut || reservation.statutPaiement || 'EN_ATTENTE',
       carte: paiement?.quatreDerniersChiffres
@@ -327,7 +455,55 @@ export class PaiementPage implements OnDestroy {
     });
     if (!opened) this.erreur.set('Autorise les fenêtres pop-up pour ouvrir le reçu.');
   }
+
+  async partagerBillet() {
+    const reservation = this.reservation();
+    if (!reservation) return;
+    const partage = {
+      title: `Billet Guidini · ${this.titreExperience()}`,
+      text: `Mon billet Guidini ${reservation.numeroReservation} pour ${this.titreExperience()}.`,
+      url: `${window.location.origin}/billet/${encodeURIComponent(reservation.jetonBillet)}`,
+    };
+    try {
+      if (navigator.share) await navigator.share(partage);
+      else {
+        await navigator.clipboard.writeText(`${partage.text} ${partage.url}`);
+        this.messagePartage.set('Lien du billet copié.');
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      this.messagePartage.set('Le partage n’est pas disponible dans ce navigateur.');
+    }
+  }
+
+  telechargerCalendrier() {
+    const reservation = this.reservation();
+    if (!reservation?.dateExperience) return;
+    const debut = new Date(reservation.dateExperience);
+    if (Number.isNaN(debut.getTime())) return;
+    const dureeMinutes = this.reservationProduit()?.dureeMinutes ?? 60;
+    const fin = new Date(debut.getTime() + dureeMinutes * 60_000);
+    const dateIcs = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const echapperIcs = (valeur: string) => valeur.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const evenement = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Guidini//Reservation//FR',
+      'BEGIN:VEVENT', `UID:${reservation.numeroReservation}@guidini`, `DTSTAMP:${dateIcs(new Date())}`,
+      `DTSTART:${dateIcs(debut)}`, `DTEND:${dateIcs(fin)}`,
+      `SUMMARY:${echapperIcs(this.titreExperience())}`,
+      `LOCATION:${echapperIcs(this.reservationProduit()?.destination || 'Tunisie')}`,
+      `DESCRIPTION:${echapperIcs('Réservation ' + reservation.numeroReservation)}`,
+      'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n');
+    const url = URL.createObjectURL(new Blob([evenement], { type: 'text/calendar;charset=utf-8' }));
+    const lien = document.createElement('a');
+    lien.href = url;
+    lien.download = `${reservation.numeroReservation}.ics`;
+    lien.click();
+    URL.revokeObjectURL(url);
+  }
+
   ngOnDestroy() {
+    if (this.animationMontantFrame !== undefined) cancelAnimationFrame(this.animationMontantFrame);
     if (this.intervalle !== undefined) window.clearInterval(this.intervalle);
     if (this.delaiPaypal !== undefined) window.clearTimeout(this.delaiPaypal);
     this.arreterHorlogeCode();

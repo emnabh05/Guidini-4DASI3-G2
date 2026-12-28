@@ -26,6 +26,7 @@ import { ReservationTest } from './ms3-reservations-payments/reservation-test';
 
 export const routes: Routes = [
   { path: '', component: Accueil, canActivate: [chargerCatalogue] },
+  { path: 'billet/:jeton', loadComponent: () => import('./ms3-reservations-payments/billet-public').then((m) => m.BilletPublic), title: 'Billet Guidini' },
   // Catalogue public (visiteur / touriste).
   { path: 'catalogue', component: CatalogueListe, canActivate: [chargerCatalogueSaufListe], title: 'Catalogue · Guidini' },
   { path: 'catalogue/produits/:id', loadComponent: () => import('./ms2-produit-offreTouristique/visiteur/produit-fiche/produit-fiche').then((m) => m.ProduitFiche), canActivate: [chargerCatalogue], title: 'Produit · Guidini' },

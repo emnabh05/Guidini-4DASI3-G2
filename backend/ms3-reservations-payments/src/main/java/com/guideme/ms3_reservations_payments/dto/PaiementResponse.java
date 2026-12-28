@@ -15,11 +15,17 @@ public record PaiementResponse(
         String marqueCarte,
         String quatreDerniersChiffres,
         LocalDateTime datePaiement,
-        StatutPaiement statut
+        StatutPaiement statut,
+        boolean arrondiAccepte,
+        BigDecimal montantDon,
+        String associationId,
+        boolean acompte20
 ) {
     public static PaiementResponse from(Paiement p) {
         return new PaiementResponse(
                 p.getIdPaiement(), p.getIdReservation(), p.getMontant(),
-                p.getMode(), p.getMarqueCarte(), p.getQuatreDerniersChiffres(), p.getDatePaiement(), p.getStatut());
+                p.getMode(), p.getMarqueCarte(), p.getQuatreDerniersChiffres(), p.getDatePaiement(), p.getStatut(),
+                p.isArrondiAccepte(), p.getMontantDon() == null ? BigDecimal.ZERO : p.getMontantDon(),
+                p.getAssociationId(), p.isAcompte20());
     }
 }

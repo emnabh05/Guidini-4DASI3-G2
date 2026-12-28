@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "reservations")
@@ -27,6 +28,9 @@ public class Reservation {
 
     @Column(unique = true, length = 20)
     private String numeroReservation;
+
+    @Column(name = "jeton_billet", unique = true, length = 36)
+    private String jetonBillet;
 
     @Enumerated(EnumType.STRING)
     private TypeReservation typeReservation;
@@ -61,6 +65,14 @@ public class Reservation {
     @Column(length = 500)
     private String motifAnnulation;
 
+    @Column(precision = 10, scale = 3)
+    private BigDecimal montantRemboursementEnAttente;
+
+    private LocalDateTime dateRemboursementPrevue;
+
+    @Column(precision = 10, scale = 3)
+    private BigDecimal montantSupplementaireEnAttente;
+
     @Enumerated(EnumType.STRING)
     private StatutReservation statut;
 
@@ -87,6 +99,9 @@ public class Reservation {
         }
         if (statut == null) {
             statut = StatutReservation.EN_ATTENTE_PAIEMENT;
+        }
+        if (jetonBillet == null || jetonBillet.isBlank()) {
+            jetonBillet = UUID.randomUUID().toString();
         }
     }
 

@@ -14,6 +14,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByIdClient(Long idClient);
 
+    java.util.Optional<Reservation> findByJetonBillet(String jetonBillet);
+
     List<Reservation> findByStatut(StatutReservation statut);
 
     List<Reservation> findByStatutAndDateReservationBefore(StatutReservation statut, LocalDateTime date);
