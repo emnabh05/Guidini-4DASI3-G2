@@ -64,7 +64,7 @@ public class SecurityConfig {
                 .authorizeExchange(a -> a
                         // --- Infrastructure ---
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .pathMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                                 "/ms?/v3/api-docs").permitAll()
                         .pathMatchers("/actuator/**").hasRole("ADMIN")

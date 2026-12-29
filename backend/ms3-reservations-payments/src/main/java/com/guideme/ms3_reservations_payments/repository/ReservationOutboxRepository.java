@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface ReservationOutboxRepository extends JpaRepository<ReservationOutboxEvent, Long> {
 
+    java.util.Optional<ReservationOutboxEvent> findByIdReservationAndTypeEvenement(Long idReservation, String typeEvenement);
+
     List<ReservationOutboxEvent> findByStatutAndNextTentativeAtLessThanEqualOrderByCreatedAtAsc(
             StatutOutbox statut, LocalDateTime maintenant, Pageable pageable);
 }

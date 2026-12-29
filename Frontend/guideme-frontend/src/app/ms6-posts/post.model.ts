@@ -65,3 +65,15 @@ export interface UtilisateurPublic {
   prenom: string;
   role: string;
 }
+
+export interface ResumeCommentaires {
+  resume: string;
+  pointsForts: string[];
+  pointsFaibles: string[];
+  conseilsPratiques: string[];
+}
+
+export interface BrouillonPost {
+  titre: string;
+  contenu: string;
+}

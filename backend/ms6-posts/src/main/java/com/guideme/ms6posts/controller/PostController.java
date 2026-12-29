@@ -9,6 +9,7 @@ import com.guideme.ms6posts.dto.StatutRequest;
 import com.guideme.ms6posts.enums.PorteePosts;
 import com.guideme.ms6posts.enums.StatutPost;
 import com.guideme.ms6posts.service.CommentaireService;
+import com.guideme.ms6posts.service.GroqAssistantService;
 import com.guideme.ms6posts.service.PostService;
 import com.guideme.ms6posts.service.TraductionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,6 +47,9 @@ public class PostController {
 
     @Autowired(required = false)
     private TraductionService traductionService;
+
+    @Autowired(required = false)
+    private GroqAssistantService groqAssistantService;
 
     public PostController(PostService postService, CommentaireService commentaireService) {
         this(postService, commentaireService, "uploads/posts");
@@ -165,6 +169,31 @@ public class PostController {
             @Valid @RequestBody StatutRequest req,
             HttpServletRequest request) {
         return postService.changerStatut(id, req.statut(), AccesUtilisateur.identifiant(request));
+    }
+
+    @PostMapping("/generer-brouillon")
+    public GroqAssistantService.BrouillonPost genererBrouillon(@RequestBody Map<String, String> body) {
+        if (groqAssistantService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Service IA indisponible.");
+        }
+        String idee = body != null ? body.get("idee") : null;
+        return groqAssistantService.genererBrouillon(idee);
+    }
+
+    @PostMapping("/{id}/resumer")
+    public GroqAssistantService.ResumeCommentaires resumerPost(@PathVariable Long id) {
+        if (groqAssistantService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Service IA indisponible.");
+        }
+        return groqAssistantService.resumerPost(id);
+    }
+
+    @PostMapping("/{id}/resumer-commentaires")
+    public GroqAssistantService.ResumeCommentaires resumerCommentaires(@PathVariable Long id) {
+        if (groqAssistantService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Service IA indisponible.");
+        }
+        return groqAssistantService.resumerCommentaires(id);
     }
 
     @PostMapping("/{id}/traduire")

@@ -1,8 +1,9 @@
-import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, resource, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Session } from '../../../ms1-users/session';
+import { Recommandations } from '../../../ms5-ai-recommendations/recommandations';
 import { ReservationDialog } from '../../../ms3-reservations-payments/reservation-dialog';
 import { Produit, dureeLabel } from '../../admin/catalogue.model';
 import { CatalogueStore, trierEtapes } from '../../admin/catalogue.store';
@@ -62,6 +63,19 @@ export class ProduitFiche {
     const p = this.store.produit(Number(this.id()));
     return produitVisible(p) ? p : undefined;
   });
+
+  private readonly recommandations = inject(Recommandations);
+  private readonly idVu = computed(() => (this.p() ? Number(this.id()) : null));
+
+  constructor() {
+    // Une fiche ouverte par un touriste compte comme une vue pour ses recommandations (MS5).
+    effect(() => {
+      const idProduit = this.idVu();
+      if (idProduit !== null && this.recommandations.idTouriste() !== null) {
+        untracked(() => this.recommandations.noter('VUE', { idProduit }));
+      }
+    });
+  }
 
   readonly duree = computed(() => (this.p() ? dureeLabel(this.p()!) : ''));
 

@@ -11,6 +11,8 @@ import { ouvrirRecuImprimable } from './recu-imprimable';
 import { codeSecure, cryptogrammeCarte, expirationCarte, nomComplet, numeroCarte } from './validators/paiement.validators';
 import { ConfirmationCelebrationComponent } from './confirmation-celebration';
 
+const DON_SOLIDAIRE = 1;
+
 type EcranPaiement = 'chargement' | 'choix' | 'securite' | 'resultat' | 'expire';
 
 @Component({
@@ -50,6 +52,7 @@ export class PaiementPage implements OnDestroy {
   readonly qrImage = signal('');
   readonly arrondiAccepte = signal(false);
   readonly acompte20 = signal(false);
+  readonly acceptePrelevement = signal(false);
   readonly celebrationOpen = signal(false);
   readonly messagePartage = signal('');
   readonly montantAffiche = signal(0);
@@ -60,6 +63,29 @@ export class PaiementPage implements OnDestroy {
   });
   readonly montantDonPreview = computed(() => this.calculerDonApercu(this.montantInitialPreview()));
   readonly montantTotalPreview = computed(() => this.montantInitialPreview() + this.montantDonPreview());
+  readonly acompteDisponible = computed(() => {
+    const date = this.reservation()?.dateExperience;
+    return !!date && Date.parse(date) >= Date.now() + 72 * 60 * 60 * 1000;
+  });
+  readonly dateLimiteEspecesApercu = computed(() => {
+    const reservation = this.reservation();
+    if (!reservation) return null;
+    const limite = Date.parse(reservation.dateReservation) + 72 * 60 * 60 * 1000;
+    const activite = reservation.dateExperience ? Date.parse(reservation.dateExperience) : Infinity;
+    return new Date(Math.min(limite, activite));
+  });
+  readonly regleEcheanceEspeces = computed(() => {
+    const reservation = this.reservation();
+    const activiteAvantLimite = !!reservation?.dateExperience
+      && Date.parse(reservation.dateExperience) < Date.parse(reservation.dateReservation) + 72 * 60 * 60 * 1000;
+    return activiteAvantLimite
+      ? 'L’activité commence dans moins de 72 h : le paiement doit être effectué à l’agence avant son début.'
+      : 'Le paiement en espèces doit être effectué à l’agence dans les 72 h après la réservation.';
+  });
+  readonly datePrelevementApercu = computed(() => {
+    const date = this.reservation()?.dateExperience;
+    return date ? new Date(new Date(date).getTime() - 72 * 60 * 60 * 1000) : null;
+  });
   readonly resteAPayer = computed(() => {
     const reservation = this.reservation();
     const paiement = this.paiement();
@@ -164,14 +190,22 @@ export class PaiementPage implements OnDestroy {
 
   choisirMode(mode: ModePaiement) {
     this.mode.set(mode);
-    if (mode === 'ESPECES') this.acompte20.set(false);
+    if (mode === 'ESPECES') {
+      this.acompte20.set(false);
+      this.acceptePrelevement.set(false);
+    }
     this.erreur.set('');
     this.animerMontant(this.montantTotalPreview());
   }
 
   choisirAcompte(accepte: boolean) {
     if (this.mode() === 'ESPECES') return;
+    if (accepte && !this.acompteDisponible()) {
+      this.erreur.set('Paiement total obligatoire : l’activité est prévue dans moins de 72 h ou sa date est à confirmer.');
+      return;
+    }
     this.acompte20.set(accepte);
+    if (!accepte) this.acceptePrelevement.set(false);
     this.animerMontant(this.montantTotalPreview());
   }
 
@@ -359,7 +393,12 @@ export class PaiementPage implements OnDestroy {
         }
       : undefined;
     const simulationEchec = forcerEchec || (this.mode() === 'CARTE_BANCAIRE' && this.form.controls.cryptogramme.value === '000');
-    this.api.payer(reservation.idReservation, this.mode(), simulationEchec, carte, this.arrondiAccepte(), this.acompte20(), this.paiementSupplementaire).pipe(finalize(() => this.envoi.set(false))).subscribe({
+    if (this.acompte20() && !this.acceptePrelevement()) {
+      this.envoi.set(false);
+      this.erreur.set('Coche la case pour accepter le prélèvement automatique simulé du solde.');
+      return;
+    }
+    this.api.payer(reservation.idReservation, this.mode(), simulationEchec, carte, this.arrondiAccepte(), this.acompte20(), this.paiementSupplementaire, this.acceptePrelevement()).pipe(finalize(() => this.envoi.set(false))).subscribe({
       next: (paiement) => {
         this.paiement.set(paiement);
         if (paiement.statut === 'ECHOUE') {
@@ -388,10 +427,7 @@ export class PaiementPage implements OnDestroy {
   }
 
   private calculerDonApercu(montant: number) {
-    if (!this.arrondiAccepte() || montant <= 0) return 0;
-    const millieme = Math.round(montant * 1000);
-    const cible = millieme % 1000 === 0 ? millieme + 1000 : Math.ceil(millieme / 1000) * 1000;
-    return (cible - millieme) / 1000;
+    return this.arrondiAccepte() && montant > 0 ? DON_SOLIDAIRE : 0;
   }
 
   private animerMontant(cible: number) {

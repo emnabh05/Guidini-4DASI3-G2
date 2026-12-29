@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,7 +14,7 @@ import { nomComplet, participantsDistincts } from './validators/paiement.validat
 @Component({
   selector: 'app-reservation-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe],
   templateUrl: './reservation-page.html',
   styleUrl: './reservation-page.scss',
 })
@@ -35,17 +35,6 @@ export class ReservationPage {
   readonly envoi = signal(false);
   readonly erreur = signal('');
   readonly datePrevue = computed(() => this.produit()?.datePrevue || null);
-  readonly arrondiAccepte = signal(false);
-  readonly acompte20 = signal(false);
-  readonly montantInitial = computed(() => this.acompte20() ? Math.round(this.total() * 0.2 * 1000) / 1000 : this.total());
-  readonly montantDon = computed(() => {
-    if (!this.arrondiAccepte() || this.montantInitial() <= 0) return 0;
-    const millieme = Math.round(this.montantInitial() * 1000);
-    const montantCible = millieme % 1000 === 0 ? millieme + 1000 : Math.ceil(millieme / 1000) * 1000;
-    return (montantCible - millieme) / 1000;
-  });
-  readonly montantAvecDon = computed(() => this.montantInitial() + this.montantDon());
-
   readonly form = this.fb.group({
     adultes: this.fb.nonNullable.control(1, [Validators.required, Validators.min(1)]),
     enfants: this.fb.nonNullable.control(0, [Validators.required, Validators.min(0)]),
@@ -122,9 +111,6 @@ export class ReservationPage {
     this.creerReservation();
   }
 
-  changerArrondi(accepte: boolean) { this.arrondiAccepte.set(accepte); }
-  choisirAcompte(accepte: boolean) { this.acompte20.set(accepte); }
-
   retour() { this.etape.update((valeur) => Math.max(1, valeur - 1)); }
 
   private creerReservation() {
@@ -149,12 +135,7 @@ export class ReservationPage {
     }).subscribe({
       next: (reservation) => {
         this.envoi.set(false);
-        void this.router.navigate(['/touriste/paiement', reservation.idReservation], {
-          queryParams: {
-            ...(this.arrondiAccepte() ? { arrondi: 'true' } : {}),
-            ...(this.acompte20() ? { acompte: '20' } : {}),
-          },
-        });
+        void this.router.navigate(['/touriste/paiement', reservation.idReservation]);
       },
       error: (e: unknown) => {
         this.envoi.set(false);

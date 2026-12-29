@@ -19,6 +19,8 @@ export interface ReservationRequest {
   nombreEnfants?: number;
   participants: string[];
   dateExperience: string | null;
+  dateLimitePaiement?: string | null;
+  datePrelevement?: string | null;
 }
 
 export interface ReservationResponse extends ReservationRequest {
@@ -154,12 +156,14 @@ export class ReservationsApi {
           cryptogramme: string;
           codeSecure: string;
           otpEssais: number;
-        }, arrondiAccepte = false, acompte20 = false, supplementaire = false): Observable<PaiementResponse> {
+        }, arrondiAccepte = false, acompte20 = false, supplementaire = false,
+        acceptePrelevement = false): Observable<PaiementResponse> {
     return this.http.post<PaiementResponse>(`${API_URL}/paiements`, {
       idReservation, mode, simulationEchec,
       arrondiAccepte,
       acompte20,
       supplementaire,
+      acceptePrelevement,
       numeroCarte: carte?.numeroCarte, titulaireCarte: carte?.titulaireCarte,
       expirationCarte: carte?.expirationCarte, cryptogramme: carte?.cryptogramme,
       codeSecure: carte?.codeSecure, otpEssais: carte?.otpEssais,
@@ -168,6 +172,11 @@ export class ReservationsApi {
 
   impact(): Observable<PaiementImpactResponse> {
     return this.http.get<PaiementImpactResponse>(`${API_URL}/paiements/impact`);
+  }
+
+  /** `date` au format AAAA-MM-JJ ; MS3 vérifie qu'elle précède l'échéance. */
+  deplacerPrelevement(idReservation: number, date: string): Observable<ReservationResponse> {
+    return this.http.patch<ReservationResponse>(`${API_URL}/reservations/${idReservation}/date-prelevement`, { date });
   }
 
   annuler(idReservation: number, motif?: string): Observable<ReservationResponse> {

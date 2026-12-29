@@ -46,7 +46,7 @@ public class PaiementController {
     }
 
     @PostMapping
-    @Operation(summary = "Payer une réservation", description = "Simulation carte/PayPal ou réservation à régler en espèces; prend en charge l’acompte et l’arrondi solidaire.")
+    @Operation(summary = "Payer une réservation", description = "Simulation carte/PayPal ou réservation à régler en espèces; prend en charge l’acompte et le don solidaire de 1 dinar.")
     @ApiResponse(responseCode = "201", description = "Paiement traité.", content = @Content(schema = @Schema(implementation = PaiementResponse.class)))
     @PreAuthorize("hasRole('TOURISTE') and @acces.reservationDuClient(#req.idReservation())")
     public ResponseEntity<PaiementResponse> payer(@Valid @RequestBody PaiementRequest req,

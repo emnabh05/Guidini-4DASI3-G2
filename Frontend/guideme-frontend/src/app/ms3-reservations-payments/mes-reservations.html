@@ -16,16 +16,20 @@
     <a routerLink="/touriste/catalogue" class="explorer">Découvrir le catalogue <span>→</span></a>
   </div>
 
-  <section class="reservation-overview" aria-label="Résumé des réservations et de l’impact solidaire">
-    <div class="impact-card">
-      <div class="impact-mark" aria-hidden="true">♥</div>
-      <div class="impact-copy"><span>ARRONDI SOLIDAIRE</span><b>Tu as déjà donné {{ donPersonnel() | number:'1.3-3':'fr' }} DT pour tes aventures</b></div>
-      <div class="impact-number"><b>{{ totalDonsAnime() | number:'1.0-3':'fr' }} DT</b><span>collectés par {{ voyageursSolidairesAnimes() }} voyageurs</span></div>
+  <section class="resume" aria-label="Résumé des réservations et des dons">
+    <div class="resume-voyages">
+      <button type="button" (click)="ouvrirFiltre('AVENIR')"><b>{{ nombreAVenir() }}</b><span>À venir</span></button>
+      <button type="button" class="a-payer" [class.actif]="nombreAPayer() > 0" (click)="ouvrirFiltre('PAIEMENT')"><b>{{ nombreAPayer() }}</b><span>À payer</span></button>
+      <button type="button" (click)="ouvrirFiltre('VECUES')"><b>{{ nombreVecues() }}</b><span>Vécues</span></button>
     </div>
-    <div class="reservation-stats">
-      <div><b>{{ nombreAVenir() }}</b><span>À venir</span></div>
-      <div class="stat-pending"><b>{{ nombreAPayer() }}</b><span>À payer</span></div>
-      <div><b>{{ nombreVecues() }}</b><span>Vécue(s)</span></div>
+    <div class="resume-don">
+      <span class="resume-coeur" aria-hidden="true">♥</span>
+      <div>
+        @if (donPersonnel() > 0) { <b>Tu as offert {{ donPersonnel() | number:'1.0-3':'fr' }} DT</b> }
+        @else { <b>Offre 1 dinar à ton prochain paiement</b> }
+        @if (totalDonsAnime() > 0) { <span>Ensemble, les voyageurs Guidini ont réuni {{ totalDonsAnime() | number:'1.0-0':'fr' }} DT pour l’association partenaire.</span> }
+        @else { <span>Chaque dinar soutient l’association partenaire Guidini.</span> }
+      </div>
     </div>
   </section>
 
@@ -36,6 +40,15 @@
   } @else if (!reservations().length) {
     <div class="state state-empty"><span class="empty-icon">✦</span><h2>Ton prochain souvenir commence ici</h2><p>Tu n’as pas encore de réservation. Parcours nos activités, circuits et offres en Tunisie.</p><a routerLink="/touriste/catalogue" class="cta">Explorer les expériences</a></div>
   } @else {
+    <div class="vue-switch" role="group" aria-label="Affichage des réservations">
+      <button type="button" [class.active]="vue() === 'LISTE'" [attr.aria-pressed]="vue() === 'LISTE'" (click)="vue.set('LISTE')">Liste</button>
+      <button type="button" [class.active]="vue() === 'CALENDRIER'" [attr.aria-pressed]="vue() === 'CALENDRIER'" (click)="vue.set('CALENDRIER')">Calendrier</button>
+    </div>
+    @if (vue() === 'CALENDRIER') {
+      @defer {
+        <app-calendrier-reservations [reservations]="reservations()" [titres]="titresReservations()" [payes]="montantsPayes()" (modifiee)="remplacerReservation($event)" />
+      } @placeholder { <p>Chargement du calendrier…</p> }
+    } @else {
     <div class="reservation-toolbar">
       <nav class="reservation-filters" aria-label="Filtrer les réservations">
         <button type="button" [class.active]="filtre() === 'TOUTES'" (click)="filtre.set('TOUTES')">Toutes {{ reservations().length }}</button>
@@ -124,6 +137,7 @@
       }
       @if (!reservationsVisibles().length) { <div class="state state-empty filtered-empty"><h2>Aucune réservation trouvée</h2><p>Essaie un autre filtre ou une autre recherche.</p></div> }
     </section>
+    }
   }
 
   @if (annulationDemandee(); as reservation) {

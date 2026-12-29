@@ -113,7 +113,7 @@ class SecuriteMs3Test {
         String corps = "{\"idReservation\":10,\"mode\":\"CARTE_BANCAIRE\",\"simulationEchec\":false,"
                 + "\"numeroCarte\":\"4242424242424242\",\"titulaireCarte\":\"Ben Hassine\","
                 + "\"expirationCarte\":\"12/30\",\"cryptogramme\":\"123\",\"codeSecure\":\"A1B2C3\","
-                + "\"otpEssais\":0}";
+                + "\"otpEssais\":0,\"arrondiAccepte\":false,\"acompte20\":false,\"supplementaire\":false,\"acceptePrelevement\":false}";
         mvc.perform(post("/api/paiements").with(acteur(2, "TOURISTE")).contentType(MediaType.APPLICATION_JSON)
                 .content(corps)).andExpect(status().isForbidden());
         verify(paiementService, never()).effectuerPaiement(any());

@@ -51,8 +51,6 @@ h1 { margin: 8px 0; color: #0b2a6f; font-size: clamp(30px,4vw,42px); letter-spac
 .edit-error { margin-top: 13px; }
 .save-participants { border: 1px solid #2058d8; color: white; background: #2058d8; }
 @media (max-width: 680px) { :host { padding: 28px 16px 45px; }.page-head { align-items: start; flex-direction: column; margin-bottom: 24px; }.reservation-card { grid-template-columns: 42px minmax(0,1fr); gap: 13px; padding: 17px; }.card-mark { width: 42px; height: 42px; border-radius: 13px; font-size: 21px; }.card-total { grid-column: 2; justify-items: start; margin-top: 4px; padding: 11px 0 0; border: 0; border-top: 1px solid #edf0f5; }.list-intro { align-items: baseline; }.list-intro span { text-align: right; }.card-top { align-items: start; flex-direction: column; gap: 6px; }.guests { line-height: 1.6; }.cancel-backdrop { padding: 14px; }.cancel-dialog { padding: 27px 21px 22px; border-radius: 20px; }.cancel-dialog h2 { font-size: 22px; }.cancel-toast { top: 76px; right: 12px; grid-template-columns: 32px minmax(0,1fr) 26px; gap: 8px; padding: 13px; }.toast-icon { width: 31px; height: 31px; }.dialog-actions { grid-template-columns: 1fr; }.dialog-actions button { min-height: 43px; } }
-.impact-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:15px;margin:0 0 23px;padding:17px 20px;border:1px solid #d9eddf;border-radius:17px;background:linear-gradient(110deg,#f2fbf5,#fff);box-shadow:0 8px 24px #1b70400a}.impact-mark{display:grid;width:42px;height:42px;place-items:center;border-radius:14px;background:#e4f6e9;font-size:21px}.impact-copy{display:grid;gap:3px}.impact-copy>span{color:#188052;font-size:9px;font-weight:900;letter-spacing:.12em}.impact-copy b{color:#143768;font-size:13px}.impact-copy small{color:#70819a;font-size:10px}.impact-number{display:grid;gap:3px;min-width:95px;padding-left:16px;border-left:1px solid #dcebe0}.impact-number b{color:#178454;font-size:16px;font-variant-numeric:tabular-nums}.impact-number span{color:#71819a;font-size:9px}@media(max-width:680px){.impact-card{grid-template-columns:auto 1fr 1fr;gap:11px;padding:14px}.impact-copy{grid-column:2/4}.impact-number{padding:10px 0 0;border-left:0;border-top:1px solid #dcebe0}.impact-number:last-child{padding-left:12px;border-left:1px solid #dcebe0;border-top:0}}
-
 /* Cartes de réservation inspirées de la maquette: visuel, trajet et billet. */
 :host { padding-top: 34px; }
 .reservations-page { width: min(1440px, 100%); }
@@ -134,3 +132,25 @@ h1 { margin: 8px 0; color: #0b2a6f; font-size: clamp(30px,4vw,42px); letter-spac
   .rail-amount-label { font-size: 11px; }
   .rail-amount { margin-left: auto; font-size: 17px; }
 }
+
+/* Bascule liste / calendrier */
+.vue-switch { display: inline-flex; gap: 4px; margin-bottom: 18px; padding: 4px; border-radius: 12px; background: #e6edf8; }
+.vue-switch button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 9px; color: #44587c; background: transparent; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.vue-switch button.active { color: #102957; background: white; box-shadow: 0 2px 6px rgba(11,42,111,.12); }
+
+.resume { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); overflow: hidden; margin-bottom: 26px; border: 1px solid #dde6f3; border-radius: 20px; background: white; }
+.resume-voyages { display: grid; grid-template-columns: repeat(3, 1fr); }
+.resume-voyages button { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 22px 24px; border: 0; border-right: 1px solid #e8eef7; color: #102957; background: none; font: inherit; text-align: left; cursor: pointer; }
+.resume-voyages button:last-child { border-right: 0; }
+.resume-voyages button:hover { background: #f5f8fd; }
+.resume-voyages button:focus-visible { outline: 3px solid #f97316; outline-offset: -4px; }
+.resume-voyages b { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.resume-voyages span { color: #5b6d8a; font-size: 14px; }
+.resume-voyages .a-payer.actif b { color: #d83f08; }
+.resume-don { display: flex; align-items: center; gap: 18px; padding: 22px 26px; background: #0f4a34; }
+.resume-coeur { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border-radius: 50%; color: #0f4a34; background: #8fe3b4; font-size: 26px; line-height: 1; }
+.resume-don div { display: grid; gap: 5px; }
+.resume-don b { color: white; font-size: 19px; line-height: 1.3; }
+.resume-don div span { color: #cdebdb; font-size: 14px; line-height: 1.5; }
+@media (max-width: 860px) { .resume { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .resume-voyages button { padding: 18px 16px; } .resume-don { padding: 20px 18px; } }

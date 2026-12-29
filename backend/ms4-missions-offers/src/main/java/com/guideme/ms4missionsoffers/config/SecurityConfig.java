@@ -36,7 +36,7 @@ public class SecurityConfig {
                     BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/actuator/health/**", "/actuator/info", "/error", "/swagger-ui/**",
+                .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error", "/swagger-ui/**",
                         "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .anyRequest().authenticated());
