@@ -196,6 +196,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    volumes:
+      - ./uploads/ms6-posts:/app/uploads/posts
     depends_on:
       mysql: { condition: service_healthy }
       eureka: { condition: service_started }
