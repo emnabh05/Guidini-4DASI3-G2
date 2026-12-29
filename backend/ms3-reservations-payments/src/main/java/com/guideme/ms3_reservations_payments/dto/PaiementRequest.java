@@ -20,14 +20,15 @@ public record PaiementRequest(
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) Integer otpEssais,
         boolean arrondiAccepte,
         boolean acompte20,
-        boolean supplementaire
+        boolean supplementaire,
+        boolean acceptePrelevement
 ) {
     public PaiementRequest(Long idReservation, ModePaiement mode, boolean simulationEchec,
                            String marqueCarte, String quatreDerniersChiffres, String numeroCarte,
                            String titulaireCarte, String expirationCarte, String cryptogramme,
                            String codeSecure, Integer otpEssais) {
         this(idReservation, mode, simulationEchec, marqueCarte, quatreDerniersChiffres,
-                numeroCarte, titulaireCarte, expirationCarte, cryptogramme, codeSecure, otpEssais, false, false, false);
+                numeroCarte, titulaireCarte, expirationCarte, cryptogramme, codeSecure, otpEssais, false, false, false, false);
     }
 
     public PaiementRequest(Long idReservation, ModePaiement mode, boolean simulationEchec,
@@ -36,14 +37,24 @@ public record PaiementRequest(
                            String codeSecure, Integer otpEssais, boolean arrondiAccepte) {
         this(idReservation, mode, simulationEchec, marqueCarte, quatreDerniersChiffres,
                 numeroCarte, titulaireCarte, expirationCarte, cryptogramme, codeSecure, otpEssais,
-                arrondiAccepte, false, false);
+                arrondiAccepte, false, false, false);
     }
 
     public PaiementRequest(Long idReservation, ModePaiement mode) {
-        this(idReservation, mode, false, null, null, null, null, null, null, null, null, false, false, false);
+        this(idReservation, mode, false, null, null, null, null, null, null, null, null, false, false, false, false);
     }
 
     public PaiementRequest(Long idReservation, ModePaiement mode, boolean simulationEchec) {
-        this(idReservation, mode, simulationEchec, null, null, null, null, null, null, null, null, false, false, false);
+        this(idReservation, mode, simulationEchec, null, null, null, null, null, null, null, null, false, false, false, false);
+    }
+
+    public PaiementRequest(Long idReservation, ModePaiement mode, boolean simulationEchec,
+                           String marqueCarte, String quatreDerniersChiffres, String numeroCarte,
+                           String titulaireCarte, String expirationCarte, String cryptogramme,
+                           String codeSecure, Integer otpEssais, boolean arrondiAccepte,
+                           boolean acompte20, boolean supplementaire) {
+        this(idReservation, mode, simulationEchec, marqueCarte, quatreDerniersChiffres, numeroCarte,
+                titulaireCarte, expirationCarte, cryptogramme, codeSecure, otpEssais, arrondiAccepte,
+                acompte20, supplementaire, false);
     }
 }

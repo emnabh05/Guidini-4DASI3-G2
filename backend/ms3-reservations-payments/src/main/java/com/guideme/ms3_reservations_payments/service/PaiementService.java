@@ -8,6 +8,7 @@ import com.guideme.ms3_reservations_payments.entity.Reservation;
 import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
 import com.guideme.ms3_reservations_payments.exception.ConflictException;
+import com.guideme.ms3_reservations_payments.exception.BadRequestException;
 import com.guideme.ms3_reservations_payments.exception.ResourceNotFoundException;
 import com.guideme.ms3_reservations_payments.repository.PaiementRepository;
 import com.guideme.ms3_reservations_payments.repository.ReservationRepository;
@@ -29,6 +30,8 @@ import java.math.RoundingMode;
 @RequiredArgsConstructor
 public class PaiementService {
 
+    private static final BigDecimal DON_SOLIDAIRE = new BigDecimal("1.000");
+
     private final PaiementRepository paiementRepository;
     private final ReservationRepository reservationRepository;
     private final ReservationEventPublisher eventPublisher;
@@ -36,6 +39,9 @@ public class PaiementService {
 
     @Value("${ms3.don.association-id:association-partenaire-guidini}")
     private String associationId;
+
+    @Value("${ms3.echeance-heures:72}")
+    private long echeanceHeures;
 
     @Transactional
     public PaiementResponse effectuerPaiement(PaiementRequest req) {
@@ -92,6 +98,14 @@ public class PaiementService {
         if (req.acompte20() && req.mode() == com.guideme.ms3_reservations_payments.enums.ModePaiement.ESPECES) {
             throw new ConflictException("L'acompte de 20 % est disponible uniquement par carte bancaire ou PayPal.");
         }
+        if (req.acompte20() && !req.acceptePrelevement()) {
+            throw new BadRequestException("L'accord au prélèvement automatique simulé est obligatoire pour l'acompte.");
+        }
+        LocalDateTime maintenant = LocalDateTime.now();
+        if (req.acompte20() && (reservation.getDateExperience() == null
+                || reservation.getDateExperience().isBefore(maintenant.plusHours(echeanceHeures)))) {
+            throw new ConflictException("Paiement total obligatoire");
+        }
         BigDecimal montantDu = req.acompte20()
                 ? reservation.getMontantTotal().multiply(new BigDecimal("0.20")).setScale(3, RoundingMode.HALF_UP)
                 : reservation.getMontantTotal().setScale(3, RoundingMode.HALF_UP);
@@ -122,6 +136,17 @@ public class PaiementService {
             MachineEtatsReservation.paiement(paiement, StatutPaiement.VALIDE);
         }
         paiement = paiementRepository.save(paiement);
+
+        if (req.mode() == com.guideme.ms3_reservations_payments.enums.ModePaiement.ESPECES) {
+            reservation.setDateLimitePaiement(reservation.calculerLimiteEspeces(echeanceHeures));
+            reservation.setDatePrelevement(null);
+        } else if (req.acompte20()) {
+            reservation.setDateLimitePaiement(null);
+            reservation.setDatePrelevement(reservation.getDateExperience().minusHours(echeanceHeures));
+        } else {
+            reservation.setDateLimitePaiement(null);
+            reservation.setDatePrelevement(null);
+        }
 
         MachineEtatsReservation.reservation(reservation, StatutReservation.CONFIRMEE);
         reservationRepository.save(reservation);
@@ -201,8 +226,14 @@ public class PaiementService {
         if (!administrateur && !proprietaireDe(reservation, idPrestataire)) {
             throw new ForbiddenException("Seul le prestataire de cette expérience peut confirmer le règlement.");
         }
+        if (reservation.getDateLimitePaiement() != null
+                && LocalDateTime.now().isAfter(reservation.getDateLimitePaiement())) {
+            throw new ConflictException("La date limite de paiement en espèces est dépassée.");
+        }
         MachineEtatsReservation.paiement(paiement, StatutPaiement.VALIDE);
         paiementRepository.save(paiement);
+        reservation.setDateLimitePaiement(null);
+        reservationRepository.save(reservation);
         // MS7 déduplique la notification de réservation et crée uniquement celle du paiement.
         eventPublisher.publierReservationConfirmee(reservation, StatutPaiement.VALIDE);
         return PaiementResponse.from(paiement);
@@ -227,7 +258,8 @@ public class PaiementService {
 
     @Transactional(readOnly = true)
     public PaiementImpactResponse getImpact() {
-        Object[] valeurs = paiementRepository.calculerImpactDons();
+        List<Object[]> lignes = paiementRepository.calculerImpactDons();
+        Object[] valeurs = lignes == null || lignes.isEmpty() ? null : lignes.get(0);
         BigDecimal total = valeurs != null && valeurs.length > 0 && valeurs[0] instanceof BigDecimal montant
                 ? montant : BigDecimal.ZERO;
         long voyageurs = valeurs != null && valeurs.length > 1 && valeurs[1] instanceof Number nombre
@@ -237,9 +269,6 @@ public class PaiementService {
 
     private BigDecimal calculerDon(BigDecimal montantDu, boolean accepte) {
         if (!accepte || montantDu == null || montantDu.signum() <= 0) return BigDecimal.ZERO.setScale(3);
-        BigDecimal montant = montantDu.setScale(3, RoundingMode.HALF_UP);
-        BigDecimal arrondi = montant.setScale(0, RoundingMode.CEILING).setScale(3);
-        if (arrondi.compareTo(montant) == 0) arrondi = arrondi.add(BigDecimal.ONE.setScale(3));
-        return arrondi.subtract(montant).setScale(3, RoundingMode.HALF_UP);
+        return DON_SOLIDAIRE;
     }
 }

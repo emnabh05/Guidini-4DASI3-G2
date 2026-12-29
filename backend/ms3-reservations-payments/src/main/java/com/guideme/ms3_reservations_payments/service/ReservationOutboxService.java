@@ -19,7 +19,15 @@ public class ReservationOutboxService {
 
     @Transactional
     public void enregistrer(ReservationOutboxEvent event) {
-        repository.save(event);
+        // Une seule ligne par réservation et par type : le règlement en espèces republie la ligne existante.
+        ReservationOutboxEvent existant = repository
+                .findByIdReservationAndTypeEvenement(event.getIdReservation(), event.getTypeEvenement()).orElse(null);
+        if (existant == null) {
+            repository.save(event);
+        } else {
+            existant.republier(event);
+            repository.save(existant);
+        }
     }
 
     @Transactional(readOnly = true)

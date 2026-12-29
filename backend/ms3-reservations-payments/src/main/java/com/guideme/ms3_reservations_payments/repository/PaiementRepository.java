@@ -18,6 +18,8 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
 
     Optional<Paiement> findFirstByIdReservationOrderByDatePaiementDesc(Long idReservation);
 
+    List<Paiement> findByIdReservationAndStatut(Long idReservation, StatutPaiement statut);
+
     @Query(value = """
             SELECT COALESCE(SUM(p.montant_don), 0),
                    COALESCE(SUM(r.nombre_places), 0)
@@ -28,5 +30,5 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
               AND (p.statut = 'VALIDE'
                    OR (p.mode = 'ESPECES' AND p.statut = 'EN_ATTENTE' AND r.statut = 'CONFIRMEE'))
             """, nativeQuery = true)
-    Object[] calculerImpactDons();
+    List<Object[]> calculerImpactDons();
 }

@@ -54,6 +54,10 @@ public class Reservation {
 
     private LocalDateTime dateExperience;
 
+    private LocalDateTime dateLimitePaiement;
+
+    private LocalDateTime datePrelevement;
+
     private LocalDateTime dateExpiration;
 
     private Integer nombreAdultes;
@@ -90,6 +94,12 @@ public class Reservation {
 
     public void expirer() {
         this.statut = StatutReservation.EXPIREE;
+    }
+
+    /** Espèces : `heures` après la réservation, sans jamais dépasser le début de l'activité. */
+    public LocalDateTime calculerLimiteEspeces(long heures) {
+        LocalDateTime limite = dateReservation.plusHours(heures);
+        return dateExperience != null && dateExperience.isBefore(limite) ? dateExperience : limite;
     }
 
     @PrePersist

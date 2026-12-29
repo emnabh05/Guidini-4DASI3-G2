@@ -64,14 +64,10 @@
               <aside class="ticket-seat"><small>PLACE</small><b>{{ nombrePlaces() < 10 ? '0' + nombrePlaces() : nombrePlaces() }}</b><span class="locked-qr">♙</span><small>QR après paiement</small></aside>
             </article>
 
-            <section class="panel options-panel"><h2>Options de paiement</h2>
-              <label class="option-row deposit-option" [class.selected]="acompte20()"><span class="option-icon">▤</span><span><b>Payer un acompte de 20 %</b><small>{{ (total() * 0.2) | currency:'TND':'symbol':'1.0-2' }} maintenant, {{ (total() * 0.8) | currency:'TND':'symbol':'1.0-2' }} sur place</small></span><input type="checkbox" [checked]="acompte20()" (change)="choisirAcompte($any($event.target).checked)" aria-label="Payer un acompte de 20 pour cent"><span class="toggle" aria-hidden="true"></span></label>
-              <label class="option-row solidarity-option" [class.accepted]="arrondiAccepte()"><span class="option-icon heart">♥</span><span><b>Arrondi solidaire · +{{ montantDon() | number:'1.3-3':'fr' }} DT</b><small>Pour soutenir l’association partenaire Guidini</small></span><input type="checkbox" [checked]="arrondiAccepte()" (change)="changerArrondi($any($event.target).checked)" aria-label="Activer l’arrondi solidaire"><span class="toggle" aria-hidden="true"></span></label>
-            </section>
             <section class="panel cancellation-panel"><h2>Si tu dois annuler</h2><div class="cancel-progress"><span></span></div><div class="cancel-labels"><small>Aujourd’hui</small><b>48 h avant</b><small>Jour J</small></div><div class="cancel-legend"><span><i></i>Remboursé à 100 %</span><span><i></i>Paiement conservé</span></div><p>Les dates exactes s’afficheront dès que le prestataire fixera le jour.</p></section>
           </div>
           <aside class="panel order-summary"><span class="section-index">TON TOTAL</span><div class="order-line"><span>{{ adultes() }} × Adulte(s)</span><b>{{ adultes() * (disponibilite()?.prixAdulte ?? 0) | currency:'TND':'symbol':'1.0-2' }}</b></div>@if (enfants()) { <div class="order-line"><span>{{ enfants() }} × Enfant(s)</span><b>{{ enfants() * (disponibilite()?.prixEnfant ?? 0) | currency:'TND':'symbol':'1.0-2' }}</b></div> }
-            <div class="amount-box"><small>À payer maintenant</small><b>{{ montantAvecDon() | currency:'TND':'symbol':'1.0-2' }}</b></div>
+            <div class="amount-box"><small>À payer maintenant</small><b>{{ total() | currency:'TND':'symbol':'1.0-2' }}</b></div>
             @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
             <button type="button" class="primary continue-payment" [disabled]="envoi() || !disponibilite()" (click)="continuer()">{{ envoi() ? 'Création…' : 'Continuer vers le paiement' }} →</button>
             <small class="simulation-note">Paiement simulé · aucune transaction bancaire réelle</small>

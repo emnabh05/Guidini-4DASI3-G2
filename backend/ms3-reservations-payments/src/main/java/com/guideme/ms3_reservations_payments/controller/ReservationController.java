@@ -7,6 +7,7 @@ import com.guideme.ms3_reservations_payments.dto.ReservationRequest;
 import com.guideme.ms3_reservations_payments.dto.ReservationResponse;
 import com.guideme.ms3_reservations_payments.dto.ReservationModificationResponse;
 import com.guideme.ms3_reservations_payments.dto.BilletPublicResponse;
+import com.guideme.ms3_reservations_payments.dto.DatePrelevementRequest;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
 import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.service.ReservationService;
@@ -116,6 +117,16 @@ public class ReservationController {
     public ReservationResponse annuler(@PathVariable Long id,
                                        @RequestBody(required = false) AnnulationRequest req) {
         return reservationService.annulerReservation(id, KeycloakSecurity.idMetier(), req == null ? null : req.motif());
+    }
+
+    @PatchMapping("/{id}/date-prelevement")
+    @Operation(summary = "Choisir le jour du prélèvement du solde",
+            description = "Entre aujourd'hui et 72 h avant l'activité. Aujourd'hui : prélèvement simulé dans la minute.")
+    @ApiResponse(responseCode = "200", description = "Date du prélèvement modifiée.", content = @Content(schema = @Schema(implementation = ReservationResponse.class)))
+    @PreAuthorize("@acces.reservationDuClient(#id)")
+    public ReservationResponse deplacerPrelevement(@PathVariable Long id,
+                                                   @Valid @RequestBody DatePrelevementRequest req) {
+        return reservationService.deplacerPrelevement(id, req.date());
     }
 
     @DeleteMapping("/{id}")

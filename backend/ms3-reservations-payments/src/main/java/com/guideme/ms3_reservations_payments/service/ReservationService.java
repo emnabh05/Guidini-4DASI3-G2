@@ -50,6 +50,9 @@ public class ReservationService {
     private final Ms2CatalogueClient ms2CatalogueClient;
     private final ReservationEventPublisher eventPublisher;
 
+    @Value("${ms3.echeance-heures:72}")
+    private long echeanceHeures;
+
     @Transactional
     public ReservationResponse creerReservation(ReservationRequest req) {
         verifierCible(req);
@@ -211,13 +214,15 @@ public class ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Billet introuvable ou réservation non confirmée."));
         Paiement paiement = paiementRepository
                 .findFirstByIdReservationOrderByDatePaiementDesc(reservation.getIdReservation()).orElse(null);
-        BigDecimal don = paiement == null || paiement.getMontantDon() == null ? BigDecimal.ZERO : paiement.getMontantDon();
-        BigDecimal montantPaye = paiement == null
-                || paiement.getMode() == ModePaiement.ESPECES
-                || paiement.getStatut() != StatutPaiement.VALIDE
-                ? BigDecimal.ZERO : paiement.getMontant().subtract(don).max(BigDecimal.ZERO);
+        List<Paiement> paiementsValides = paiementRepository.findByIdReservationAndStatut(
+                reservation.getIdReservation(), StatutPaiement.VALIDE);
+        BigDecimal don = paiementsValides.stream().map(Paiement::getMontantDon)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal montantPaye = paiementsValides.stream()
+                .map(p -> p.getMontant().subtract(p.getMontantDon() == null ? BigDecimal.ZERO : p.getMontantDon())
+                        .max(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal reste = reservation.getMontantTotal().subtract(montantPaye).max(BigDecimal.ZERO);
-        if (paiement != null && paiement.getMode() == ModePaiement.ESPECES) reste = reste.add(don);
         return new BilletPublicResponse(reservation.getNumeroReservation(), reservation.getTypeReservation(),
                 reservation.getIdActivite(), reservation.getIdOffre(), reservation.getNombrePlaces(),
                 List.copyOf(reservation.getParticipants()), reservation.getMontantTotal(), reservation.getDateExperience(),
@@ -343,6 +348,7 @@ public class ReservationService {
         reservation.setNombreEnfants(nombreEnfants);
         reservation.setMontantTotal(nouveauMontant);
         reservation.setDateExperience(nouvelleDate);
+        recalculerEcheance(reservation, nouvelleDate);
         reservation.setMontantSupplementaireEnAttente(reservation.getStatut() == StatutReservation.CONFIRMEE
                 ? supplement : BigDecimal.ZERO.setScale(3));
         reservation.setMontantRemboursementEnAttente(remboursement.signum() > 0 ? remboursement : null);
@@ -386,20 +392,67 @@ public class ReservationService {
             throw new BadRequestException("Cette expérience est déjà passée; elle ne peut plus être annulée.");
         }
 
-        Paiement paiement = paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(id).orElse(null);
-        boolean remboursementEffectue = paiement != null && paiement.getStatut() == StatutPaiement.VALIDE
+        List<Paiement> paiements = paiementRepository.findByIdReservation(id);
+        boolean remboursementEffectue = paiements.stream().anyMatch(p -> p.getStatut() == StatutPaiement.VALIDE)
                 && reservation.getDateExperience() != null
                 && LocalDateTime.now().isBefore(reservation.getDateExperience().minusHours(48));
-        if (remboursementEffectue) MachineEtatsReservation.paiement(paiement, StatutPaiement.REMBOURSE);
+        if (remboursementEffectue) {
+            paiements.stream().filter(p -> p.getStatut() == StatutPaiement.VALIDE)
+                    .forEach(p -> MachineEtatsReservation.paiement(p, StatutPaiement.REMBOURSE));
+        }
         reservation.setMotifAnnulation(motif == null || motif.isBlank() ? null : motif.trim());
         MachineEtatsReservation.reservation(reservation, StatutReservation.ANNULEE);
         reservationRepository.save(reservation);
-        if (paiement != null) paiementRepository.save(paiement);
+        if (!paiements.isEmpty()) paiementRepository.saveAll(paiements);
+        Paiement dernierPaiement = paiementRepository
+                .findFirstByIdReservationOrderByDatePaiementDesc(id).orElse(null);
         eventPublisher.publierReservationAnnulee(reservation,
-                paiement == null ? null : paiement.getStatut(), remboursementEffectue);
+                dernierPaiement == null ? null : dernierPaiement.getStatut(), remboursementEffectue);
         // MS3 computes occupied places from EN_ATTENTE_PAIEMENT/CONFIRMEE only.
         // ANNULEE therefore releases them in the next availability calculation without changing MS2.
         return toResponse(reservation);
+    }
+
+    /** Le touriste avance son prélèvement ; il ne peut jamais le repousser après l'échéance (72 h avant). */
+    @Transactional
+    public ReservationResponse deplacerPrelevement(Long id, LocalDate date) {
+        Reservation reservation = trouver(id);
+        if (reservation.getStatut() != StatutReservation.CONFIRMEE || reservation.getDatePrelevement() == null
+                || reservation.getDateExperience() == null) {
+            throw new ConflictException("Aucun prélèvement n'est prévu pour cette réservation.");
+        }
+        LocalDate aujourdhui = LocalDate.now();
+        if (date.isBefore(aujourdhui)) {
+            throw new BadRequestException("La date du prélèvement ne peut pas être dans le passé.");
+        }
+        LocalDateTime limite = reservation.getDateExperience().minusHours(echeanceHeures);
+        if (date.isAfter(limite.toLocalDate())) {
+            throw new ConflictException("Le prélèvement doit avoir lieu au plus tard " + echeanceHeures
+                    + " h avant l'activité.");
+        }
+        LocalDateTime nouvelleDate;
+        if (date.equals(aujourdhui)) nouvelleDate = LocalDateTime.now();
+        else if (date.equals(limite.toLocalDate())) nouvelleDate = limite;
+        else nouvelleDate = date.atTime(12, 0);
+        reservation.setDatePrelevement(nouvelleDate);
+        return toResponse(reservationRepository.save(reservation));
+    }
+
+    private void recalculerEcheance(Reservation reservation, LocalDateTime dateExperience) {
+        if (reservation.getStatut() != StatutReservation.CONFIRMEE) return;
+        List<Paiement> paiements = paiementRepository.findByIdReservation(reservation.getIdReservation());
+        boolean especesEnAttente = paiements.stream().anyMatch(p -> p.getMode() == ModePaiement.ESPECES
+                && p.getStatut() == StatutPaiement.EN_ATTENTE);
+        boolean acompteValide = paiements.stream().anyMatch(p -> p.isAcompte20()
+                && p.getStatut() == StatutPaiement.VALIDE);
+        // Sans date limite, l'attente concerne un supplément : la réservation déjà payée ne doit pas être annulée.
+        if (especesEnAttente && reservation.getDateLimitePaiement() != null) {
+            reservation.setDateLimitePaiement(reservation.calculerLimiteEspeces(echeanceHeures));
+            reservation.setDatePrelevement(null);
+        } else if (acompteValide) {
+            reservation.setDateLimitePaiement(null);
+            reservation.setDatePrelevement(dateExperience == null ? null : dateExperience.minusHours(echeanceHeures));
+        }
     }
     @Transactional
     public void supprimerReservation(Long id) {
