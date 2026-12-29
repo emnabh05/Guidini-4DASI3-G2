@@ -30,7 +30,7 @@ public class AccesMs4 {
     }
 
     public record Identite(long id, String role) {
-        public boolean agence() { return role.equals("PRESTATAIRE"); }
+        public boolean agence() { return role.equals("PRESTATAIRE") || role.equals("ADMIN"); }
 
         public boolean professionnel() { return role.equals("GUIDE") || role.equals("CHAUFFEUR"); }
 

@@ -71,8 +71,12 @@ export class MissionsEtat {
   readonly actives = computed(() => this.engagements().filter(x => x.statut === 'À venir' || x.statut === 'En cours'));
   readonly recues = computed(() => this.invitations().filter(m => m.invitation?.origineInvitation !== 'SPONTANEE'));
   readonly candidatures = computed(() => this.invitations().filter(m => m.invitation?.origineInvitation === 'SPONTANEE'));
-  readonly enAttente = computed(() => this.recues().filter(i => i.invitation?.mission.statut === 'OUVERTE' && !i.invitation.attendAgence && !this.delai.expiree(i.invitation) &&
-    (i.statutInvitation === 'EN_ATTENTE' || i.statutInvitation === 'EN_NEGOCIATION')).length);
+  readonly aRepondre = computed(() => this.recues().filter(i => i.invitation?.mission.statut === 'OUVERTE' && !i.invitation.attendAgence && !this.delai.expiree(i.invitation) &&
+    (i.statutInvitation === 'EN_ATTENTE' || i.statutInvitation === 'EN_NEGOCIATION')));
+  readonly enAttente = computed(() => this.aRepondre().length);
+  readonly derniereInvitation = computed(() => this.aRepondre()
+    .filter(m => m.statutInvitation === 'EN_ATTENTE')
+    .sort((a, b) => Date.parse(b.invitation!.notifieeLe) - Date.parse(a.invitation!.notifieeLe))[0]);
   readonly message = signal('');
   readonly filtres = signal({ recherche: '', lieu: '', periode: '', type: '' });
   readonly resultats = computed(() => {

@@ -215,7 +215,7 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Le frontend est disponible sur `http://localhost:4200`, la Gateway sur `http://localhost:8080` et Eureka sur `http://localhost:8761`. Kafka est disponible depuis l’ordinateur hôte sur `localhost:29092` et depuis les conteneurs sur `kafka:9092`.
+Le frontend est disponible sur `http://localhost:4200`, la Gateway sur `http://localhost:8080` et Eureka sur `http://localhost:8761`. Dans Docker Compose, les clients Kafka utilisent uniquement `kafka:9092` sur le réseau interne. Aucun port Kafka n’est publié sur Windows. Le volume `kafka-data` conserve les topics et les messages.
 
 phpMyAdmin (bases MySQL) est disponible sur `http://localhost:8088`. Arrêter MySQL de XAMPP et les services lancés depuis IntelliJ avant de démarrer : ils utilisent les mêmes ports.
 

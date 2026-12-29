@@ -12,19 +12,19 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
   outline-offset: 3px;
 }
 svg { width: 1.28em; height: 1.28em; flex: none; vertical-align: middle; }
-.offres-page { padding: clamp(18px, 1.35vw, 24px) clamp(16px, 1.85vw, 32px) 38px; }
+.offres-page { padding: 14px clamp(16px, 1.85vw, 32px) 38px; }
 .barre-filtres {
   display: grid;
   grid-template-columns: minmax(175px, 2fr) minmax(180px, 1.3fr) minmax(115px, .85fr) minmax(145px, 1fr) auto;
   align-items: center;
-  gap: clamp(9px, 1.25vw, 22px);
-  margin: 0 0 clamp(18px, 1.6vw, 28px);
+  gap: 12px;
+  margin: 0 0 14px;
 }
 .champ { position: relative; display: grid; align-items: center; }
 .champ > svg { position: absolute; left: 15px; pointer-events: none; width: 23px; height: 23px; }
 .champ input, .champ select {
   width: 100%;
-  height: clamp(46px, 3.35vw, 56px);
+  height: 44px;
   padding-inline: 46px 14px;
   border: 1.5px solid var(--bordure);
   border-radius: 13px;
@@ -53,7 +53,7 @@ svg { width: 1.28em; height: 1.28em; flex: none; vertical-align: middle; }
   color: #211441;
   border-color: transparent;
 }
-.barre-filtres > .publier { min-height: clamp(46px, 3.35vw, 56px); padding-inline: clamp(13px, 1.6vw, 27px); white-space: nowrap; }
+.barre-filtres > .publier { min-height: 44px; padding-inline: clamp(13px, 1.6vw, 27px); white-space: nowrap; }
 .publier:hover { background: #ff982a; }
 .publier:disabled { opacity: .55; cursor: default; }
 .secondaire:hover { background: #eaf2ff; }
@@ -65,7 +65,7 @@ svg { width: 1.28em; height: 1.28em; flex: none; vertical-align: middle; }
   display: grid;
   grid-template-columns: minmax(0, 2.9fr) minmax(270px, 1fr);
   align-items: stretch;
-  gap: clamp(14px, 1.4vw, 24px);
+  gap: 14px;
 }
 .liste { min-width: 0; }
 .categories { display: flex; flex-wrap: wrap; gap: clamp(8px, 1.2vw, 20px); padding: clamp(9px, .9vw, 15px) 9px clamp(12px, 1vw, 17px); }
@@ -80,19 +80,19 @@ svg { width: 1.28em; height: 1.28em; flex: none; vertical-align: middle; }
 .categories button:hover { background: #e7f0ff; }
 .categories button.active { background: var(--bleu); border-color: var(--bleu); color: white; }
 .cartes, .calendrier { border: 1px solid #f0f4fa; border-radius: 19px; background: white; box-shadow: 0 8px 18px #234b9420; }
-.cartes { padding-inline: clamp(14px, 1.4vw, 24px); }
+.cartes { padding-inline: 14px; }
 .offre-ligne {
   display: grid;
   grid-template-columns: clamp(92px, 9.8vw, 164px) minmax(0, 1.8fr) minmax(0, .88fr) minmax(0, .82fr) auto;
   align-items: center;
   gap: clamp(10px, 1.65vw, 28px);
-  min-height: clamp(124px, 9.3vw, 157px);
+  min-height: 94px;
   padding-block: 12px;
 }
 .offre-ligne + .offre-ligne { border-top: 1px solid #eaf0fa; }
 .offre-ligne img { width: 100%; aspect-ratio: 1.4; object-fit: cover; border-radius: 13px; }
 .offre-info { display: grid; gap: 5px; }
-.offre-info h2 { font-size: clamp(1.04rem, 1.49vw, 1.55rem); letter-spacing: -.045em; line-height: 1.16; font-weight: 800; }
+.offre-info h2 { font-size: 1.02rem; letter-spacing: -.045em; line-height: 1.16; font-weight: 800; }
 .offre-info p { display: flex; align-items: center; gap: 9px; font-size: clamp(.81rem, 1.03vw, 1.08rem); font-weight: 650; line-height: 1.23; }
 .tarif-offre, .statut-offre {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -113,11 +113,11 @@ svg { width: 1.28em; height: 1.28em; flex: none; vertical-align: middle; }
 .vide { display: grid; justify-items: center; gap: 14px; padding: 45px 12px; }
 .vide h2 { font-size: 1.2rem; }
 
-.calendrier { padding: clamp(14px, 1.4vw, 24px); }
-.calendrier h2 { display: flex; align-items: center; gap: 10px; font-size: clamp(1.14rem, 1.5vw, 1.54rem); letter-spacing: -.04em; font-weight: 800; }
+.calendrier { padding: 14px; }
+.calendrier h2 { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; letter-spacing: -.04em; font-weight: 800; }
 .calendrier h2 svg { width: 1.38em; height: 1.38em; }
 .mois { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: clamp(12px, 1.35vw, 23px); }
-.mois h3 { font-size: 1.12rem; text-transform: capitalize; }
+.mois h3 { font-size: 1.02rem; text-transform: capitalize; }
 .mois button { border-color: transparent; }
 .calendrier-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 7px; }
 .jour-semaine, .jour { display: grid; place-items: center; aspect-ratio: 1.25; font-size: clamp(.77rem, .97vw, .98rem); font-weight: 750; }

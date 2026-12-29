@@ -6,7 +6,7 @@
 </ng-template>
 
 @if (section() === "invitations") {
-  <section class="panneau">
+  <section class="panneau" [class.boite-invitations]="!lienVisible()">
     <div class="panneau-titre">
       <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Mes invitations ({{ etat.recues().length }})</h2>
       @if (lienVisible()) {
@@ -17,16 +17,20 @@
       <article class="invitation">
         <img [src]="mission.image" alt="" />
         <div class="invitation-texte">
-          <h3>Invitation – {{ mission.titre }}</h3>
+          <h3>{{ mission.titre }}</h3>
           <p class="meta">{{ mission.lieu }} · {{ mission.invitation?.mission?.langue }}</p>
           <p class="meta">{{ mission.description }}</p>
           <p class="meta"><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'calendar' }" />{{ mission.dates }}</p>
         </div>
         @if (mission.invitation; as invitation) {
-          <app-negociation [invitation]="invitation" (actualiser)="etat.charger()" />
-          @if (invitation.statut === 'RETENUE') { <a routerLink="/missions">Voir mes missions</a> }
+          <div class="reponse-invitation">
+            <app-negociation [invitation]="invitation" (actualiser)="etat.charger()" />
+            @if (invitation.statut === 'RETENUE') { <a class="lien-action" routerLink="/missions">Voir mes missions</a> }
+          </div>
         }
       </article>
+    } @empty {
+      <p class="meta">Aucune invitation reçue.</p>
     }
   </section>
 } @else {

@@ -10,7 +10,7 @@ import { IconesProfessionnelles, MissionsEtat } from './missions-etat';
   selector: 'app-panneau-professionnel',
   imports: [Negociation, NgTemplateOutlet, RouterLink],
   templateUrl: './panneau-professionnel.html',
-  styles: ':host { display: block; min-width: 0; } .invitation-texte { grid-column: 2 / -1; }',
+  styles: ':host { display: block; min-width: 0; }',
 })
 export class PanneauProfessionnel {
   readonly session = inject(Session);

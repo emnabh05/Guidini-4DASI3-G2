@@ -13,15 +13,29 @@ const initial: Vehicule = {marque:'',modele:'',type:'Berline',places:4,bagages:2
 })
 export class MonVehicule {
   private readonly api = inject(ApiMs4);
-  readonly vehicule = input.required<Vehicule|null>();
-  readonly sauvegarde = output<Vehicule>();
+  readonly vehicules = input.required<Vehicule[]>();
+  readonly sauvegarde = output<Vehicule[]>();
+  readonly retrait = signal<number|null>(null);
   readonly erreur = signal('');
   readonly attente = signal(false);
   readonly types = ['Citadine','Berline','SUV','4×4','Monospace','Van','Minibus','Autocar','Autre'];
   saisie = {...initial};
 
-  ouvrir(dialogue: HTMLDialogElement) {
-    this.saisie = {...(this.vehicule() ?? initial)};
+  async supprimer(id:number) {
+    if (this.attente() || this.retrait() !== id) return;
+    this.attente.set(true);
+    this.erreur.set('');
+    try {
+      this.sauvegarde.emit(await this.api.supprimerVehicule(id));
+      this.retrait.set(null);
+    } catch {
+      this.erreur.set('Impossible de retirer ce véhicule.');
+    } finally { this.attente.set(false); }
+  }
+
+  ouvrir(dialogue: HTMLDialogElement, fiche: Vehicule = initial) {
+    this.retrait.set(null);
+    this.saisie = {...fiche};
     this.erreur.set('');
     dialogue.showModal();
   }

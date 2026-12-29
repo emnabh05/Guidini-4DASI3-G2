@@ -1,0 +1,38 @@
+<header>
+  <div><h1>Toutes les missions</h1><p>Consultation en lecture seule · Tous les comptes</p></div>
+  <a routerLink="/admin/missions">Gérer mes missions →</a>
+</header>
+<div class="filtres">
+  <input type="search" aria-label="Rechercher une mission" placeholder="Mission, lieu ou agence" #champrecherche (input)="recherche.set(champrecherche.value)">
+  <select aria-label="Créateur" #champauteur (change)="auteur.set(champauteur.value)">
+    <option value="">Tous les créateurs</option>
+    @for (id of ids(); track id) { <option [value]="id">{{nom(id)}}</option> }
+  </select>
+  <select aria-label="Statut" #champstatut (change)="statut.set(champstatut.value)">
+    <option value="">Tous les statuts</option>
+    @for (s of statuts; track s[0]) { <option [value]="s[0]">{{s[1]}}</option> }
+  </select>
+</div>
+@if (liste.error()) {
+  <p role="alert">Impossible de charger les missions. <button (click)="liste.reload()">Réessayer</button></p>
+} @else if (liste.isLoading()) {
+  <p role="status">Chargement des missions…</p>
+} @else {
+  <p aria-live="polite">{{resultats().length}} sur {{missions().length}} missions</p>
+  @for (m of resultats(); track m.id) {
+    <details>
+      <summary>
+        <span><strong>{{m.titre}}</strong><small>{{nom(m.createurId)}}</small></span>
+        <span>{{m.lieu}}<small>{{m.dateDebut | date:'dd/MM/yyyy'}} – {{m.dateFin | date:'dd/MM/yyyy'}}</small></span>
+        <b [attr.data-etat]="m.statut">{{libelles[m.statut]}}</b>
+      </summary>
+      <div class="fiche">
+        <p>{{m.description}}</p>
+        <p>{{m.langue}} · {{m.nombreGuides}} guide(s) · {{m.nombreChauffeurs}} chauffeur(s)
+        @if (m.heureDebut) { · Début à {{m.heureDebut.slice(0,5)}} (Tunis) }</p>
+        @if (m.tarifGuide != null) { <p>Guide · {{m.tarifGuide}} DT / jour</p> }
+        @if (m.tarifChauffeur != null) { <p>Chauffeur · {{m.tarifChauffeur}} DT / jour</p> }
+      </div>
+    </details>
+  } @empty { <p>Aucune mission ne correspond aux filtres.</p> }
+}

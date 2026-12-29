@@ -17,7 +17,7 @@ public class ProfessionnelSearchService {
 
     private final ProfilProfessionnelRepository repository;
 
-    public List<ProfessionnelResponse> rechercher(String type, String langue) {
+    public List<ProfessionnelResponse> rechercher(String type, String langue, boolean photos) {
         TypeProfessionnel t = null;
         if (type != null && !type.isBlank()) {
             try {
@@ -34,7 +34,8 @@ public class ProfessionnelSearchService {
                         p.getUtilisateur().getNom(),
                         p.getUtilisateur().getPrenom(),
                         p.getTypeProfessionnel(), p.getDescription(),
-                        p.getDisponibilite(), p.getLangues(), p.getExperienceAns()))
+                        p.getDisponibilite(), p.getLangues(), p.getExperienceAns(),
+                        photos ? p.getUtilisateur().getPhoto() : null))
                 .toList();
     }
 }

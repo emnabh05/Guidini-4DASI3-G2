@@ -109,7 +109,7 @@ captchaToken: this.captchaToken
     };
 
     this.envoi = true;
-    this.http.post<any>('http://localhost:8080/api/utilisateurs', body).subscribe({
+    this.http.post<any>('/api/utilisateurs', body).subscribe({
       next: (u) => {
         this.envoi = false;
         this.message = u.statut === 'ACTIF'

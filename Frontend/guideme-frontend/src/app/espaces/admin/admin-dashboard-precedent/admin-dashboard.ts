@@ -66,7 +66,7 @@ export class AdminDashboard {
   }
 
   /** Menu commun, placé sur la maquette (le dernier lien est sous le trait). */
-  private static readonly HAUTEURS = [127, 186, 238, 291, 343, 394, 462];
+  private static readonly HAUTEURS = [127, 186, 238, 291, 343, 394, 446, 514];
   readonly nav = NAV_ADMIN.map((n, i) => ({ ...n, y: AdminDashboard.HAUTEURS[i], tx: 88 }));
 
   /* ===== Données réelles des microservices ; `null` = en cours de chargement ou service indisponible. ===== */

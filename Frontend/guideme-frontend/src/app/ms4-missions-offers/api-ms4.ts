@@ -4,6 +4,9 @@ import { firstValueFrom } from 'rxjs';
 
 export type TypePrestation = 'GUIDE' | 'CHAUFFEUR';
 export interface Absence { id:number; debut:string; fin:string; motif:string }
+export const statutsMission = { BROUILLON: 'En attente', OUVERTE: 'Publiée', ATTRIBUEE: 'En cours',
+  TERMINEE: 'Terminée', ANNULEE: 'Annulée' } as const;
+
 export interface MissionMs4 {
   createurId: number;
   id: number;
@@ -48,6 +51,7 @@ export interface InvitationMs4 {
 }
 
 export interface Vehicule {
+  id?: number;
   marque:string;
   modele:string;
   type:string;
@@ -60,6 +64,7 @@ export interface Vehicule {
 
 export interface OffreMs4 {
   vehicule?:Vehicule|null;
+  vehicules?:Vehicule[];
   id: number;
   prestataireId: number;
   typePrestation: TypePrestation;
@@ -74,6 +79,7 @@ export interface OffreMs4 {
 }
 
 export interface ProfilHub extends ProfilOffreMs4 {
+  photo?: string | null;
   idUtilisateur: number;
   nom: string;
   prenom: string;
@@ -97,10 +103,16 @@ export class ApiMs4 {
   occupes(debut:string, fin=debut) {
     return firstValueFrom(this.http.get<number[]>(this.planning+'/occupes',{params:{debut,fin}}));
   }
+  toutesMissions() { return firstValueFrom(this.http.get<MissionMs4[]>('/api/missions/toutes')); }
   missions() { return firstValueFrom(this.http.get<MissionMs4[]>('/api/missions')); }
   invitations() { return firstValueFrom(this.http.get<InvitationMs4[]>('/api/invitations')); }
-  monVehicule() { return firstValueFrom(this.http.get<Vehicule|null>('/api/offres/vehicule')); }
-  enregistrerVehicule(v:Vehicule) { return firstValueFrom(this.http.put<Vehicule>('/api/offres/vehicule',v)); }
+  private readonly parc = '/api/offres/vehicules';
+  mesVehicules() { return firstValueFrom(this.http.get<Vehicule[]>(this.parc)); }
+  enregistrerVehicule(v:Vehicule) {
+    return firstValueFrom(v.id == null ? this.http.post<Vehicule[]>(this.parc,v)
+      : this.http.put<Vehicule[]>(this.parc+'/'+v.id,v));
+  }
+  supprimerVehicule(id:number) { return firstValueFrom(this.http.delete<Vehicule[]>(this.parc+'/'+id)); }
   detailOffre(id:number) { return firstValueFrom(this.http.get<OffreMs4>('/api/offres/'+id)); }
   offres() { return firstValueFrom(this.http.get<OffreMs4[]>('/api/offres')); }
 
@@ -118,7 +130,7 @@ export class ApiMs4 {
   }
 
   annuaire() {
-    return firstValueFrom(this.http.get<ProfilHub[]>('/api/professionnels'));
+    return firstValueFrom(this.http.get<ProfilHub[]>('/api/professionnels', { params: { photos: true } }));
   }
 
   professionnels(type: TypePrestation, langue: string) {
