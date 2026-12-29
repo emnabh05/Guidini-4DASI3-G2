@@ -140,7 +140,6 @@ services:
       EUREKA_INSTANCE_HOSTNAME: ms3-reservations-payments
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      MS2_URL: http://ms2-produit-offre-touristique:8082
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
     depends_on:
