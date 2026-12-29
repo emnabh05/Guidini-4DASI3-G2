@@ -168,9 +168,12 @@ public class OffreProduitService {
     public OffreProduit publierDirectement(Long id, Long administrateurId) {
         ValidationMetier.identifiant(administrateurId);
         OffreProduit cible = consulterOffre(id);
-        ValidationMetier.modifiable(cible.getStatut());
-        ValidationMetier.exiger(Objects.equals(cible.getCreatedBy(), administrateurId)
-                && Objects.equals(cible.getProprietaireId(), administrateurId),
+        boolean archivee = cible.getStatut() == StatutPublication.ARCHIVEE;
+        if (!archivee) ValidationMetier.modifiable(cible.getStatut());
+        boolean propreCreation = Objects.equals(cible.getCreatedBy(), administrateurId)
+                && Objects.equals(cible.getProprietaireId(), administrateurId);
+        // Une offre archivee deja validee peut etre remise en ligne, meme si elle vient d'un prestataire.
+        ValidationMetier.exiger(propreCreation || (archivee && cible.getValidatedBy() != null),
                 "La publication directe est reservee aux propres creations de l'administrateur.");
         ValidationMetier.offre(cible, true);
         return publier(cible, administrateurId);

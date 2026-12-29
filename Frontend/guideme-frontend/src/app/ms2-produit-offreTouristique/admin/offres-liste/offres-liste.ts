@@ -4,12 +4,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { CatalogueStore } from '../catalogue.store';
 import { ADMIN_PROPRIETAIRE, CATALOGUE_CTX } from '../catalogue.context';
+import { PaginationTableau } from '../pagination/pagination';
+import { paginer } from '../pagination/paginer';
 import { OffreProduit, Produit, STATUTS, StatutPublication, statutLabel } from '../catalogue.model';
 
 /** Liste des offres touristiques (admin : toutes ; prestataire : les siennes). */
 @Component({
   selector: 'app-offres-liste',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, PaginationTableau],
   templateUrl: './offres-liste.html',
 })
 export class OffresListe {
@@ -45,6 +47,9 @@ export class OffresListe {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   });
 
+  /** 5 offres par page ; retour à la page 1 quand la recherche ou le statut change. */
+  readonly pagination = paginer(this.liste, () => [this.recherche(), this.statut()]);
+
   produits(o: OffreProduit) {
     return o.produitIds.map((id) => this.store.produit(id)).filter((p): p is Produit => !!p);
   }
@@ -67,8 +72,9 @@ export class OffresListe {
     return this.modifiable(s) || (!this.prestataire && s === 'PUBLIEE');
   }
 
+  /** L'administrateur publie ses propres offres et remet en ligne une offre archivée. */
   peutPublier(o: OffreProduit) {
-    return !this.prestataire && o.prestataire === ADMIN_PROPRIETAIRE && this.modifiable(o.statut);
+    return !this.prestataire && (o.statut === 'ARCHIVEE' || (o.prestataire === ADMIN_PROPRIETAIRE && this.modifiable(o.statut)));
   }
 
   soumettre(o: OffreProduit) {

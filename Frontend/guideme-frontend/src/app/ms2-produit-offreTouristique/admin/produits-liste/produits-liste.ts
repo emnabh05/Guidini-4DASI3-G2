@@ -5,6 +5,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CatalogueStore } from '../catalogue.store';
 import { CATALOGUE_CTX } from '../catalogue.context';
+import { PaginationTableau } from '../pagination/pagination';
+import { paginer } from '../pagination/paginer';
 import { CategorieProduit, Produit, STATUTS, StatutPublication, dureeLabel, statutLabel } from '../catalogue.model';
 
 type CleTri = 'duree' | 'prix' | 'date';
@@ -22,7 +24,7 @@ const FORMAT_DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 's
  */
 @Component({
   selector: 'app-produits-liste',
-  imports: [RouterLink],
+  imports: [RouterLink, PaginationTableau],
   templateUrl: './produits-liste.html',
   styleUrl: './produits-liste.scss',
   host: { '(window:scroll)': 'fermerMenu()', '(window:resize)': 'fermerMenu()' },
@@ -90,6 +92,9 @@ export class ProduitsListe {
         return b.updatedAt.localeCompare(a.updatedAt);
       });
   });
+
+  /** 5 produits par page ; retour à la page 1 quand la catégorie, la recherche, le statut ou le tri change. */
+  readonly pagination = paginer(this.liste, () => [this.categorie(), this.recherche(), this.statut(), this.tri()]);
 
   readonly titre = computed(() => (this.prestataire ? 'Mes produits' : this.estCircuit() ? 'Circuits' : 'Activités'));
 
