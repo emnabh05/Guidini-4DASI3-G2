@@ -162,8 +162,8 @@ class ReservationServiceTest {
                 .statut(StatutPaiement.VALIDE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
         when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(paiementRepository.findByIdReservation(1L)).thenReturn(List.of(paiement));
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
-        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
         ReservationResponse rep = service.annulerReservation(1L, 1L, "Changement de programme");
 
@@ -180,8 +180,8 @@ class ReservationServiceTest {
                 .statut(StatutPaiement.VALIDE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
         when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(paiementRepository.findByIdReservation(1L)).thenReturn(List.of(paiement));
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
-        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
         ReservationResponse rep = service.annulerReservation(1L, 1L, null);
 
@@ -195,8 +195,8 @@ class ReservationServiceTest {
                 .statut(StatutPaiement.EN_ATTENTE).build();
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
         when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(paiement));
+        when(paiementRepository.findByIdReservation(1L)).thenReturn(List.of(paiement));
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
-        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
         ReservationResponse rep = service.annulerReservation(1L, 1L, null);
 
@@ -223,6 +223,26 @@ class ReservationServiceTest {
     }
 
     @Test
+    void annulerRembourseTousLesPaiementsValides() {
+        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now().minusHours(1));
+        Paiement acompte = Paiement.builder().idPaiement(1L).idReservation(1L).montant(new BigDecimal("30"))
+                .statut(StatutPaiement.VALIDE).build();
+        Paiement solde = Paiement.builder().idPaiement(2L).idReservation(1L).montant(new BigDecimal("120"))
+                .statut(StatutPaiement.VALIDE).build();
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.findByIdReservation(1L)).thenReturn(List.of(acompte, solde));
+        when(paiementRepository.findFirstByIdReservationOrderByDatePaiementDesc(1L)).thenReturn(Optional.of(solde));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        when(paiementRepository.saveAll(any())).thenAnswer(i -> i.getArgument(0));
+
+        ReservationResponse rep = service.annulerReservation(1L, 1L, null);
+
+        assertThat(acompte.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+        assertThat(solde.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+        assertThat(rep.statutPaiement()).isEqualTo(StatutPaiement.REMBOURSE);
+    }
+
+    @Test
     void modifierParticipants_reservationAnnulee_Conflit() {
         Reservation r = reservation(StatutReservation.ANNULEE, LocalDateTime.now());
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
@@ -241,5 +261,39 @@ class ReservationServiceTest {
 
         assertThat(nombre).isEqualTo(1);
         assertThat(r.getStatut()).isEqualTo(StatutReservation.EXPIREE);
+    }
+
+    private Reservation avecPrelevement() {
+        ReflectionTestUtils.setField(service, "echeanceHeures", 72L);
+        Reservation r = reservation(StatutReservation.CONFIRMEE, LocalDateTime.now());
+        r.setDateExperience(java.time.LocalDate.now().plusDays(10).atTime(12, 0));
+        r.setDatePrelevement(r.getDateExperience().minusHours(72));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        return r;
+    }
+
+    @Test
+    void deplacerPrelevement_avantLaLimite_estAccepte() {
+        avecPrelevement();
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+        java.time.LocalDate jour = java.time.LocalDate.now().plusDays(3);
+
+        ReservationResponse rep = service.deplacerPrelevement(1L, jour);
+
+        assertThat(rep.datePrelevement()).isEqualTo(jour.atTime(12, 0));
+    }
+
+    @Test
+    void deplacerPrelevement_apresLaLimite_donneConflit() {
+        avecPrelevement();
+        assertThatThrownBy(() -> service.deplacerPrelevement(1L, java.time.LocalDate.now().plusDays(8)))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void deplacerPrelevement_dansLePasse_donneBadRequest() {
+        avecPrelevement();
+        assertThatThrownBy(() -> service.deplacerPrelevement(1L, java.time.LocalDate.now().minusDays(1)))
+                .isInstanceOf(BadRequestException.class);
     }
 }

@@ -1,0 +1,33 @@
+<main class="ticket-page">
+  <a routerLink="/" class="brand">✦ GUIDINI <span>· TUNISIE</span></a>
+  @if (chargement()) {
+    <section class="ticket-message"><span class="loader"></span><h1>Ouverture du billet…</h1></section>
+  } @else if (erreur() || !billet()) {
+    <section class="ticket-message"><div class="status-icon">!</div><h1>Billet indisponible</h1><p>Ce lien est invalide ou la réservation n’est pas encore confirmée.</p></section>
+  } @else {
+    @if (billet(); as b) {
+      <header class="ticket-heading"><span>GUIDINI · TUNISIE</span><h1>Ton billet est prêt ✓</h1><p>Présente cette page à l’agence lors de l’activité.</p></header>
+      <article class="ticket">
+        <div class="ticket-top"><b>✦ GUIDINI</b><span>E-BILLET</span></div>
+        <div class="ticket-body">
+          <section class="ticket-info">
+            <label>EXPÉRIENCE</label><h2>{{ titre(b) }}</h2>
+            <div class="ticket-grid">
+              <div><label>RÉFÉRENCE</label><strong>{{ b.numeroReservation }}</strong></div>
+              <div><label>VOYAGEURS</label><strong>{{ b.nombrePlaces }}</strong></div>
+              <div><label>DATE</label><strong>{{ b.dateExperience ? (b.dateExperience | date:'d MMM y':'':'fr') : 'À confirmer' }}</strong></div>
+              <div><label>STATUT</label><strong class="paid">{{ b.modePaiement === 'ESPECES' ? 'À régler sur place' : b.montantRestant > 0 ? 'Acompte versé' : 'Confirmé' }}</strong></div>
+            </div>
+            @if (b.participants.length) { <p class="participants">{{ b.participants.join(' · ') }}</p> }
+          </section>
+          <aside class="ticket-code">@if (qrImage()) { <img class="qr-image" [src]="qrImage()" alt="QR code sécurisé du billet"> }<b>Billet vérifié</b><small>Référence {{ b.numeroReservation }}</small></aside>
+        </div>
+        <footer class="ticket-footer">
+          <span>@if (b.modePaiement === 'ESPECES') { À régler sur place <b>{{ b.montantRestant | number:'1.3-3':'fr' }} DT</b> } @else { Payé <b>{{ b.montantPaye | number:'1.3-3':'fr' }} DT</b>@if (b.montantRestant > 0) { · Reste <b>{{ b.montantRestant | number:'1.3-3':'fr' }} DT</b> } }</span>
+          @if (b.arrondiAccepte && b.montantDon > 0) { <strong class="solidarity">💚 Voyageur solidaire · {{ b.montantDon | number:'1.3-3':'fr' }} DT</strong> }
+        </footer>
+      </article>
+      <button class="print-button" type="button" (click)="imprimer()">Télécharger / imprimer le billet</button>
+    }
+  }
+</main>

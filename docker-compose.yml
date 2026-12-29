@@ -1,3 +1,7 @@
+# Memoire de chaque microservice Java : l'ensemble doit tenir dans environ 7 Go.
+x-memoire-java: &memoire-java
+  JAVA_TOOL_OPTIONS: ${JAVA_OPTIONS:--Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
+
 services:
   mysql:
     image: mysql:8.4
@@ -13,6 +17,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    environment:
+      PMA_HOST: mysql
+    depends_on:
+      mysql: { condition: service_healthy }
+    ports:
+      - "8088:80"
 
   postgres-ms7:
     image: postgres:17-alpine
@@ -34,6 +47,7 @@ services:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--http-port=8180", "--hostname=http://localhost:8180", "--import-realm"]
     environment:
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}
     ports:
@@ -49,6 +63,7 @@ services:
       - "9092:9092"
       - "29092:29092"
     environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:29092
@@ -63,7 +78,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/9092"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -81,14 +96,33 @@ services:
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
 
+  # IA dans Docker, facultative (docker compose --profile ia up) : prevoir 3 Go de RAM en plus.
+  ollama:
+    image: ollama/ollama
+    profiles: ["ia"]
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull "$$OLLAMA_MODEL"
+        wait
+    volumes:
+      - ollama-data:/root/.ollama
+
   eureka:
     build: ./backend/eureka-server
+    environment:
+      <<: *memoire-java
     ports:
       - "8761:8761"
 
   ms1-users:
     build: ./backend/ms1-users
     environment:
+      <<: *memoire-java
       DB_URL: jdbc:mysql://mysql:3306/guidini?createDatabaseIfNotExist=true
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
@@ -108,6 +142,7 @@ services:
   ms2-produit-offre-touristique:
     build: ./backend/ms2-produit-offreTouristique
     environment:
+      <<: *memoire-java
       SPRING_PROFILES_ACTIVE: dev
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -130,7 +165,7 @@ services:
   ms3-reservations-payments:
     build: ./backend/ms3-reservations-payments
     environment:
-      JAVA_TOOL_OPTIONS: -Duser.timezone=Africa/Tunis
+      JAVA_TOOL_OPTIONS: ${JAVA_OPTIONS:--Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1} -Duser.timezone=Africa/Tunis
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ms3_db
@@ -140,7 +175,6 @@ services:
       EUREKA_INSTANCE_HOSTNAME: ms3-reservations-payments
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      MS2_URL: http://ms2-produit-offre-touristique:8082
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
     depends_on:
@@ -156,6 +190,7 @@ services:
   ms4-missions-offers:
     build: ./backend/ms4-missions-offers
     environment:
+      <<: *memoire-java
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
@@ -173,10 +208,16 @@ services:
   ms5-ai-recommendations:
     build: ./backend/ms5-ai-recommendations
     environment:
+      <<: *memoire-java
       EUREKA_URL: http://eureka:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
+      # Par defaut, Ollama installe sur le PC ; avec le profil "ia", mettre http://ollama:11434 dans .env.
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       eureka: { condition: service_started }
       kafka: { condition: service_healthy }
@@ -190,6 +231,7 @@ services:
   ms6-posts:
     build: ./backend/ms6-posts
     environment:
+      <<: *memoire-java
       DB_URL: jdbc:mysql://mysql:3306/guideme_ms6?createDatabaseIfNotExist=true
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-guidini-dev}
@@ -197,6 +239,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    volumes:
+      - ./uploads/ms6-posts:/app/uploads/posts
     depends_on:
       mysql: { condition: service_healthy }
       eureka: { condition: service_started }
@@ -236,6 +282,7 @@ services:
   api-gateway:
     build: ./backend/api-gateway
     environment:
+      <<: *memoire-java
       EUREKA_URL: http://eureka:8761/eureka/
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/Guidini
       KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/Guidini/protocol/openid-connect/certs
@@ -247,6 +294,32 @@ services:
       keycloak: { condition: service_started }
     ports:
       - "8080:8080"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  # Lecture sans connexion ; modification avec admin et GRAFANA_ADMIN_PASSWORD.
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/guidini-accueil.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    depends_on:
+      prometheus: { condition: service_started }
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
 
   frontend:
     build: ./Frontend/guideme-frontend
@@ -262,3 +335,6 @@ volumes:
   ms2-data:
   ms4-data:
   ms5-data:
+  ollama-data:
+  prometheus-data:
+  grafana-data:

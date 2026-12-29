@@ -1,0 +1,71 @@
+<div class="celebration-backdrop" (click)="fermerDialogue()">
+  <svg class="ink-definitions" aria-hidden="true" focusable="false">
+    <filter id="stamp-ink-rough" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="8" result="grain" />
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <section class="celebration-dialog" role="dialog" aria-modal="true" aria-labelledby="celebration-title"
+    aria-describedby="celebration-reference" (click)="$event.stopPropagation()">
+    <button #boutonFermer class="close" type="button" aria-label="Fermer la confirmation" (click)="fermerDialogue()">×</button>
+
+    <div class="ticket-float">
+      <article class="ticket-card" aria-label="Billet électronique de réservation">
+        <header class="ticket-heading"><span>✦ GUIDINI</span><strong>E-BILLET</strong></header>
+        <div class="ticket-main">
+          <div class="ticket-details">
+            <div class="ticket-field experience-field"><small>EXPÉRIENCE</small><b>{{ experience }}</b></div>
+            <div class="ticket-field"><small>RÉFÉRENCE</small><b>{{ reservation.numeroReservation }}</b></div>
+            <div class="ticket-meta">
+              <div class="ticket-field"><small>VOYAGEURS</small><b>{{ reservation.nombrePlaces }}</b></div>
+              <div class="ticket-field"><small>DATE</small><b>{{ reservation.dateExperience ? (reservation.dateExperience | date:'d MMM y':'':'fr') : 'Date à confirmer' }}</b></div>
+            </div>
+          </div>
+          <div class="qr-frame">
+            @if (qrCode) { <img class="ticket-qr" [src]="qrCode" alt="Vrai QR code de la réservation {{ reservation.numeroReservation }}"> }
+            @else { <span class="qr-unavailable" aria-label="QR code indisponible">QR</span> }
+          </div>
+        </div>
+        <div class="ticket-divider"></div>
+        <footer class="ticket-footer">
+          @if (paiement.mode === 'ESPECES') {
+            <b class="payment-total">À régler {{ paiement.montant | number:'1.3-3':'fr' }} DT</b>
+          } @else if (resteAPayer > 0) {
+            <b class="payment-total">Payé {{ paiement.montant | number:'1.3-3':'fr' }} DT · Reste {{ resteAPayer | number:'1.3-3':'fr' }} DT</b>
+          } @else {
+            <b class="payment-total">✓ Payé {{ paiement.montant | number:'1.3-3':'fr' }} DT</b>
+          }
+          @if (paiement.arrondiAccepte && paiement.montantDon > 0) {
+            <span class="solidarity-badge">💚 Voyageur solidaire</span>
+          }
+        </footer>
+
+        <div class="stamp" [style.--stamp-color]="couleurTampon" aria-label="Statut : {{ libelleTampon }}">
+          <div class="stamp-outline">
+            <strong>{{ libelleTampon }}</strong>
+            <b>✓ GUIDINI</b>
+            <small>{{ dateDuJour | date:'dd.MM.yyyy':'':'fr' }}</small>
+          </div>
+          <div class="ink-burst" aria-hidden="true">
+            @for (eclaboussure of eclaboussures; track eclaboussure.id) {
+              <i [style.--dx.px]="eclaboussure.dx" [style.--dy.px]="eclaboussure.dy"
+                [style.--delay.ms]="eclaboussure.delai" [style.--size.px]="eclaboussure.taille"></i>
+            }
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="confirmation-copy">
+      <span class="eyebrow">GUIDINI · TUNISIE</span>
+      <h2 id="celebration-title">Réservation confirmée <span>✓</span></h2>
+      <p id="celebration-reference">{{ reservation.numeroReservation }}</p>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="voirBillet.emit()">Voir mon billet</button>
+      <button class="secondary" type="button" (click)="telechargerRecu.emit()">Télécharger le reçu</button>
+    </div>
+  </section>
+</div>

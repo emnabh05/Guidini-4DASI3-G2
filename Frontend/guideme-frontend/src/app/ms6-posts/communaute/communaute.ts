@@ -3,7 +3,8 @@ import { DatePipe } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session, Utilisateur } from '../../ms1-users/session';
-import { Commentaire, PorteePosts, Post, StatutPost } from '../post.model';
+import { Recommandations } from '../../ms5-ai-recommendations/recommandations';
+import { Commentaire, PorteePosts, Post, ResumeCommentaires, StatutPost } from '../post.model';
 import { PostService, messageErreur } from '../post.service';
 
 interface FilDiscussion { c: Commentaire; niveau: number; }
@@ -25,6 +26,7 @@ const LIBELLES_ROLE: Record<string, string> = {
 export class Communaute implements OnInit {
   private readonly api = inject(PostService);
   private readonly session = inject(Session);
+  private readonly recommandations = inject(Recommandations);
 
   readonly portees: { label: string; portee: PorteePosts }[] = [
     { label: 'Fil complet', portee: 'TOUS' },
@@ -107,11 +109,47 @@ export class Communaute implements OnInit {
   // création
   nouveau = { titre: '', contenu: '', imageUrl: '', brouillon: false };
   envoiPost = signal(false);
+  uploadEnCours = signal(false);
   composerOuvert = signal(false);
 
   // édition d'un post
   enEdition = signal<number | null>(null);
   edition = { titre: '', contenu: '', imageUrl: '' };
+
+  selectionnerImage(event: Event, cible: 'create' | 'edit') {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.erreur.set('Veuillez sélectionner un fichier image.');
+      return;
+    }
+    this.erreur.set('');
+    this.uploadEnCours.set(true);
+    this.api.uploadImage(file).subscribe({
+      next: ({ url }) => {
+        if (cible === 'create') {
+          this.nouveau.imageUrl = url;
+        } else {
+          this.edition.imageUrl = url;
+        }
+        this.uploadEnCours.set(false);
+      },
+      error: (e) => {
+        this.uploadEnCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  retirerImage(cible: 'create' | 'edit') {
+    if (cible === 'create') {
+      this.nouveau.imageUrl = '';
+    } else {
+      this.edition.imageUrl = '';
+    }
+  }
 
   // commentaires, par post
   ouverts = signal<Set<number>>(new Set());
@@ -120,6 +158,147 @@ export class Communaute implements OnInit {
   reponseA = signal<Record<number, Commentaire | null>>({});
   commentaireEdite = signal<number | null>(null);
   texteEdite = '';
+
+  // likes (indicateur local persisté par navigateur + compteur global serveur)
+  likesLocal = signal<Set<number>>(this.chargerLikesLocaux());
+
+  // traduction IA (Groq) par post
+  readonly languesTraduction: { code: 'en' | 'fr' | 'ar' | 'zh'; label: string; drapeau: string }[] = [
+    { code: 'en', label: 'English', drapeau: '🇬🇧' },
+    { code: 'fr', label: 'Français', drapeau: '🇫🇷' },
+    { code: 'ar', label: 'العربية', drapeau: '🇹🇳' },
+    { code: 'zh', label: '中文', drapeau: '🇨🇳' },
+  ];
+  menuTraductionOuvert = signal<number | null>(null);
+  traductionEnCours = signal<number | null>(null);
+  traductions = signal<Record<number, { titre: string; contenu: string; langue: string }>>({});
+
+  basculerMenuTraduction(idPost: number) {
+    this.menuTraductionOuvert.update((actuel) => (actuel === idPost ? null : idPost));
+  }
+
+  libelleLangue(code: string): string {
+    return this.languesTraduction.find((l) => l.code === code)?.label ?? code;
+  }
+
+  traduire(p: Post, langue: 'en' | 'fr' | 'ar' | 'zh') {
+    this.menuTraductionOuvert.set(null);
+    this.traductionEnCours.set(p.idPost);
+    this.erreur.set('');
+    this.api.traduirePost(p.idPost, langue).subscribe({
+      next: (res) => {
+        this.traductions.update((map) => ({ ...map, [p.idPost]: res }));
+        this.traductionEnCours.set(null);
+      },
+      error: (e) => {
+        this.traductionEnCours.set(null);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  voirOriginal(idPost: number) {
+    this.traductions.update((map) => {
+      const copie = { ...map };
+      delete copie[idPost];
+      return copie;
+    });
+  }
+
+  // résumé IA des commentaires (Groq) par post
+  resumeEnCours = signal<number | null>(null);
+  resumes = signal<Record<number, ResumeCommentaires>>({});
+
+  resumerDiscussion(p: Post) {
+    this.resumeEnCours.set(p.idPost);
+    this.erreur.set('');
+    this.api.resumerPost(p.idPost).subscribe({
+      next: (res) => {
+        this.resumes.update((map) => ({ ...map, [p.idPost]: res }));
+        this.resumeEnCours.set(null);
+      },
+      error: (e) => {
+        this.resumeEnCours.set(null);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  fermerResume(idPost: number) {
+    this.resumes.update((map) => {
+      const copie = { ...map };
+      delete copie[idPost];
+      return copie;
+    });
+  }
+
+  // génération IA d'un titre et d'un paragraphe de description (Groq)
+  ideeIA = '';
+  generationEnCours = signal(false);
+
+  genererAvecIA() {
+    const idee = this.ideeIA.trim();
+    if (idee.length < 5) {
+      this.erreur.set('Décrivez brièvement votre idée (au moins 5 caractères).');
+      return;
+    }
+    this.erreur.set('');
+    this.generationEnCours.set(true);
+    this.api.genererBrouillon(idee).subscribe({
+      next: (res) => {
+        this.nouveau.titre = res.titre;
+        this.nouveau.contenu = res.contenu;
+        this.generationEnCours.set(false);
+        this.notifier('Titre et description générés par IA ✓');
+      },
+      error: (e) => {
+        this.generationEnCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  private chargerLikesLocaux(): Set<number> {
+    try {
+      const brut = localStorage.getItem('guidini_post_likes');
+      const ids = brut ? JSON.parse(brut) : [];
+      return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'number') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  private sauvegarderLikesLocaux(ids: Set<number>) {
+    try {
+      localStorage.setItem('guidini_post_likes', JSON.stringify([...ids]));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  estAime(idPost: number): boolean {
+    return this.likesLocal().has(idPost);
+  }
+
+  basculerLike(p: Post) {
+    const dejaAime = this.estAime(p.idPost);
+    const req = dejaAime ? this.api.retirerLike(p.idPost) : this.api.likerPost(p.idPost);
+    req.subscribe({
+      next: (maj) => {
+        this.remplacer(maj);
+        const suivants = new Set(this.likesLocal());
+        if (dejaAime) {
+          suivants.delete(p.idPost);
+        } else {
+          suivants.add(p.idPost);
+          this.recommandations.noter('JAIME', { texte: `${p.titre} ${p.contenu}` });
+        }
+        this.likesLocal.set(suivants);
+        this.sauvegarderLikesLocaux(suivants);
+      },
+      error: (e) => this.erreur.set(messageErreur(e)),
+    });
+  }
 
   ngOnInit() {
     this.synchroniserProfilCourant();

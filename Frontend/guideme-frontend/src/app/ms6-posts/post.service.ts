@@ -2,12 +2,14 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of } from 'rxjs';
 import {
+  BrouillonPost,
   Commentaire,
   CommentaireRequest,
   PorteePosts,
   Post,
   PostRequest,
   PostUpdateRequest,
+  ResumeCommentaires,
   StatutPost,
   UtilisateurPublic,
 } from './post.model';
@@ -48,6 +50,12 @@ export class PostService {
     return this.http.post<Post>(`${MS6_API}/posts`, req);
   }
 
+  uploadImage(file: File): Observable<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${MS6_API}/posts/images`, formData);
+  }
+
   modifierPost(id: number, req: PostUpdateRequest): Observable<Post> {
     return this.http.put<Post>(`${MS6_API}/posts/${id}`, req);
   }
@@ -58,6 +66,33 @@ export class PostService {
 
   supprimerPost(id: number): Observable<void> {
     return this.http.delete<void>(`${MS6_API}/posts/${id}`);
+  }
+
+  likerPost(id: number): Observable<Post> {
+    return this.http.post<Post>(`${MS6_API}/posts/${id}/like`, {});
+  }
+
+  retirerLike(id: number): Observable<Post> {
+    return this.http.delete<Post>(`${MS6_API}/posts/${id}/like`);
+  }
+
+  traduirePost(id: number, langue: 'en' | 'fr' | 'ar' | 'zh'): Observable<{ titre: string; contenu: string; langue: string }> {
+    return this.http.post<{ titre: string; contenu: string; langue: string }>(
+      `${MS6_API}/posts/${id}/traduire`,
+      { langue },
+    );
+  }
+
+  resumerPost(id: number): Observable<ResumeCommentaires> {
+    return this.http.post<ResumeCommentaires>(`${MS6_API}/posts/${id}/resumer`, {});
+  }
+
+  resumerCommentaires(id: number): Observable<ResumeCommentaires> {
+    return this.http.post<ResumeCommentaires>(`${MS6_API}/posts/${id}/resumer-commentaires`, {});
+  }
+
+  genererBrouillon(idee: string): Observable<BrouillonPost> {
+    return this.http.post<BrouillonPost>(`${MS6_API}/posts/generer-brouillon`, { idee });
   }
 
   // ---------- commentaires ----------

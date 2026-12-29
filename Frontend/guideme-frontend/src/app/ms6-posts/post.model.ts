@@ -18,6 +18,7 @@ export interface Post {
   dateModification: string | null;
   statut: StatutPost;
   nombreCommentaires: number;
+  nombreLikes: number;
 }
 
 export interface PostRequest {
@@ -63,4 +64,16 @@ export interface UtilisateurPublic {
   nom: string;
   prenom: string;
   role: string;
+}
+
+export interface ResumeCommentaires {
+  resume: string;
+  pointsForts: string[];
+  pointsFaibles: string[];
+  conseilsPratiques: string[];
+}
+
+export interface BrouillonPost {
+  titre: string;
+  contenu: string;
 }

@@ -34,4 +34,123 @@ h1 { margin: 8px 0; color: #0b2a6f; font-size: clamp(30px,4vw,42px); letter-spac
 .state { display: grid; min-height: 340px; place-content: center; justify-items: center; padding: 32px; border: 1px solid #e8edf5; border-radius: 22px; background: white; box-shadow: 0 12px 32px rgba(11,42,111,.06); text-align: center; }.state p { max-width: 470px; margin: 8px 0 0; color: #73819a; font-size: 14px; line-height: 1.6; }.state h2 { margin: 16px 0 0; color: #0b2a6f; font-size: 21px; }.state-icon,.empty-icon { display: grid; width: 54px; height: 54px; place-items: center; border-radius: 50%; color: #1d5bd8; background: #eef4ff; font-size: 24px; font-weight: 800; }.empty-icon { color: #f26a1b; background: #fff2e9; }.spinner { width: 26px; height: 26px; border: 3px solid #e1e9f6; border-top-color: #1d5bd8; border-radius: 50%; animation: spin .8s linear infinite; }.state-error .state-icon { color: #c43d34; background: #fff0ef; }.state button,.cta { margin-top: 19px; padding: 11px 17px; border: 0; border-radius: 11px; color: white; background: linear-gradient(100deg,#ff7a1a,#f25312); font: inherit; font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .cancel-toast,.refund-toast { border-color: #dce6fa; color: #284a7e; }.cancel-toast .toast-icon { color: #285cb4; background: #edf3ff; }
+.action-success { margin: 0 0 12px; padding: 11px 14px; border: 1px solid #cdebd8; border-radius: 11px; color: #18744c; background: #eefaf2; font-size: 13px; }
+.edit-symbol { color: #2456ba; background: #edf4ff; }
+.participants-editor-list { display: grid; gap: 12px; margin-top: 21px; }
+.destination-edit-label { display: grid; gap: 7px; margin-top: 19px; color: #526581; font-size: 11px; font-weight: 800; }
+.destination-edit-label select { width: 100%; box-sizing: border-box; padding: 12px 13px; border: 1px solid #dce5f2; border-radius: 11px; outline: none; color: #19386f; background: white; font: inherit; font-size: 13px; }
+.destination-edit-label select:focus { border-color: #3a6fe0; box-shadow: 0 0 0 3px rgba(58,111,224,.12); }
+.participants-editor-list label { display: grid; gap: 7px; color: #526581; font-size: 11px; font-weight: 800; }
+.participants-editor-list input { width: 100%; box-sizing: border-box; padding: 12px 13px; border: 1px solid #dce5f2; border-radius: 11px; outline: none; color: #19386f; background: white; font: inherit; font-size: 13px; }
+.participants-editor-list input:focus { border-color: #3a6fe0; box-shadow: 0 0 0 3px rgba(58,111,224,.12); }
+.participants-editor-list input[aria-invalid='true'] { border-color: #d7554c; background: #fffafa; }
+.add-participant { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 15px; padding: 10px 13px; border: 1px solid #cddaf0; border-radius: 10px; color: #2456ba; background: #f6f9ff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.add-participant:hover { border-color: #9bb5e4; background: #eef4ff; }
+.add-participant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.edit-hint { margin: 9px 0 0; color: #71809b; font-size: 11px; }
+.edit-error { margin-top: 13px; }
+.save-participants { border: 1px solid #2058d8; color: white; background: #2058d8; }
 @media (max-width: 680px) { :host { padding: 28px 16px 45px; }.page-head { align-items: start; flex-direction: column; margin-bottom: 24px; }.reservation-card { grid-template-columns: 42px minmax(0,1fr); gap: 13px; padding: 17px; }.card-mark { width: 42px; height: 42px; border-radius: 13px; font-size: 21px; }.card-total { grid-column: 2; justify-items: start; margin-top: 4px; padding: 11px 0 0; border: 0; border-top: 1px solid #edf0f5; }.list-intro { align-items: baseline; }.list-intro span { text-align: right; }.card-top { align-items: start; flex-direction: column; gap: 6px; }.guests { line-height: 1.6; }.cancel-backdrop { padding: 14px; }.cancel-dialog { padding: 27px 21px 22px; border-radius: 20px; }.cancel-dialog h2 { font-size: 22px; }.cancel-toast { top: 76px; right: 12px; grid-template-columns: 32px minmax(0,1fr) 26px; gap: 8px; padding: 13px; }.toast-icon { width: 31px; height: 31px; }.dialog-actions { grid-template-columns: 1fr; }.dialog-actions button { min-height: 43px; } }
+/* Cartes de réservation inspirées de la maquette: visuel, trajet et billet. */
+:host { padding-top: 34px; }
+.reservations-page { width: min(1440px, 100%); }
+.reservation-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 0 22px; }
+.reservation-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.reservation-filters button { min-height: 46px; padding: 0 20px; border: 1px solid #dce5f2; border-radius: 999px; color: #142f63; background: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.reservation-filters button.active { border-color: #102957; color: #fff; background: #102957; }
+.reservation-search { display: flex; flex: 0 1 340px; align-items: center; gap: 10px; min-height: 46px; padding: 0 15px; border: 1px solid #dce5f2; border-radius: 999px; background: white; }
+.reservation-search > span { color: #6f809e; font-size: 25px; line-height: 1; }
+.reservation-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: #19386f; background: transparent; font: inherit; font-size: 13px; }
+.reservation-list { gap: 18px; }
+.reservations-page .reservation-card.reservation-card { grid-template-columns: minmax(190px, 22%) minmax(0, 1fr) minmax(190px, 220px); align-items: stretch; gap: 0; min-height: 236px; padding: 0; overflow: hidden; border: 1px solid #e5ebf4; border-radius: 24px; background: #fff; box-shadow: 0 14px 34px rgba(15,42,92,.07); }
+.reservations-page .reservation-thumb { position: relative; width: auto; height: auto; min-height: 236px; border-radius: 0; background-color: #d8e8f8; background-position: center; background-size: cover; }
+.reservation-thumb > span { position: absolute; top: 18px; left: 18px; padding: 7px 14px; border-radius: 999px; color: #132e63; background: #fff; font-size: 12px; font-weight: 800; }
+.reservation-main { align-self: center; padding: 24px 28px; }
+.reservation-main .card-top { flex-wrap: wrap; gap: 10px 14px; }
+.reservation-reference { color: #657899; font-size: 13px; }
+.reservation-main .status { padding: 7px 14px; font-size: 12px; }
+.reservation-main .status.confirmed { color: #13744e; background: #e2f5eb; }
+.reservation-main .status.cancelled { color: #ad3035; background: #fde9e9; }
+.reservation-main h2 { margin: 13px 0 14px; color: #102957; font-size: clamp(19px, 2vw, 26px); line-height: 1.28; }
+.reservation-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 24px; margin: 0; color: #536887; font-size: 13px; }
+.reservation-meta span { display: inline-flex; align-items: center; gap: 8px; }
+.reservation-meta i { color: #617899; font-size: 16px; font-style: normal; }
+.payment-progress { display: grid; gap: 11px; margin-top: 22px; }
+.progress-copy { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; color: #142f63; font-size: 14px; }
+.progress-copy b { color: #142f63; font-weight: 800; }
+.progress-track { height: 9px; overflow: hidden; border-radius: 99px; background: #e7edf7; }
+.progress-track > span { display: block; height: 100%; border-radius: inherit; background: #219d70; transition: width .35s ease; }
+.reservation-actions { align-items: center; gap: 9px; margin-top: 20px; }
+.reservation-actions button, .reservation-actions a { min-height: 42px; padding: 9px 15px; border-radius: 11px; color: #142f63; font-size: 12px; }
+.reservation-actions .action-primary { border-color: #f4771d; color: #fff; background: #f4771d; }
+.reservation-actions .action-cancel { margin-left: auto; border: 0; color: #c62828; background: transparent; }
+.reservation-rail { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; min-width: 0; padding: 20px 16px; border-left: 2px dashed #d3deed; background: #fff; text-align: center; }
+.reservation-rail::before, .reservation-rail::after { position: absolute; left: -13px; width: 24px; height: 24px; border-radius: 50%; background: #f5f8fd; content: ''; }
+.reservation-rail::before { top: -13px; }
+.reservation-rail::after { bottom: -13px; }
+.reservation-rail .reservation-qr { width: min(100%, 150px); height: auto; aspect-ratio: 1; padding: 5px; border: 1px solid #edf1f7; border-radius: 13px; background: #fff; }
+.ticket-link { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 17px; border: 1px solid #d5e0ef; border-radius: 11px; color: #142f63; background: #fff; font-size: 12px; font-weight: 800; text-decoration: none; }
+.rail-amount-label { color: #687c9c; font-size: 12px; }
+.rail-amount { color: #142f63; font-size: 22px; white-space: nowrap; }
+.cancelled-card .reservation-thumb { filter: grayscale(1); }
+.cancelled-card .reservation-main h2 { color: #5b6d8e; }
+.pending-card { border-color: #f5c89f !important; }
+.hold-timer { width: fit-content; }
+.details { max-width: none; }
+@media (max-width: 980px) {
+  .reservations-page .reservation-card.reservation-card { grid-template-columns: 175px minmax(0, 1fr) 175px; }
+  .reservation-main { padding: 21px; }
+  .reservation-actions .action-cancel { margin-left: 0; }
+}
+@media (max-width: 700px) {
+  :host { padding: 25px 14px 42px; }
+  .page-head { align-items: flex-start; }
+  .reservation-toolbar { align-items: stretch; flex-direction: column; }
+  .reservation-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .reservation-filters button { flex: 0 0 auto; min-height: 41px; padding: 0 15px; font-size: 12px; }
+  .reservation-search { flex: 0 0 auto; width: auto; }
+  .reservations-page .reservation-card.reservation-card { grid-template-columns: 96px minmax(0, 1fr); min-height: 0; border-radius: 18px; }
+  .reservations-page .reservation-thumb { min-height: 118px; }
+  .reservation-thumb > span { top: 8px; left: 7px; padding: 5px 8px; font-size: 9px; }
+  .reservation-main { padding: 14px 13px; }
+  .reservation-main .card-top { gap: 6px; }
+  .reservation-main .status { padding: 5px 8px; font-size: 10px; }
+  .reservation-reference { font-size: 10px; }
+  .reservation-main h2 { margin: 9px 0; font-size: 15px; }
+  .reservation-meta { grid-column: 1 / -1; gap: 6px 11px; font-size: 10px; }
+  .reservation-meta span { align-items: flex-start; }
+  .reservation-meta span:last-child { width: 100%; }
+  .payment-progress { grid-column: 1 / -1; gap: 8px; margin-top: 13px; }
+  .progress-copy { font-size: 11px; }
+  .reservation-actions { grid-column: 1 / -1; margin-top: 13px; }
+  .reservation-actions button, .reservation-actions a { min-height: 36px; padding: 7px 10px; font-size: 10px; }
+  .reservation-actions .action-cancel { width: 100%; justify-content: flex-start; }
+  .reservation-rail { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 13px; padding: 12px 14px; border-top: 2px dashed #d3deed; border-left: 0; }
+  .reservation-rail::before, .reservation-rail::after { display: none; }
+  .reservation-rail .reservation-qr { width: 68px; height: 68px; }
+  .ticket-link { min-height: 36px; margin-left: auto; padding: 0 12px; font-size: 10px; }
+  .rail-amount-label { font-size: 11px; }
+  .rail-amount { margin-left: auto; font-size: 17px; }
+}
+
+/* Bascule liste / calendrier */
+.vue-switch { display: inline-flex; gap: 4px; margin-bottom: 18px; padding: 4px; border-radius: 12px; background: #e6edf8; }
+.vue-switch button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 9px; color: #44587c; background: transparent; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.vue-switch button.active { color: #102957; background: white; box-shadow: 0 2px 6px rgba(11,42,111,.12); }
+
+.resume { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); overflow: hidden; margin-bottom: 26px; border: 1px solid #dde6f3; border-radius: 20px; background: white; }
+.resume-voyages { display: grid; grid-template-columns: repeat(3, 1fr); }
+.resume-voyages button { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 22px 24px; border: 0; border-right: 1px solid #e8eef7; color: #102957; background: none; font: inherit; text-align: left; cursor: pointer; }
+.resume-voyages button:last-child { border-right: 0; }
+.resume-voyages button:hover { background: #f5f8fd; }
+.resume-voyages button:focus-visible { outline: 3px solid #f97316; outline-offset: -4px; }
+.resume-voyages b { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.resume-voyages span { color: #5b6d8a; font-size: 14px; }
+.resume-voyages .a-payer.actif b { color: #d83f08; }
+.resume-don { display: flex; align-items: center; gap: 18px; padding: 22px 26px; background: #0f4a34; }
+.resume-coeur { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border-radius: 50%; color: #0f4a34; background: #8fe3b4; font-size: 26px; line-height: 1; }
+.resume-don div { display: grid; gap: 5px; }
+.resume-don b { color: white; font-size: 19px; line-height: 1.3; }
+.resume-don div span { color: #cdebdb; font-size: 14px; line-height: 1.5; }
+@media (max-width: 860px) { .resume { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .resume-voyages button { padding: 18px 16px; } .resume-don { padding: 20px 18px; } }

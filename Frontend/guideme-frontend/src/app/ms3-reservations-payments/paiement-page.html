@@ -1,9 +1,15 @@
-<main class="payment-page">
+﻿<main class="payment-page">
   <div class="payment-wrap">
-    <a routerLink="/touriste/reservations" class="back-link">← Mes réservations</a>
-    <header class="payment-head"><div><span class="eyebrow">DERNIÈRE ÉTAPE</span><h1>Finalisez votre réservation</h1><p>{{ titreExperience() }}</p></div>
-      @if (ecran() === 'choix' || ecran() === 'securite') { <div class="countdown" [class.warning]="secondesRestantes() < 300" [class.urgent]="secondesRestantes() < 60"><span>⌛</span><div><small>Votre place est réservée encore</small><b>{{ tempsRestant }}</b></div></div> }
-    </header>
+    @if (ecran() === 'choix' || ecran() === 'securite') {
+      <a routerLink="/touriste/reservations" class="back-link">← Mes réservations</a>
+      <header class="payment-head"><div><span class="eyebrow">{{ paiementSupplementaire ? 'MODIFICATION DE RÉSERVATION' : 'ÉTAPE 03 · DERNIÈRE ÉTAPE' }}</span><h1>{{ paiementSupplementaire ? 'Règle le supplément' : 'Finalise ta réservation' }}</h1><p>{{ titreExperience() }}</p></div>
+        @if (!paiementSupplementaire) { <div class="countdown" [class.warning]="secondesRestantes() < 300" [class.urgent]="secondesRestantes() < 60"><span>⌛</span><div><small>Votre place est réservée encore</small><b>{{ tempsRestant }}</b></div></div> }
+      </header>
+    }
+
+    @if (ecran() === 'choix' || ecran() === 'securite') {
+      <nav class="checkout-steps" aria-label="Étapes de réservation"><span class="done"><b>✓</b> Voyageurs</span><i></i><span class="done"><b>2</b> Récapitulatif</span><i class="current-line"></i><span class="current"><b>3</b> Paiement</span></nav>
+    }
 
     @if (ecran() === 'chargement') { <section class="payment-panel waiting"><span class="spinner"></span><p>Chargement de la réservation…</p></section> }
     @if (ecran() === 'expire') {
@@ -16,8 +22,28 @@
           <div class="modes" role="group" aria-label="Mode de paiement">
             <button type="button" [class.selected]="mode() === 'CARTE_BANCAIRE'" (click)="choisirMode('CARTE_BANCAIRE')"><span class="mode-icon">▰</span><b>Carte bancaire</b><small>Visa ou Mastercard</small><i>✓</i></button>
             <button type="button" [class.selected]="mode() === 'PAYPAL'" (click)="choisirMode('PAYPAL')"><span class="mode-icon paypal">P</span><b>PayPal</b><small>Redirection simulée</small><i>✓</i></button>
-            <button type="button" [class.selected]="mode() === 'ESPECES'" (click)="choisirMode('ESPECES')"><span class="mode-icon cash">◉</span><b>Espèces</b><small>À régler sur place</small><i>✓</i></button>
+            <button type="button" [class.selected]="mode() === 'ESPECES'" (click)="choisirMode('ESPECES')"><span class="mode-icon cash">◉</span><b>Espèces</b><small>À payer à l’agence sous 72 h</small><i>✓</i></button>
           </div>
+
+          @if (!paiementSupplementaire) {
+            <div class="payment-amount-options" role="group" aria-label="Montant du paiement">
+              <button type="button" [class.active]="!acompte20()" [attr.aria-pressed]="!acompte20()" (click)="choisirAcompte(false)">Payer la totalité</button>
+              <button type="button" [class.active]="acompte20()" [disabled]="mode() === 'ESPECES' || !acompteDisponible()" [attr.aria-pressed]="acompte20()" (click)="choisirAcompte(true)">Acompte 20 % · {{ (reservation()?.montantTotal ?? 0) * 0.2 | number:'1.3-3':'fr' }} DT</button>
+            </div>
+            @if (acompte20()) {
+              <div class="cash-box deposit-deadline"><span class="cash-icon">↻</span><div>
+                <p>20 % aujourd’hui : {{ montantInitialPreview() | number:'1.3-3':'fr' }} DT. Le solde de {{ (r.montantTotal - montantInitialPreview()) | number:'1.3-3':'fr' }} DT sera prélevé automatiquement le {{ datePrelevementApercu() | date:'dd/MM/yyyy à HH:mm' }}.</p>
+                <label><input type="checkbox" [checked]="acceptePrelevement()" (change)="acceptePrelevement.set($any($event.target).checked)"> J’accepte le prélèvement automatique simulé du solde.</label>
+              </div></div>
+            }
+            @if (!acompteDisponible()) { <p class="field-help">Acompte indisponible : la date d’activité doit être fixée au moins 72 h à l’avance. Paiement total obligatoire.</p> }
+          }
+
+          @if (!paiementSupplementaire) { <label class="solidarity-option" [class.accepted]="arrondiAccepte()">
+            <input type="checkbox" [checked]="arrondiAccepte()" (change)="changerArrondi($any($event.target).checked)">
+            <span class="solidarity-heart" aria-hidden="true">💚</span>
+            <span class="solidarity-copy"><b>Offrir 1 dinar</b><small>Il est ajouté au total et versé à l'association partenaire Guidini.</small>@if (mode() === 'ESPECES') { <small>Ton don est noté et sera réglé sur place.</small> }</span>
+          </label> }
 
           @if (mode() === 'CARTE_BANCAIRE') {
             <div class="card-scene" [class.flipped]="retourneCarte()">
@@ -28,44 +54,79 @@
             <form class="card-form" [formGroup]="form" (ngSubmit)="commencerPaiement()" novalidate>
               <label class="field" [class.invalid]="erreurChamp('titulaire')" [class.valid]="form.controls.titulaire.touched && form.controls.titulaire.valid"><span>Nom sur la carte</span><input id="titulaire-carte" formControlName="titulaire" autocomplete="cc-name" maxlength="26" placeholder="Prénom et nom" aria-describedby="erreur-titulaire" [attr.aria-invalid]="!!erreurChamp('titulaire')" (blur)="normaliserTitulaire()">@if (erreurChamp('titulaire'); as message) { <small class="field-error" id="erreur-titulaire">{{ message }}</small> }</label>
               <label class="field" [class.invalid]="erreurChamp('numero')" [class.valid]="form.controls.numero.touched && form.controls.numero.valid"><span>Numéro de carte</span><input id="numero-carte" type="text" formControlName="numero" name="card-number-demo" autocomplete="cc-number" inputmode="numeric" maxlength="23" spellcheck="false" placeholder="Numéro Visa ou Mastercard" aria-describedby="erreur-numero" [attr.aria-invalid]="!!erreurChamp('numero')" (input)="formaterNumero()">@if (erreurChamp('numero'); as message) { <small class="field-error" id="erreur-numero">{{ message }}</small> }</label>
-              <div class="field-row"><label class="field" [class.invalid]="erreurChamp('expiration')" [class.valid]="form.controls.expiration.touched && form.controls.expiration.valid"><span>Date d’expiration</span><input id="expiration-carte" type="text" formControlName="expiration" autocomplete="cc-exp" inputmode="numeric" maxlength="5" placeholder="MM/AA" aria-describedby="aide-expiration erreur-expiration" [attr.aria-invalid]="!!erreurChamp('expiration')" (input)="formaterExpiration()"><small id="aide-expiration" class="field-help">MM/AA · valide au maximum 10 ans</small>@if (erreurChamp('expiration'); as message) { <small class="field-error" id="erreur-expiration">{{ message }}</small> }</label><label class="field" [class.invalid]="erreurChamp('cryptogramme')" [class.valid]="form.controls.cryptogramme.touched && form.controls.cryptogramme.valid"><span>Cryptogramme (CVV)</span><input id="cryptogramme-carte" type="password" formControlName="cryptogramme" autocomplete="cc-csc" inputmode="numeric" maxlength="3" placeholder="3 chiffres" aria-describedby="erreur-cryptogramme" [attr.aria-invalid]="!!erreurChamp('cryptogramme')" (input)="filtrerCryptogramme()" (focus)="retourneCarte.set(true)" (blur)="retourneCarte.set(false)">@if (erreurChamp('cryptogramme'); as message) { <small class="field-error" id="erreur-cryptogramme">{{ message }}</small> }</label></div>
+              <div class="field-row"><label class="field" style="align-content: start" [class.invalid]="erreurChamp('expiration')" [class.valid]="form.controls.expiration.touched && form.controls.expiration.valid"><span>Date d’expiration</span><input id="expiration-carte" type="text" formControlName="expiration" autocomplete="cc-exp" inputmode="numeric" maxlength="5" placeholder="MM/AA" aria-describedby="aide-expiration erreur-expiration" [attr.aria-invalid]="!!erreurChamp('expiration')" (input)="formaterExpiration()"><small id="aide-expiration" class="field-help">MM/AA · valide au maximum 10 ans</small>@if (erreurChamp('expiration'); as message) { <small class="field-error" id="erreur-expiration">{{ message }}</small> }</label><label class="field" style="align-content: start" [class.invalid]="erreurChamp('cryptogramme')" [class.valid]="form.controls.cryptogramme.touched && form.controls.cryptogramme.valid"><span>Cryptogramme (CVV)</span><input id="cryptogramme-carte" type="password" formControlName="cryptogramme" autocomplete="cc-csc" inputmode="numeric" maxlength="3" placeholder="3 chiffres" aria-describedby="erreur-cryptogramme" [attr.aria-invalid]="!!erreurChamp('cryptogramme')" (input)="filtrerCryptogramme()" (focus)="retourneCarte.set(true)" (blur)="retourneCarte.set(false)">@if (erreurChamp('cryptogramme'); as message) { <small class="field-error" id="erreur-cryptogramme">{{ message }}</small> }</label></div>
               <p class="demo-note">Paiement simulé · entre un numéro de carte de test valide. Le CVV 000 simule un refus. N’utilise pas ta vraie carte.</p>
               @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
-              <button class="primary pay-button" type="submit" [disabled]="envoi()">{{ envoi() ? 'Traitement…' : 'Payer · ' + (r.montantTotal | currency:'TND':'symbol':'1.0-2') }} <span>→</span></button>
+              <button class="primary pay-button" type="submit" [disabled]="envoi()">{{ envoi() ? 'Traitement…' : 'Payer · ' + (montantAffiche() | number:'1.3-3':'fr') + ' DT' }} <span>→</span></button>
             </form>
           }
 
           @if (mode() === 'PAYPAL') {
             <div class="paypal-box"><span class="paypal-large">PayPal</span><h3>Paiement simple et sécurisé</h3><p>Tu vas voir une redirection PayPal de démonstration, puis revenir ici avec le résultat.</p>
               @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
-              <button class="primary pay-button" type="button" [disabled]="envoi()" (click)="commencerPaiement()">{{ envoi() ? 'Connexion à PayPal…' : 'Continuer avec PayPal' }} →</button>
+            <button class="primary pay-button" type="button" [disabled]="envoi()" (click)="commencerPaiement()">{{ envoi() ? 'Connexion à PayPal…' : 'Continuer avec PayPal · ' + (montantAffiche() | number:'1.3-3':'fr') + ' DT' }} →</button>
             </div>
           }
 
           @if (mode() === 'ESPECES') {
-            <div class="cash-box"><span class="cash-icon">◉</span><div><h3>Vous réglez sur place</h3><p>Votre réservation sera confirmée. Le paiement restera en attente jusqu’au règlement au prestataire le jour de l’expérience.</p></div></div>
+            <div class="cash-box"><span class="cash-icon">◉</span><div><h3>À payer à l’agence</h3><p>{{ regleEcheanceEspeces() }} Date limite : {{ dateLimiteEspecesApercu() | date:'dd/MM/yyyy à HH:mm' }}. Sinon, la réservation sera annulée.</p></div></div>
             @if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }
-            <button class="primary pay-button" type="button" [disabled]="envoi()" (click)="commencerPaiement()">{{ envoi() ? 'Confirmation…' : 'Confirmer ma réservation' }} →</button>
+            <button class="primary pay-button" type="button" [disabled]="envoi()" (click)="commencerPaiement()">{{ envoi() ? 'Confirmation…' : 'Confirmer · ' + (montantAffiche() | number:'1.3-3':'fr') + ' DT' }} →</button>
           }
         </section>
 
-        <aside class="order-panel"><span class="section-index">VOTRE COMMANDE</span><h2>Récapitulatif</h2><div class="order-line"><div><b>{{ titreExperience() }}</b><small>{{ r.nombrePlaces }} place(s){{ r.dateExperience ? ' · ' + (r.dateExperience | date:'d MMM y') : '' }}</small></div><span>{{ r.montantTotal | currency:'TND':'symbol':'1.0-2' }}</span></div><div class="order-total"><span>Total</span><b>{{ r.montantTotal | currency:'TND':'symbol':'1.0-2' }}</b></div><div class="secure-note"><span>♢</span><p>Réservation protégée par Guidini. Tes données de carte complètes ne sont pas envoyées au serveur.</p></div></aside>
+        <aside class="order-panel"><span class="section-index">VOTRE COMMANDE</span><h2>Récapitulatif</h2><div class="order-line"><div><b>{{ titreExperience() }}</b><small>{{ r.nombrePlaces }} place(s){{ r.dateExperience ? ' · ' + (r.dateExperience | date:'d MMM y') : '' }}</small></div><span>{{ r.montantTotal | number:'1.3-3':'fr' }} DT</span></div>@if (acompte20()) { <div class="order-line"><div><b>Solde prélevé automatiquement</b><small>{{ datePrelevementApercu() | date:'dd/MM/yyyy à HH:mm' }}</small></div><span>{{ (r.montantTotal - montantInitialPreview()) | number:'1.3-3':'fr' }} DT</span></div> }@if (arrondiAccepte()) { <div class="order-line donation-line"><div><b>Don solidaire 💚</b><small>Association partenaire Guidini</small></div><span>+{{ montantDonPreview() | number:'1.3-3':'fr' }} DT</span></div> }<div class="order-total"><span>{{ paiementSupplementaire ? 'Supplément à régler maintenant' : 'À payer maintenant' }}</span><b class="animated-total">{{ montantAffiche() | number:'1.3-3':'fr' }} DT</b></div><div class="secure-note"><span>♢</span><p>Paiement de démonstration Guidini. Les données complètes de ta carte ne sont pas enregistrées.</p></div></aside>
       </div>
     }
     @if (ecran() === 'securite' && reservation(); as r) {
-      <div class="modal-backdrop"><section class="secure-modal" role="dialog" aria-modal="true" aria-labelledby="secure-title"><span class="bank-mark">▦</span><span class="eyebrow">VÉRIFICATION BANCAIRE</span><h2 id="secure-title">Confirme que c’est bien toi</h2><p>Un code à 6 caractères sécurise ce paiement de {{ r.montantTotal | currency:'TND':'symbol':'1.0-2' }}.</p><div class="otp-demo"><small>CODE DE DÉMONSTRATION</small><b>{{ codeDemo() }}</b><span>Expire dans {{ tempsCodeRestant }}</span></div><div class="otp-cells" role="group" aria-label="Code de sécurité à six caractères">@for (chiffre of [0,1,2,3,4,5]; track chiffre) { <input [id]="'code-secure-' + chiffre" type="text" inputmode="text" autocomplete="one-time-code" maxlength="6" [value]="codeEntre()[chiffre] || ''" [attr.aria-label]="'Caractère ' + (chiffre + 1) + ' sur 6'" [attr.aria-invalid]="!!erreur()" (input)="saisirCode(chiffre, $event)" (keydown)="naviguerCode(chiffre, $event)"> }</div><p class="otp-attempts">{{ 3 - essaisCode() }} tentative(s) restante(s)</p>@if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }<button class="primary pay-button" type="button" [disabled]="codeEntre().length !== 6 || envoi() || secondesCodeRestantes() <= 0" (click)="verifierCode()">{{ envoi() ? 'Vérification…' : 'Valider le paiement' }} →</button><button class="cancel-link" type="button" [disabled]="secondesAvantRenvoi() > 0" (click)="renvoyerCode()">{{ secondesAvantRenvoi() > 0 ? 'Renvoyer le code dans ' + tempsAvantRenvoi : 'Renvoyer le code' }}</button><button class="cancel-link" type="button" (click)="arreterVerification(); ecran.set('choix')">Annuler et revenir au paiement</button></section></div>
+      <div class="modal-backdrop"><section class="secure-modal" role="dialog" aria-modal="true" aria-labelledby="secure-title"><span class="bank-mark">▦</span><span class="eyebrow">VÉRIFICATION BANCAIRE</span><h2 id="secure-title">Confirme que c’est bien toi</h2><p>Un code à 6 caractères sécurise ce paiement de {{ montantAffiche() | number:'1.3-3':'fr' }} DT.</p><div class="otp-demo"><small>CODE DE DÉMONSTRATION</small><b>{{ codeDemo() }}</b><span>Expire dans {{ tempsCodeRestant }}</span></div><div class="otp-cells" role="group" aria-label="Code de sécurité à six caractères">@for (chiffre of [0,1,2,3,4,5]; track chiffre) { <input [id]="'code-secure-' + chiffre" type="text" inputmode="text" autocomplete="one-time-code" maxlength="6" [value]="codeEntre()[chiffre] || ''" [attr.aria-label]="'Caractère ' + (chiffre + 1) + ' sur 6'" [attr.aria-invalid]="!!erreur()" (input)="saisirCode(chiffre, $event)" (keydown)="naviguerCode(chiffre, $event)"> }</div><p class="otp-attempts">{{ 3 - essaisCode() }} tentative(s) restante(s)</p>@if (erreur()) { <p class="error" role="alert">{{ erreur() }}</p> }<button class="primary pay-button" type="button" [disabled]="codeEntre().length !== 6 || envoi() || secondesCodeRestantes() <= 0" (click)="verifierCode()">{{ envoi() ? 'Vérification…' : 'Valider le paiement' }} →</button><button class="cancel-link" type="button" [disabled]="secondesAvantRenvoi() > 0" (click)="renvoyerCode()">{{ secondesAvantRenvoi() > 0 ? 'Renvoyer le code dans ' + tempsAvantRenvoi : 'Renvoyer le code' }}</button><button class="cancel-link" type="button" (click)="arreterVerification(); ecran.set('choix')">Annuler et revenir au paiement</button></section></div>
     }
     @if (ecran() === 'resultat') {
       @if (paiement()?.statut === 'ECHOUE') {
-        <section class="result-panel failed"><div class="result-symbol">!</div><span class="eyebrow">PAIEMENT NON ABOUTI</span><h2>Ton paiement a été refusé</h2><p>Ta place reste réservée jusqu’à la fin du compte à rebours. Tu peux réessayer avec les mêmes informations ou choisir un autre mode.</p><button class="primary" (click)="ecran.set('choix')">Réessayer le paiement →</button></section>
+        <section class="result-panel failed"><div class="result-symbol">!</div><span class="eyebrow">PAIEMENT NON ABOUTI</span><h2>Ton paiement a été refusé</h2><p>{{ paiementSupplementaire ? 'Le supplément reste dû. Tu peux réessayer avec les mêmes informations ou choisir un autre mode.' : 'Ta place reste réservée jusqu’à la fin du compte à rebours. Tu peux réessayer avec les mêmes informations ou choisir un autre mode.' }}</p><button class="primary" (click)="ecran.set('choix')">Réessayer le paiement →</button></section>
       } @else if (erreur()) {
         <section class="result-panel failed"><div class="result-symbol">!</div><h2>Impossible de charger le paiement</h2><p>{{ erreur() }}</p><a routerLink="/touriste/reservations" class="primary link-button">Mes réservations</a></section>
+      } @else if (paiementSupplementaire) {
+        <section class="result-panel"><div class="result-symbol">✓</div><span class="eyebrow">MODIFICATION ENREGISTRÉE</span><h2>{{ mode() === 'ESPECES' ? 'Ton supplément est noté' : 'Ton supplément est payé' }}</h2><p>{{ mode() === 'ESPECES' ? 'Le supplément sera réglé sur place auprès du prestataire.' : 'La réservation mise à jour est confirmée.' }} Tu peux retrouver le nouveau billet dans tes réservations.</p><a routerLink="/touriste/reservations" class="primary link-button">Voir mes réservations →</a></section>
       } @else {
-        <section class="result-panel success"><div class="result-symbol">✓</div><span class="eyebrow">RÉSERVATION CONFIRMÉE</span><h2>{{ mode() === 'ESPECES' ? 'Paiement à régler sur place' : 'Ton paiement est confirmé' }}</h2><p>{{ titreExperience() }} · {{ reservation()?.montantTotal | currency:'TND':'symbol':'1.0-2' }}</p>
-          <div class="ticket"><div class="ticket-copy"><span class="card-label">E-BILLET GUIDINI</span><b>{{ reservation()?.numeroReservation }}</b><small>{{ reservation()?.dateExperience ? (reservation()?.dateExperience | date:'EEEE d MMMM y':'':'fr') : 'Date à confirmer avec le prestataire' }}</small><small>{{ reservation()?.nombrePlaces }} voyageur(s)</small></div>@if (qrImage()) { <img class="ticket-qr" [src]="qrImage()" alt="QR code de réservation"> }</div>
-          <div class="result-actions"><button class="secondary" type="button" (click)="telechargerRecu()">Imprimer / enregistrer le reçu PDF</button><a routerLink="/touriste/reservations" class="primary">Mes réservations →</a></div>
-        </section>
+        @if (reservation(); as r) {
+          <section class="confirmation-page">
+            <a routerLink="/touriste/reservations" class="back-link">← Mes réservations</a>
+            <header class="confirmation-heading"><span class="confirmed-kicker"><i>✓</i> C’EST RÉSERVÉ</span><h1>{{ titreConfirmation() }}</h1><p>Ton billet est prêt. Une confirmation vient d’être envoyée par e-mail.</p></header>
+            @if (paiement()?.arrondiAccepte && (paiement()?.montantDon ?? 0) > 0) { <p class="solidarity-thanks">@if (mode() === 'ESPECES') { Ton don de {{ paiement()?.montantDon | number:'1.3-3':'fr' }} DT est noté et sera réglé sur place 💚 } @else { L’association a reçu {{ paiement()?.montantDon | number:'1.3-3':'fr' }} DT grâce à toi 💚 }</p> }
+            <div class="confirmation-layout">
+              <div class="confirmation-main">
+                <article class="boarding-ticket" id="ticket-confirmation">
+                  <div class="boarding-ticket-main">
+                    <header class="boarding-brand"><b>Guidini</b><span>E-BILLET</span></header>
+                    <div class="boarding-cover" [style.background-image]="'linear-gradient(0deg, #10295710, #10295710), url(' + imageExperience() + ')' "></div>
+                    <div class="boarding-copy"><span class="boarding-label">EXPÉRIENCE</span><h2>{{ titreExperience() }}</h2>
+                      <div class="boarding-facts"><div><small>RÉFÉRENCE</small><b>{{ r.numeroReservation }}</b></div><div><small>VOYAGEURS</small><b>{{ r.nombrePlaces }} personne(s)</b></div><div><small>DATE</small><b>{{ r.dateExperience ? (r.dateExperience | date:'d MMM y':'':'fr') : 'À confirmer' }}</b></div><div><small>{{ paiement()?.acompte20 ? 'ACOMPTE PAYÉ' : mode() === 'ESPECES' ? 'À RÉGLER' : 'PAYÉ' }}</small><b>{{ (paiement()?.montant ?? r.montantTotal) | number:'1.3-3':'fr' }} DT</b></div></div>
+                      @if (paiement()?.acompte20) { <small class="remaining-amount">Reste {{ resteAPayer() | number:'1.3-3':'fr' }} DT à régler sur place</small> }
+                      @if (paiement()?.arrondiAccepte) { <span class="solidarity-badge">💚 Voyageur solidaire</span> }
+                    </div>
+                    <div class="confirmation-stamp" [style.--stamp-color]="couleurTamponConfirmation()"><strong>{{ tamponConfirmation() }}</strong><b>✓ GUIDINI</b><small>{{ (paiement()?.datePaiement || r.dateReservation) | date:'dd.MM.yyyy':'':'fr' }}</small></div>
+                  </div>
+                  <aside class="boarding-qr">@if (qrImage()) { <img [src]="qrImage()" alt="QR code de la réservation {{ r.numeroReservation }}"> }<b>Présente ce QR au guide</b><small>Disponible aussi sans connexion</small></aside>
+                </article>
+                <div class="confirmation-actions"><button type="button" class="primary" (click)="telechargerRecu()">⇩ &nbsp; Télécharger le reçu PDF</button><button type="button" class="secondary" (click)="partagerBillet()">♧ &nbsp; Partager le billet</button><button type="button" class="calendar-button" [disabled]="!r.dateExperience" (click)="telechargerCalendrier()">▦ &nbsp; Calendrier · {{ r.dateExperience ? 'Ajouter' : 'dès que la date est fixée' }}</button></div>
+                @if (messagePartage()) { <p class="share-feedback" role="status">{{ messagePartage() }}</p> }
+              </div>
+              <aside class="confirmation-sidebar">
+                <section class="confirmation-side-card next-steps"><h2>Et maintenant ?</h2><ol><li class="complete"><i>✓</i><div><b>Réservation confirmée</b><small>{{ r.dateReservation | date:'d MMM y':'':'fr' }} · {{ mode() === 'ESPECES' ? 'paiement sur place' : paiement()?.acompte20 ? 'acompte validé' : 'paiement validé' }}</small></div></li><li><i></i><div><b>Le prestataire fixe la date</b><small>Tu recevras une notification</small></div></li><li><i></i><div><b>Rappel la veille</b><small>Heure et point de rencontre</small></div></li><li><i></i><div><b>Jour J</b><small>Présente ton QR code au guide</small></div></li></ol></section>
+                <section class="confirmation-side-card payment-details"><h2>Ton paiement</h2><div><span>{{ paiement()?.mode === 'CARTE_BANCAIRE' ? 'Carte' : paiement()?.mode === 'PAYPAL' ? 'Mode' : 'Règlement' }}</span><b>{{ paiement()?.mode === 'CARTE_BANCAIRE' ? (paiement()?.marqueCarte || 'Carte') + ' ···· ' + (paiement()?.quatreDerniersChiffres || '—') : paiement()?.mode === 'PAYPAL' ? 'PayPal' : 'Espèces' }}</b></div><div><span>Montant</span><b>{{ (paiement()?.montant ?? r.montantTotal) | number:'1.3-3':'fr' }} DT</b></div>@if (paiement()?.acompte20) { <div><span>Reste sur place</span><b>{{ resteAPayer() | number:'1.3-3':'fr' }} DT</b></div> }<div><span>Statut</span><b class="payment-status">{{ mode() === 'ESPECES' ? 'À régler sur place' : 'Validé' }}</b></div><p>Annulation remboursée jusqu’à 48 h avant la date, dès qu’elle sera fixée.</p></section>
+                <a routerLink="/touriste/reservations" class="all-reservations">Voir toutes mes réservations →</a>
+              </aside>
+            </div>
+          </section>
+        }
       }
     }
   </div>
 </main>
+@if (celebrationOpen() && reservation(); as r) {
+  @if (paiement(); as p) {
+    <app-confirmation-celebration [reservation]="r" [paiement]="p" [qrCode]="qrImage()" [experience]="titreExperience()"
+      (fermer)="fermerCelebration()" (voirBillet)="voirBilletCelebration()" (telechargerRecu)="telechargerDepuisCelebration()" />
+  }
+}

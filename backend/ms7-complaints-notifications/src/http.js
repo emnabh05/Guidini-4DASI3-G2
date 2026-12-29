@@ -2,6 +2,7 @@ import express from 'express';
 import { creerRoutesMessagerie } from './routes-messagerie.js';
 import { creerRoutesReclamations } from './routes-reclamations.js';
 import { creerRoutesConflits } from './routes-conflits.js';
+import { creerMesures } from './mesures.js';
 import { creerFluxNotifications } from './sse.js';
 
 const ROLES = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
@@ -41,6 +42,9 @@ export function creerApplication(notifications, verificateur, flux = creerFluxNo
   { reclamations, conflits, messagerie, existeUtilisateur, statutCompte, administrateurs = { async lister() { return []; } } } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  const mesures = creerMesures();
+  app.get('/metrics', mesures.exposer);
+  app.use(mesures.mesurer);
   app.get('/health', (_req, res) => res.json({ status: 'UP' }));
 
   const auth = authentifier(verificateur, { statutCompte });
