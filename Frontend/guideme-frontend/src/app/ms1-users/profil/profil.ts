@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session } from '../session';
+import { MesDocuments } from '../mes-documents/mes-documents';
 
 
 const API = '/api/utilisateurs';
@@ -29,8 +30,7 @@ const LIBELLES: Record<string, string> = {
 
 @Component({
   selector: 'app-profil',
-  imports: [FormsModule, RouterLink],
-  templateUrl: './profil.html',
+imports: [FormsModule, RouterLink, MesDocuments],  templateUrl: './profil.html',
   styleUrl: './profil.scss',
 })
 export class Profil implements OnInit {
