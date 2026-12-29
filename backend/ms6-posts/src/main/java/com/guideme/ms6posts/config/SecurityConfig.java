@@ -44,6 +44,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/posts/*/like").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/posts/*/like").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/posts/*/traduire").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/posts/*/resumer").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/posts/*/resumer-commentaires").permitAll()
                 .anyRequest().authenticated());
         return http.build();
     }

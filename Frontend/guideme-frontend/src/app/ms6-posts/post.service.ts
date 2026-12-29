@@ -2,12 +2,14 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of } from 'rxjs';
 import {
+  BrouillonPost,
   Commentaire,
   CommentaireRequest,
   PorteePosts,
   Post,
   PostRequest,
   PostUpdateRequest,
+  ResumeCommentaires,
   StatutPost,
   UtilisateurPublic,
 } from './post.model';
@@ -79,6 +81,18 @@ export class PostService {
       `${MS6_API}/posts/${id}/traduire`,
       { langue },
     );
+  }
+
+  resumerPost(id: number): Observable<ResumeCommentaires> {
+    return this.http.post<ResumeCommentaires>(`${MS6_API}/posts/${id}/resumer`, {});
+  }
+
+  resumerCommentaires(id: number): Observable<ResumeCommentaires> {
+    return this.http.post<ResumeCommentaires>(`${MS6_API}/posts/${id}/resumer-commentaires`, {});
+  }
+
+  genererBrouillon(idee: string): Observable<BrouillonPost> {
+    return this.http.post<BrouillonPost>(`${MS6_API}/posts/generer-brouillon`, { idee });
   }
 
   // ---------- commentaires ----------

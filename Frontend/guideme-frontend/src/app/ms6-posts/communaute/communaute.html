@@ -87,6 +87,18 @@
             }</small>
         </div>
       </div>
+      <div class="ai-draft-box">
+        <label class="ai-draft-label" for="ideeIA">✨ Générer un titre et une description avec l’IA</label>
+        <div class="ai-draft-row">
+          <input id="ideeIA" name="ideeIA" [(ngModel)]="ideeIA" maxlength="500"
+            placeholder="Ex. : week-end à Djerba entre amis, plage et street food…"
+            (keydown.enter)="$event.preventDefault(); genererAvecIA()" />
+          <button type="button" class="btn solid ai-btn" [disabled]="generationEnCours() || !ideeIA.trim()"
+            (click)="genererAvecIA()">
+            {{ generationEnCours() ? '⏳ Génération…' : '✨ Générer' }}
+          </button>
+        </div>
+      </div>
       <input name="titre" [(ngModel)]="nouveau.titre" required maxlength="255" placeholder="Titre" #titre="ngModel" />
       @if (titre.invalid && titre.touched) { <span class="err">Le titre est obligatoire</span> }
       <textarea name="contenu" [(ngModel)]="nouveau.contenu" required rows="5"
@@ -231,6 +243,10 @@
         </div>
         }
       </div>
+      <button type="button" class="lien summary-btn" [disabled]="resumeEnCours() === p.idPost"
+        (click)="resumerDiscussion(p)" title="Résumer la description de la publication avec l’IA">
+        {{ resumeEnCours() === p.idPost ? '⏳ Résumé…' : '✨ Résumer' }}
+      </button>
       <span class="spacer"></span>
       @if (peutModifierPost(p)) {
       @if (p.statut !== 'ARCHIVE' && enEdition() !== p.idPost) {
@@ -247,6 +263,44 @@
       <button type="button" class="lien danger" (click)="supprimer(p)">Supprimer</button>
       }
     </footer>
+
+    @if (resumes()[p.idPost]; as res) {
+    <section class="summary-card" aria-label="Résumé IA des commentaires">
+      <div class="summary-head">
+        <strong>✨ Résumé de la publication</strong>
+        <button type="button" class="lien" (click)="fermerResume(p.idPost)" aria-label="Fermer le résumé">Fermer ×</button>
+      </div>
+      @if (res.resume) {
+      <p class="summary-lead">{{ res.resume }}</p>
+      }
+      <div class="summary-grid">
+        @if (res.pointsForts.length > 0) {
+        <div class="summary-col pros">
+          <h4>👍 Points forts</h4>
+          <ul>
+            @for (item of res.pointsForts; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+        @if (res.pointsFaibles.length > 0) {
+        <div class="summary-col cons">
+          <h4>👎 Points faibles</h4>
+          <ul>
+            @for (item of res.pointsFaibles; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+        @if (res.conseilsPratiques.length > 0) {
+        <div class="summary-col tips">
+          <h4>💡 Conseils pratiques</h4>
+          <ul>
+            @for (item of res.conseilsPratiques; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+      </div>
+    </section>
+    }
 
     @if (ouverts().has(p.idPost)) {
     <div class="commentaires">

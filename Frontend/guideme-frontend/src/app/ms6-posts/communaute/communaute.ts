@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session, Utilisateur } from '../../ms1-users/session';
-import { Commentaire, PorteePosts, Post, StatutPost } from '../post.model';
+import { Commentaire, PorteePosts, Post, ResumeCommentaires, StatutPost } from '../post.model';
 import { PostService, messageErreur } from '../post.service';
 
 interface FilDiscussion { c: Commentaire; niveau: number; }
@@ -200,6 +200,59 @@ export class Communaute implements OnInit {
       const copie = { ...map };
       delete copie[idPost];
       return copie;
+    });
+  }
+
+  // résumé IA des commentaires (Groq) par post
+  resumeEnCours = signal<number | null>(null);
+  resumes = signal<Record<number, ResumeCommentaires>>({});
+
+  resumerDiscussion(p: Post) {
+    this.resumeEnCours.set(p.idPost);
+    this.erreur.set('');
+    this.api.resumerPost(p.idPost).subscribe({
+      next: (res) => {
+        this.resumes.update((map) => ({ ...map, [p.idPost]: res }));
+        this.resumeEnCours.set(null);
+      },
+      error: (e) => {
+        this.resumeEnCours.set(null);
+        this.erreur.set(messageErreur(e));
+      },
+    });
+  }
+
+  fermerResume(idPost: number) {
+    this.resumes.update((map) => {
+      const copie = { ...map };
+      delete copie[idPost];
+      return copie;
+    });
+  }
+
+  // génération IA d'un titre et d'un paragraphe de description (Groq)
+  ideeIA = '';
+  generationEnCours = signal(false);
+
+  genererAvecIA() {
+    const idee = this.ideeIA.trim();
+    if (idee.length < 5) {
+      this.erreur.set('Décrivez brièvement votre idée (au moins 5 caractères).');
+      return;
+    }
+    this.erreur.set('');
+    this.generationEnCours.set(true);
+    this.api.genererBrouillon(idee).subscribe({
+      next: (res) => {
+        this.nouveau.titre = res.titre;
+        this.nouveau.contenu = res.contenu;
+        this.generationEnCours.set(false);
+        this.notifier('Titre et description générés par IA ✓');
+      },
+      error: (e) => {
+        this.generationEnCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
     });
   }
 
