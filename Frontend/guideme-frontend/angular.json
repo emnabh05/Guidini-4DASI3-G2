@@ -70,9 +70,29 @@
           "builder": "@angular/build:dev-server",
           "options": { "proxyConfig": "proxy.conf.cjs" },
           "configurations": {
-            "production": {
-              "buildTarget": "guideme-frontend:build:production"
-            },
+           "production": {
+  "budgets": [
+    {
+      "type": "initial",
+      "maximumWarning": "500kB",
+      "maximumError": "1MB"
+    },
+    {
+      "type": "anyComponentStyle",
+      "maximumWarning": "10kB",
+      "maximumError": "16kB"
+    }
+  ],
+  "outputHashing": "all",
+  "optimization": {
+    "scripts": true,
+    "styles": {
+      "minify": true,
+      "inlineCritical": true
+    },
+    "fonts": false
+  }
+},
             "development": {
               "buildTarget": "guideme-frontend:build:development"
             }
