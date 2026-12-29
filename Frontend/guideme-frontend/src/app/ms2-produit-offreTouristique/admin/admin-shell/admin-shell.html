@@ -7,13 +7,13 @@
     <nav>
       @for (n of nav; track n.label) {
         @if (n.sub) {
-          <button type="button" class="adm-nav" [class.on]="dansCatalogue()" (click)="catalogueOuvert.set(!catalogueOuvert())"
-            [attr.aria-expanded]="catalogueOuvert()">
+          <button type="button" class="adm-nav" [class.on]="groupeActif(n)" (click)="basculer(n.link)"
+            [attr.aria-expanded]="groupeOuvert() === n.link">
             <svg viewBox="0 0 24 24">@for (p of n.paths; track p) { <path [attr.d]="p" /> }</svg>
             <span>{{ n.label }}</span>
-            <svg class="chev" [class.up]="catalogueOuvert()" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
+            <svg class="chev" [class.up]="groupeOuvert() === n.link" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" /></svg>
           </button>
-          @if (catalogueOuvert()) {
+          @if (groupeOuvert() === n.link) {
             <ul class="adm-sub">
               @for (s of n.sub; track s.link) {
                 <li>

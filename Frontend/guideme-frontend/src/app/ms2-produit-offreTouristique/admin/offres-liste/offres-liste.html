@@ -51,7 +51,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (o of liste(); track o.idOffre) {
+          @for (o of pagination.lignes(); track o.idOffre) {
             <tr>
               <td>
                 <div class="prod" style="min-width: 190px">
@@ -98,6 +98,7 @@
         </tbody>
       </table>
     </div>
+    <app-pagination [etat]="pagination" />
   } @else {
     <div class="empty">
       <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><path d="M7.5 8.5h.01" /></svg>

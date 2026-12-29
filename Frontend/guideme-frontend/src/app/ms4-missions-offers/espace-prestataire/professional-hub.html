@@ -42,13 +42,13 @@
         <h2 aria-live="polite">{{resultats().length}} profil(s) disponible(s)</h2>
         @for (r of resultats(); track r.p.idUtilisateur) {
           <article [class.chauffeur]="r.p.typeProfessionnel === 'CHAUFFEUR'">
-            <header><b>{{r.p.prenom.slice(0,1)}}{{r.p.nom.slice(0,1)}}</b>
+            <header><app-portrait-professionnel [profil]="r.p" />
               <div><h3>{{r.nom}}</h3><strong>{{r.p.typeProfessionnel === 'GUIDE' ? 'Guide touristique' : 'Chauffeur'}}</strong></div>
               <i aria-label="Disponible"></i>
             </header>
             <p>{{r.p.langues}} @if (r.p.experienceAns != null) { · {{r.p.experienceAns}} ans d’expérience }</p>
             @if (r.liste[0]?.vehicule; as v) {
-              <p>{{v.marque}} {{v.modele}} · {{v.type}} · {{v.places}} places · {{v.bagages}} valises · {{v.climatisation ? 'Climatisé' : 'Sans climatisation'}}</p>
+              <p>{{v.marque}} {{v.modele}} @if ((r.liste[0].vehicules?.length ?? 0) > 1) { · {{r.liste[0].vehicules?.length}} véhicules } · {{v.type}} · {{v.places}} places · {{v.bagages}} valises · {{v.climatisation ? 'Climatisé' : 'Sans climatisation'}}</p>
             }
             <details><summary>Voir le profil</summary>{{r.p.description || 'Aucune description renseignée.'}}</details>
             @for (o of r.liste; track o.id) {

@@ -9,6 +9,10 @@ import java.sql.SQLException;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,26 +30,50 @@ public class VehiculeService {
     }
 
     private Vehicule lire(ResultSet r, boolean photo) throws SQLException {
-        return new Vehicule(r.getString("marque"), r.getString("modele"), r.getString("categorie"),
+        return new Vehicule(r.getLong("id"), r.getString("marque"), r.getString("modele"), r.getString("categorie"),
                 r.getInt("places"), r.getBoolean("climatisation"), r.getInt("bagages"),
                 r.getBoolean("disponible"), photo ? r.getString("photo") : null);
     }
 
-    public Vehicule obtenir(long chauffeur) {
-        return sql.query("select * from vehicules where chauffeur=?", (r,n) -> lire(r,true), chauffeur)
-                .stream().findFirst().orElse(null);
+    // Le premier véhicule disponible est la vitrine de l'offre pour les anciens clients.
+    public List<Vehicule> lister(long chauffeur) {
+        return sql.query("select * from vehicules where chauffeur=? order by disponible desc, id",
+                (r,n) -> lire(r,true), chauffeur);
     }
 
-    // Ne pas charger les images dans les résultats de recherche.
-    public Map<Long,Vehicule> resumes() {
-        Map<Long,Vehicule> resultat = new HashMap<>();
-        sql.query("select chauffeur,marque,modele,categorie,places,climatisation,bagages,disponible from vehicules",
-                r -> { resultat.put(r.getLong("chauffeur"), lire(r,false)); });
+    public Vehicule obtenir(long chauffeur) {
+        return lister(chauffeur).stream().findFirst().orElse(null);
+    }
+
+    public Map<Long,List<Vehicule>> resumes() {
+        Map<Long,List<Vehicule>> resultat = new HashMap<>();
+        sql.query("select id,chauffeur,marque,modele,categorie,places,climatisation,bagages,disponible from vehicules order by disponible desc,id",
+                r -> { resultat.computeIfAbsent(r.getLong("chauffeur"), k -> new ArrayList<>()).add(lire(r,false)); });
         return resultat;
     }
 
     @Transactional
     public Vehicule enregistrer(long chauffeur, Vehicule v) {
+        planning.verrouiller(chauffeur);
+        var courant = obtenir(chauffeur);
+        Long id = v.id() != null ? v.id() : (courant == null ? null : courant.id());
+        return sauvegarder(chauffeur, id, v).stream()
+                .filter(f -> id == null || f.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    private void verifier(int lignes) {
+        if (lignes != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable.");
+    }
+
+    @Transactional
+    public List<Vehicule> supprimer(long chauffeur, long id) {
+        planning.verrouiller(chauffeur);
+        verifier(sql.update("delete from vehicules where chauffeur=? and id=?", chauffeur, id));
+        return lister(chauffeur);
+    }
+
+    @Transactional
+    public List<Vehicule> sauvegarder(long chauffeur, Long id, Vehicule v) {
         if (invalide(v.marque()) || invalide(v.modele()) || invalide(v.type())
                 || v.places() == null || v.places() < 1 || v.places() > 100
                 || v.bagages() == null || v.bagages() < 0 || v.bagages() > 200
@@ -53,12 +81,20 @@ public class VehiculeService {
             throw new IllegalArgumentException("Vérifiez la fiche véhicule, les places et les bagages.");
         String photo = photo(v.photo());
         planning.verrouiller(chauffeur);
-        sql.update("""
-                MERGE INTO vehicules (chauffeur,marque,modele,categorie,places,climatisation,bagages,disponible,photo)
-                KEY(chauffeur) VALUES (?,?,?,?,?,?,?,?,?)
-                """, chauffeur, v.marque().strip(), v.modele().strip(), v.type().strip(),
-                v.places(), v.climatisation(), v.bagages(), v.disponible(), photo);
-        return obtenir(chauffeur);
+        if (id == null) {
+            sql.update("""
+                    INSERT INTO vehicules (chauffeur,marque,modele,categorie,places,climatisation,bagages,disponible,photo)
+                    VALUES (?,?,?,?,?,?,?,?,?)
+                    """, chauffeur, v.marque().strip(), v.modele().strip(), v.type().strip(),
+                    v.places(), v.climatisation(), v.bagages(), v.disponible(), photo);
+        } else {
+            verifier(sql.update("""
+                    UPDATE vehicules SET marque=?, modele=?, categorie=?, places=?, climatisation=?,
+                    bagages=?, disponible=?, photo=? WHERE chauffeur=? AND id=?
+                    """, v.marque().strip(), v.modele().strip(), v.type().strip(), v.places(),
+                    v.climatisation(), v.bagages(), v.disponible(), photo, chauffeur, id));
+        }
+        return lister(chauffeur);
     }
 
     private boolean invalide(String champ) {

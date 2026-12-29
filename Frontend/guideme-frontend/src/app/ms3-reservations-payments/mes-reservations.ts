@@ -8,6 +8,7 @@ import { Session } from '../ms1-users/session';
 import { CatalogueStore } from '../ms2-produit-offreTouristique/admin/catalogue.store';
 import { PaiementResponse, ReservationResponse, ReservationsApi, TypeReservation } from './reservations-api';
 import { ouvrirRecuImprimable } from './recu-imprimable';
+import { CalendrierReservations } from './calendrier-reservations';
 
 interface DestinationModifiable {
   cle: string;
@@ -18,7 +19,7 @@ interface DestinationModifiable {
 
 @Component({
   selector: 'app-mes-reservations',
-  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule],
+  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule, CalendrierReservations],
   templateUrl: './mes-reservations.html',
   styleUrl: './mes-reservations.scss',
 })
@@ -33,6 +34,8 @@ export class MesReservations implements OnDestroy {
   readonly montantsPayes = signal<Record<number, number>>({});
   readonly filtre = signal<'TOUTES' | 'AVENIR' | 'PAIEMENT' | 'VECUES' | 'ANNULEES'>('TOUTES');
   readonly recherche = signal('');
+  readonly vue = signal<'LISTE' | 'CALENDRIER'>('LISTE');
+  readonly titresReservations = computed(() => Object.fromEntries(this.reservations().map((r) => [r.idReservation, this.titreReservation(r)])));
   readonly chargement = signal(true);
   readonly erreur = signal('');
   readonly actionMessage = signal('');
@@ -75,6 +78,7 @@ export class MesReservations implements OnDestroy {
   readonly resultatAnnulation = signal<{ titre: string; message: string; remboursement: boolean } | null>(null);
   readonly totalDonsAnime = signal(0);
   readonly voyageursSolidairesAnimes = signal(0);
+  readonly dons = signal<Record<number, number>>({});
   readonly reservationsVisibles = computed(() => {
     const terme = this.recherche().trim().toLocaleLowerCase('fr');
     return this.reservations().filter((r) => {
@@ -91,7 +95,7 @@ export class MesReservations implements OnDestroy {
   readonly nombreAPayer = computed(() => this.reservations().filter((r) => this.estAPayer(r)).length);
   readonly nombreVecues = computed(() => this.reservations().filter((r) => this.estTerminee(r)).length);
   readonly nombreAnnulees = computed(() => this.reservations().filter((r) => r.statut === 'ANNULEE').length);
-  readonly donPersonnel = computed(() => this.reservations().reduce((total, r) => total + (this.estSolidaire(r) ? (r.montantDon || 0) : 0), 0));
+  readonly donPersonnel = computed(() => this.reservations().reduce((total, r) => total + (this.dons()[r.idReservation] ?? (this.estSolidaire(r) ? r.montantDon : 0)), 0));
   private minuterieResultat?: number;
   private animationImpactFrame?: number;
 
@@ -143,7 +147,14 @@ export class MesReservations implements OnDestroy {
 
   resumePaiement(r: ReservationResponse) {
     const paiement = this.paiementsReservation()[r.idReservation];
-    if (paiement?.acompte20) return `Acompte 20 % payé · reste ${this.resteAPayer(r).toLocaleString('fr-TN')} DT sur place`;
+    if (paiement?.acompte20) {
+      const reste = this.resteAPayer(r).toLocaleString('fr-TN');
+      if (!r.datePrelevement) return `Acompte 20 % payé · reste ${reste} DT, échéance non définie`;
+      return `Acompte 20 % payé · reste ${reste} DT prélevé automatiquement le ${new Date(r.datePrelevement).toLocaleString('fr-TN')}`;
+    }
+    if (r.modePaiement === 'ESPECES' && r.statutPaiement === 'EN_ATTENTE' && r.dateLimitePaiement) {
+      return `À payer à l’agence avant le ${new Date(r.dateLimitePaiement).toLocaleString('fr-TN')}`;
+    }
     if ((this.montantsPayes()[r.idReservation] || 0) > 0 && this.resteAPayer(r) > 0) {
       return `Paiement partiel · reste ${this.resteAPayer(r).toLocaleString('fr-TN')} DT à régler`;
     }
@@ -160,6 +171,18 @@ export class MesReservations implements OnDestroy {
 
   resteAPayer(r: ReservationResponse) {
     return Math.max(0, r.montantTotal - (this.montantsPayes()[r.idReservation] || 0));
+  }
+
+  montantPaye(r: ReservationResponse) {
+    return Math.min(r.montantTotal, Math.max(0, this.montantsPayes()[r.idReservation] || 0));
+  }
+
+  aUnReste(r: ReservationResponse) {
+    return r.statut !== 'ANNULEE' && this.montantPaye(r) > 0 && this.resteAPayer(r) > 0;
+  }
+
+  progressionPaiement(r: ReservationResponse) {
+    return r.montantTotal > 0 ? Math.min(100, (this.montantPaye(r) / r.montantTotal) * 100) : 0;
   }
 
   montantAffiche(r: ReservationResponse) {
@@ -209,12 +232,21 @@ export class MesReservations implements OnDestroy {
           if (dernier) this.paiementsReservation.update((actuels) => ({ ...actuels, [reservation.idReservation]: dernier }));
           const paye = paiements.filter((p) => p.statut === 'VALIDE')
             .reduce((total, p) => total + Math.max(0, p.montant - (p.montantDon || 0)), 0);
+          const dons = paiements.filter((p) => p.statut === 'VALIDE' || (p.mode === 'ESPECES' && p.statut === 'EN_ATTENTE'))
+            .reduce((total, p) => total + (p.montantDon || 0), 0);
+          this.dons.update((actuels) => ({ ...actuels, [reservation.idReservation]: dons }));
           this.montantsPayes.update((actuels) => ({ ...actuels, [reservation.idReservation]: paye }));
         },
         error: () => undefined,
       });
     }
   }
+
+  remplacerReservation(maj: ReservationResponse) {
+    this.reservations.update((liste) => liste.map((r) => r.idReservation === maj.idReservation ? maj : r));
+  }
+
+  ouvrirFiltre(filtre: 'AVENIR' | 'PAIEMENT' | 'VECUES') { this.vue.set('LISTE'); this.filtre.set(filtre); }
 
   libelleType(r: ReservationResponse) { return r.typeReservation === 'OFFRE' ? 'Offre touristique' : 'Activité ou circuit'; }
 
@@ -437,8 +469,8 @@ export class MesReservations implements OnDestroy {
     this.qrCodes.set(qrs);
   }
 
-  private urlBillet(jeton: string) {
-    return `${window.location.origin}/billet/${encodeURIComponent(jeton)}`;
+  urlBillet(jeton: string) {
+    return `${window.location.origin.replace('localhost', '192.168.2.134')}/billet/${encodeURIComponent(jeton)}`;
   }
 
   private chargerImpact() {

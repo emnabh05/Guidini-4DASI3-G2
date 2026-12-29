@@ -4,21 +4,21 @@ app-espace-professionnel {
   .indicateurs {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: clamp(10px, 1.25vw, 22px);
-    margin-bottom: clamp(16px, 1.5vw, 25px);
+    gap: 12px;
+    margin-bottom: 14px;
   }
   .indicateur {
     display: flex;
     position: relative;
     min-width: 0;
-    min-height: clamp(88px, 6.2vw, 104px);
+    min-height: 64px;
     align-items: center;
-    gap: clamp(8px, 1.12vw, 19px);
-    padding: clamp(10px, 1vw, 17px);
+    gap: 10px;
+    padding: 9px;
     border: 1px solid #f1f4fa;
-    border-radius: 20px;
+    border-radius: 14px;
     background: #fff;
-    box-shadow: 0 5px 12px #234b941b;
+    box-shadow: 0 2px 9px #234b9410;
     text-align: left;
   }
   a.indicateur:hover, button.indicateur:hover { background: #f9fbff; }
@@ -26,8 +26,8 @@ app-espace-professionnel {
     display: grid;
     place-items: center;
     flex: none;
-    width: clamp(42px, 4.75vw, 80px);
-    height: clamp(44px, 4.05vw, 68px);
+    width: 40px;
+    height: 40px;
     border-radius: 16px;
   }
   .indicateur-icone svg { width: 58%; height: 68%; }
@@ -35,13 +35,13 @@ app-espace-professionnel {
   .orange { color: #c64d00; background: #fff0dd; }
   .violet { color: #7826f0; background: #eee5ff; }
   .rose { color: #d60068; background: #ffebf5; }
-  .indicateur strong { display: block; font-size: clamp(1.4rem, 2.25vw, 2.35rem); line-height: 1; font-weight: 800; white-space: nowrap; }
-  .indicateur small { display: block; margin-top: 8px; font-size: clamp(.84rem, 1.23vw, 1.25rem); font-weight: 750; }
-  .tendance { position: absolute; top: 15px; right: 14px; border-radius: 20px; background: #def7e4; color: #126724; padding: 5px 9px; font-size: .82rem; font-weight: 800; white-space: nowrap; }
-  .tableau-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.45vw, 24px); align-items: start; }
-  .tableau-grille .panneau { padding-inline: clamp(14px, 1.7vw, 29px); }
-  .tableau-grille .panneau-titre { min-height: clamp(58px, 4.1vw, 69px); }
-  .tableau-grille .panneau-titre h2 { font-size: clamp(1.12rem, 1.55vw, 1.65rem); }
+  .indicateur strong { display: block; font-size: 1.32rem; line-height: 1; font-weight: 800; white-space: nowrap; }
+  .indicateur small { display: block; margin-top: 5px; font-size: .84rem; font-weight: 600; }
+  .tendance { position: absolute; top: 15px; right: 14px; border-radius: 14px; background: #def7e4; color: #126724; padding: 5px 9px; font-size: .82rem; font-weight: 800; white-space: nowrap; }
+  .tableau-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .tableau-grille .panneau { padding-inline: 16px; }
+  .tableau-grille .panneau-titre { min-height: 44px; }
+  .tableau-grille .panneau-titre h2 { font-size: 1.03rem; }
   .lien-bleu, .pourcentage { color: #0646c5; }
   .mission-moment {
     display: grid;
@@ -53,14 +53,21 @@ app-espace-professionnel {
   .mission-moment + .mission-moment { border-top: 1px solid #edf1f9; }
   .mission-moment img { width: 100%; aspect-ratio: 1.52; object-fit: cover; border-radius: 12px; }
   .moment-texte { display: grid; gap: 7px; }
-  .moment-texte h3 { font-size: clamp(1.03rem, 1.25vw, 1.35rem); }
+  .moment-texte h3 { font-size: 1.05rem; }
   .moment-texte .meta { font-size: clamp(.85rem, 1vw, 1rem); }
   .statut.attente { color: var(--orange-texte); background: #fff0dc; }
   .detail-mission { background: #eef4fd; }
   .detail-mission svg { transform: rotate(-90deg); }
-  .tableau-grille .invitation { min-height: clamp(63px, 4.4vw, 75px); }
+  .apercu-invitation {
+    .panneau-titre { flex-wrap: wrap; padding-block: 8px; }
+    .lien-action { font-size: .85rem; }
+    .invitation-texte { gap: 4px; }
+    .meta { font-size: .84rem; font-weight: 500; color: #475d80; }
+    @media (max-width: 500px) { .tarif { grid-column: 2; justify-self: start; } }
+  }
+  .tableau-grille .invitation { min-height: 58px; }
   .tableau-grille .invitation-actions { display: flex; align-items: center; justify-content: flex-end; gap: clamp(6px, 1vw, 17px); }
-  .tableau-grille .offre { min-height: clamp(82px, 6.3vw, 106px); }
+  .tableau-grille .offre { min-height: 64px; }
   .tableau-grille .offre-texte p { font-size: clamp(.83rem, 1vw, 1rem); color: #344269; }
   .tableau-grille .profil { min-height: 185px; }
   .pourcentage { font-size: clamp(.83rem, 1.02vw, 1.05rem); font-weight: 800; text-align: end; }

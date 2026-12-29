@@ -1,3 +1,4 @@
+import { aujourdHui } from '../../dates-ms4';
 import { NgTemplateOutlet } from '@angular/common';
 import { Session } from '../../../ms1-users/session';
 import { MonVehicule } from './mon-vehicule';
@@ -28,6 +29,7 @@ function normaliser(texte: string): string {
   styleUrl: './offres-professionnelles.scss',
 })
 export class OffresProfessionnelles {
+  readonly aujourdHui = aujourdHui;
   private readonly session = inject(Session);
   readonly chauffeur = computed(() => this.session.utilisateur()?.role === 'CHAUFFEUR');
   readonly etat = inject(OffresEtat);
@@ -65,13 +67,13 @@ export class OffresProfessionnelles {
   });
   private readonly api = inject(ApiMs4);
   private readonly missions = inject(MissionsEtat);
-  readonly vehicule = resource({
+  readonly vehicules = resource({
     params: () => this.chauffeur() ? this.session.utilisateur()?.id : undefined,
-    loader: () => this.api.monVehicule()
+    loader: () => this.api.mesVehicules()
   });
   readonly absences = resource({loader: () => this.api.absences()});
   private libre(date:string) {
-    return (!this.chauffeur() || (this.vehicule.hasValue() && this.vehicule.value()?.disponible !== false))
+    return (!this.chauffeur() || (this.vehicules.hasValue() && (!this.vehicules.value().length || this.vehicules.value().some(v => v.disponible))))
       && this.absences.hasValue() && !this.absences.value().some(a => a.debut <= date && date <= a.fin)
       && !this.missions.invitations().some(({invitation:i}) => i?.statut === 'RETENUE'
         && i.mission.statut !== 'TERMINEE' && i.mission.statut !== 'ANNULEE'
@@ -141,6 +143,10 @@ export class OffresProfessionnelles {
   async enregistrer(dialogue: HTMLDialogElement) {
     if (this.transactionEnCours()) return;
     const { titre, zone, tarif, debut, fin } = this.formulaire;
+    if ((debut && debut < aujourdHui()) || (fin && fin < aujourdHui())) {
+      this.erreur = 'Choisissez des dates à partir d’aujourd’hui.';
+      return;
+    }
     if (!titre.trim() || !zone.trim() || tarif === null || !Number.isFinite(tarif) || tarif < 0) {
       this.erreur = 'Renseignez le titre, la zone et un tarif valide.';
       return;

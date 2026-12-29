@@ -3,7 +3,7 @@
        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icones[nom]" /></svg>
 </ng-template>
 
-<app-navbar-prestataire />
+@if (!administration) { <app-navbar-prestataire /> }
 
 @if (hub) {
   <app-professional-hub [missions]="ouvertes()" [offres]="offres()" [chargement]="chargement()" [message]="message()"
@@ -117,7 +117,7 @@
         <h2 id="titre-gestion-dialogue">{{ offre.services }}</h2>
         @let auteur = listeOffres()?.profils()?.get(offre.prestataireId) ?? annuaire()?.profils()?.get(offre.prestataireId);
         <p class="auteur">
-          @if (auteur) { {{ auteur.prenom }} {{ auteur.nom }} }
+          @if (auteur) { <app-portrait-professionnel [profil]="auteur" /> {{ auteur.prenom }} {{ auteur.nom }} }
           @else { Professionnel n°{{ offre.prestataireId }} }
         </p>
         <p>{{ offre.localisation }} · {{ offre.langue }}</p>
@@ -126,7 +126,10 @@
         <strong>{{ offre.tarifPropose }} DT <small>/ jour</small></strong>
         <span>{{ periodeOffre(offre) }}</span>
       </div>
-      @if (offre.vehicule; as v) { <app-fiche-vehicule [vehicule]="v"/> }
+      @if (offre.vehicules?.length) {
+        <h3>Véhicules du chauffeur ({{offre.vehicules?.length}})</h3>
+        @for (v of offre.vehicules; track v.id) { <app-fiche-vehicule [vehicule]="v"/> }
+      } @else if (offre.vehicule; as v) { <app-fiche-vehicule [vehicule]="v"/> }
       @if (offre.message) { <p>{{ offre.message }}</p> }
       <button class="profil" type="button" [attr.aria-expanded]="!!profilOffre()"
         (click)="profilOffre() ? profilOffre.set(null) : consulterProfilOffre(offre)">
@@ -142,7 +145,7 @@
         </div>
       }
       @if (offre.vehicule?.disponible === false) {
-        <p role="status">Les invitations sont suspendues pour ce véhicule.</p>
+        <p role="status">Aucun véhicule disponible pour cette offre.</p>
       } @else if (missionsPourOffre().length) {
         <label>Mission à proposer
           <select [ngModel]="missionOffreId()" (ngModelChange)="missionOffreId.set($event)">
@@ -178,8 +181,8 @@
       <div class="champs">
         <label>Lieu <input name="lieu" required [(ngModel)]="formulaire.lieu" /></label>
         <label>Langue <input name="langue" required [(ngModel)]="formulaire.langue" /></label>
-        <label>Date de début <input type="date" name="debut" required [(ngModel)]="formulaire.debut" /></label>
-        <label>Date de fin <input type="date" name="fin" required [(ngModel)]="formulaire.fin" /></label>
+        <label>Date de début <input type="date" name="debut" [min]="aujourdHui()" required [(ngModel)]="formulaire.debut" /></label>
+        <label>Date de fin <input type="date" name="fin" [min]="formulaire.debut > aujourdHui() ? formulaire.debut : aujourdHui()" required [(ngModel)]="formulaire.fin" /></label>
         <label>Début (heure de Tunis)
           <input type="time" name="heureDebut" required [(ngModel)]="formulaire.heureDebut" />
         </label>
@@ -208,7 +211,7 @@
     <section class="dialogue">
       <h2 id="titre-gestion-dialogue">Recherche {{ modeRecherche }}</h2>
       <label>Mission publiée
-        <select name="missionRecherche" [ngModel]="missionRecherche" (ngModelChange)="missionRecherche = $event; trouverProfils()">
+        <select name="missionRecherche" [disabled]="operationEnCours()" [ngModel]="missionRecherche" (ngModelChange)="missionRecherche = $event; trouverProfils()">
           <option [ngValue]="null">Choisir une mission</option>
           @for (mission of missions(); track mission.id) {
             @if (mission.statut === 'Publiée') { <option [ngValue]="mission.id">{{ mission.titre }}</option> }
@@ -231,6 +234,7 @@
       </ul>
       }
       @if (erreur) { <p role="alert">{{ erreur }}</p> }
+      @if (message() && !erreur) { <p role="status">{{ message() }}</p> }
       <div class="dialogue-actions"><button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button></div>
     </section>
   } @else if (selectee(); as mission) {
@@ -252,7 +256,20 @@
       <h3>Candidatures et invitations</h3>
       <p>Guides retenus {{ nombreRetenus(mission.id, 'GUIDE') }}/{{ mission.nombreGuides }} ·
          Chauffeurs retenus {{ nombreRetenus(mission.id, 'CHAUFFEUR') }}/{{ mission.nombreChauffeurs }}</p>
-      @for (invitation of invitationsMission(mission.id); track invitation.id) {
+      @if (invitationsMission(mission.id).length) {
+        <div class="filtres-reponses" role="group" aria-label="Filtrer les candidatures et invitations">
+          @for (groupe of groupesReponses(); track groupe.nom) {
+            <button type="button" [attr.aria-pressed]="filtreReponses() === groupe.nom"
+                    (click)="filtreReponses.set(groupe.nom)">{{ groupe.nom }} ({{ groupe.liste.length }})</button>
+          }
+          <select aria-label="Métier" [ngModel]="metierReponses()" (ngModelChange)="metierReponses.set($event)">
+            <option value="">Tous les métiers</option>
+            <option value="GUIDE">Guides</option>
+            <option value="CHAUFFEUR">Chauffeurs</option>
+          </select>
+        </div>
+      }
+      @for (invitation of reponsesVisibles(); track invitation.id) {
         @if (invitation.origineInvitation === 'SPONTANEE') {
           <b>Candidature spontanée · {{ invitation.nomCandidat || ('Profil n°' + invitation.prestataireId) }}</b>
           <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ invitation.message }}</p>
@@ -262,7 +279,9 @@
         @if (mission.statut === 'Publiée' && invitation.statut === 'ACCEPTEE' && peutRetenir(mission, invitation)) {
           <button type="button" class="secondaire" [disabled]="operationEnCours()" (click)="selectionner(invitation.id)">Retenir ce professionnel</button>
         }
-      } @empty { <p>Aucune candidature ni invitation.</p> }
+      } @empty {
+        <p role="status">{{ invitationsMission(mission.id).length ? 'Aucun résultat pour ces filtres.' : 'Aucune candidature ni invitation.' }}</p>
+      }
       <div class="dialogue-actions">
         <button type="button" class="secondaire" (click)="dialogue.close()">Fermer</button>
         @if (mission.statut === 'En attente' || (mission.statut === 'Publiée' && !invitationsMission(mission.id).length)) {

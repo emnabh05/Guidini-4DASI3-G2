@@ -20,7 +20,7 @@ export class AdminShell {
   readonly store = inject(CatalogueStore);
   readonly nomAdmin = computed(() => [this.session.utilisateur()?.prenom, this.session.utilisateur()?.nom].filter(Boolean).join(' ') || 'Admin');
 
-  catalogueOuvert = signal(true);
+  readonly groupeOuvert = signal<string | null>(null);
   menuMobile = signal(false);
   menuOpen = signal(false);
   readonly photo = this.session.photo;
@@ -31,12 +31,21 @@ export class AdminShell {
   readonly nav = NAV_ADMIN;
 
   private readonly url = signal(this.router.url);
-  readonly dansCatalogue = computed(() => this.url().startsWith('/admin/catalogue'));
+  groupeActif(n: typeof NAV_ADMIN[number]) {
+    const path = this.url().split(/[?#]/)[0];
+    return n.sub?.some(s => path === s.link || path.startsWith(s.link + '/')) ?? false;
+  }
+
+  basculer(lien: string) {
+    this.groupeOuvert.update(ancien => ancien === lien ? null : lien);
+  }
 
   constructor() {
+    this.groupeOuvert.set(this.nav.find(n => this.groupeActif(n))?.link ?? null);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
       if (e instanceof NavigationEnd) {
         this.url.set(e.urlAfterRedirects);
+        this.groupeOuvert.set(this.nav.find(n => this.groupeActif(n))?.link ?? null);
         this.menuMobile.set(false);
       }
     });

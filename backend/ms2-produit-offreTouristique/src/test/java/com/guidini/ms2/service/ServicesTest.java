@@ -83,6 +83,32 @@ class ServicesTest {
         assertThrows(RuntimeException.class, () -> service.modifierOffre(1L, offre("Vide"), true));
     }
 
+    @Test
+    void offreArchiveeRemiseEnLigneParLAdministrateur() {
+        OffreProduitRepository repo = mock(OffreProduitRepository.class);
+        Produit inclus = activite();
+        inclus.setStatut(StatutPublication.PUBLIEE);
+        OffreProduit o = offre("Offre", inclus);
+        o.setCreatedBy(2L);
+        o.setProprietaireId(2L);
+        o.setStatut(StatutPublication.ARCHIVEE);
+        when(repo.findById(1L)).thenReturn(Optional.of(o));
+        when(repo.save(any(OffreProduit.class))).thenAnswer(i -> i.getArgument(0));
+        OffreProduitService service = new OffreProduitService(repo, mock(ProduitRepository.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class));
+
+        // Offre d'un prestataire jamais validee : refus.
+        assertThrows(IllegalArgumentException.class, () -> service.publierDirectement(1L, 9L));
+        o.setValidatedBy(9L);
+        // Un produit inclus n'est plus publie : refus.
+        inclus.setStatut(StatutPublication.ARCHIVEE);
+        assertThrows(IllegalArgumentException.class, () -> service.publierDirectement(1L, 9L));
+        assertEquals(StatutPublication.ARCHIVEE, o.getStatut());
+        inclus.setStatut(StatutPublication.PUBLIEE);
+        service.publierDirectement(1L, 9L);
+        assertEquals(StatutPublication.PUBLIEE, o.getStatut());
+    }
+
     private OffreProduit offre(String titre, Produit... produits) {
         OffreProduit o = new OffreProduit();
         o.setTitre(titre);

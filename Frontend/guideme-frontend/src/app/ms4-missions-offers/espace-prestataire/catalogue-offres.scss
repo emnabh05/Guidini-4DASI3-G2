@@ -29,12 +29,14 @@ form label::after { content:''; width:6px; height:6px; border:solid #284169; bor
 .filtrer:hover { background:#004ec5; }
 .filtrer svg, .voir svg { color:inherit; }
 .reset { color:#0758d8; margin:0 0 15px; font-size:13px; }
-section { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,1.5vw,24px); }
+section { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 article { display:flex; flex-direction:column; overflow:hidden; border-radius:17px; background:white; box-shadow:0 3px 6px #10285021,0 0 0 1px #eaf0f6; }
-.photo { aspect-ratio:2.67; background:#dbe7f4 url('/images/professionnels-ms4.jpg') no-repeat; background-size:200% 300%; position:relative; }
+.photo { display:flex; flex-direction:column; align-items:center; gap:8px; padding:20px 12px 13px; background:#eff5ff; position:relative; }
+.photo app-portrait-professionnel { width:84px; font-size:24px; border:3px solid white; box-shadow:0 3px 12px #16386420; }
+.photo b { font-size:15px; text-align:center; overflow-wrap:anywhere; max-width:100%; }
 .photo span { position:absolute; right:12px; top:10px; background:#0068f4; color:white; border-radius:20px; font-size:12px; font-weight:700; padding:5px 13px; }
 .photo .orange { background:#ee6900; }
-.infos { display:flex; flex:1; flex-direction:column; padding:12px clamp(14px,1.6vw,24px) 15px; }
+.infos { display:flex; flex:1; flex-direction:column; padding:10px 14px 12px; }
 h2 { font-size:clamp(14px,1.15vw,18px); line-height:1.35; overflow-wrap:anywhere; font-weight:800; }
 .titre button { padding:4px; margin-right:-4px; }
 .titre svg { width:19px; height:19px; }
@@ -57,4 +59,13 @@ small { font-size:.78em; }
   form { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px 0 18px; }
   section { grid-template-columns:1fr; }
   p { font-size:12px; }
+}
+
+@container recrutement (max-width: 1080px) {
+  section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container recrutement (max-width: 610px) {
+  section { grid-template-columns: 1fr; }
+  form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -1,5 +1,6 @@
 package com.guideme.ms5airecommendations;
 
+import com.guideme.ms5airecommendations.messaging.CommentaireListener;
 import com.guideme.ms5airecommendations.messaging.EmetteurNotifications;
 import com.guideme.ms5airecommendations.messaging.ProduitPublieListener;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ class KafkaCablageTest {
 
     @Test
     void ecouteur_et_emetteur_sont_presents() {
+        assertEquals(1, contexte.getBeansOfType(CommentaireListener.class).size());
         assertEquals(1, contexte.getBeansOfType(ProduitPublieListener.class).size());
         assertEquals(2, contexte.getBeansOfType(EmetteurNotifications.class).size()); // Kafka + flux SSE
     }

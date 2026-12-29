@@ -50,6 +50,18 @@ describe('roleGuard', () => {
     }
   });
 
+  it('réserve le recrutement admin aux administrateurs', () => {
+    for (const chemin of ['admin/missions', 'admin/toutes-missions', 'admin/hub', 'admin/offres-pro']) {
+      const page = routes.find(r => r.path === chemin)!;
+      expect(page.children?.[0].data?.['administration']).toBe(true);
+      const garde = page.canActivate![0] as ReturnType<typeof roleGuard>;
+      for (const role of ['ADMIN', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'TOURISTE']) {
+        TestBed.resetTestingModule();
+        expect(essayer(role, garde)).toBe(role === 'ADMIN' ? true : '/login');
+      }
+    }
+  });
+
   it('protège toutes les pages touriste et prestataire', () => {
     const espaces = [...routes, ...CATALOGUE_ROUTES].filter((r: Route) => /^(touriste|prestataire)(\/|$)/.test(r.path ?? ''));
     expect(espaces.length).toBeGreaterThan(10);

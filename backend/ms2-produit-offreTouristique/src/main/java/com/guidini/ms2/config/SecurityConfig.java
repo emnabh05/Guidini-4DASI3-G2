@@ -1,5 +1,7 @@
 package com.guidini.ms2.config;
 
+import com.guidini.ms2.client.Ms1Client;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,19 +13,22 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * MS2 est un OAuth2 Resource Server : l'identite vient du jeton Keycloak (signature, issuer, audience, expiration
  * verifies ici meme), jamais d'un en-tete. Les memes regles de routes que la Gateway sont appliquees (acces direct
- * a MS2 compris) ; les regles de propriete et le statut de l'agence restent dans les controleurs et services.
+ * a MS2 compris) ; les regles de propriete restent dans les controleurs et services,
+ * le statut du compte est controle pour toute ecriture par ComptesActifsFilter.
  */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http,
+    SecurityFilterChain filterChain(HttpSecurity http, Ms1Client ms1,
+                                    @Value("${guidini.security.statut-compte-ttl:PT30S}") Duration ttl,
                                     @Value("${spring.h2.console.enabled:false}") boolean consoleH2) throws Exception {
         http.csrf(c -> c.disable())
             .cors(Customizer.withDefaults())
@@ -34,9 +39,10 @@ public class SecurityConfig {
                 .authenticationEntryPoint((req, res, ex) -> erreur(res, HttpStatus.UNAUTHORIZED,
                         "Authentification requise ou jeton invalide ou expire."))
                 .accessDeniedHandler((req, res, ex) -> erreur(res, HttpStatus.FORBIDDEN, "Acces interdit.")))
+            .addFilterAfter(new ComptesActifsFilter(ms1::moi, ttl), BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(a -> {
                 a.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-                a.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
+                a.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll();
                 a.requestMatchers("/actuator/**").hasRole("ADMIN");
                 a.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/error").permitAll();
                 if (consoleH2) {

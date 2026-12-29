@@ -1,14 +1,33 @@
 <section>
-  <div>
-    <h2>Mon véhicule</h2>
-    @if (vehicule(); as v) { <app-fiche-vehicule [vehicule]="v"/> }
-    @else { <p>Présentez votre véhicule aux agences sur toutes vos offres de transport.</p> }
+  <header>
+    <div>
+      <h2>Mes véhicules ({{vehicules().length}})</h2>
+      <p>Vos véhicules sont visibles sur toutes vos offres de transport.</p>
+    </div>
+    <button type="button" [disabled]="attente()" (click)="ouvrir(dialogue)">＋ Ajouter un véhicule</button>
+  </header>
+  <div class="parc">
+    @for (v of vehicules(); track v.id) {
+      <article>
+        <app-fiche-vehicule [vehicule]="v"/>
+        <footer>
+          @if (retrait() === v.id && v.id != null) {
+            <p>Retirer {{v.marque}} {{v.modele}} de toutes vos offres ?</p>
+            <button class="secondaire" [disabled]="attente()" (click)="retrait.set(null)">Annuler</button>
+            <button class="danger" [disabled]="attente()" (click)="supprimer(v.id)">Confirmer le retrait</button>
+            @if (erreur()) { <p role="alert">{{erreur()}}</p> }
+          } @else {
+            <button class="secondaire" [disabled]="attente()" (click)="ouvrir(dialogue,v)">Modifier</button>
+            <button class="retirer" [disabled]="attente()" (click)="erreur.set(''); retrait.set(v.id ?? null)">Retirer</button>
+          }
+        </footer>
+      </article>
+    }
   </div>
-  <button type="button" (click)="ouvrir(dialogue)">{{vehicule() ? 'Modifier le véhicule' : '＋ Ajouter mon véhicule'}}</button>
 </section>
 <dialog #dialogue aria-labelledby="titre-auto" (cancel)="attente() && $event.preventDefault()">
   <form #edition="ngForm" (ngSubmit)="edition.valid && enregistrer(dialogue)">
-    <h2 id="titre-auto">Mon véhicule</h2>
+    <h2 id="titre-auto">{{saisie.id ? 'Modifier le véhicule' : 'Ajouter un véhicule'}}</h2>
     <fieldset [disabled]="attente()">
       <label>Marque<input name="marque" required maxlength="60" [(ngModel)]="saisie.marque" placeholder="Ex. Toyota"></label>
       <label>Modèle<input name="modele" required maxlength="60" [(ngModel)]="saisie.modele" placeholder="Ex. Corolla"></label>
@@ -19,7 +38,7 @@
       <label>Nombre de valises<input name="bagages" type="number" min="0" max="200" required [(ngModel)]="saisie.bagages"></label>
       <label class="case"><input type="checkbox" name="clim" [(ngModel)]="saisie.climatisation"> Climatisation</label>
       <label class="case"><input type="checkbox" name="dispo" [(ngModel)]="saisie.disponible"> Véhicule disponible</label>
-      <p class="large">En cas d’indisponibilité, les nouvelles invitations et sélections sont bloquées. Vos missions confirmées restent prévues.</p>
+      <p class="large">Si tous vos véhicules sont indisponibles, les nouvelles invitations et sélections sont bloquées. Vos missions confirmées restent prévues.</p>
       <label class="large">Photo facultative · JPEG, PNG ou WebP, 5 Mo maximum
         <input type="file" accept="image/jpeg,image/png,image/webp" #fichier (change)="importer(fichier)">
       </label>

@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, linkedSignal, signal, untra
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DIFFICULTES, LANGUES } from '../../admin/catalogue.model';
+import { Recommandations } from '../../../ms5-ai-recommendations/recommandations';
 import { message } from '../../admin/catalogue.store';
 import { Carte, THEMES, TypeCarte, typeLabel, espace } from '../catalogue-public';
 import { CatalogueRecherche, FiltresCatalogue } from '../catalogue-recherche';
@@ -22,6 +23,7 @@ import { VitrineProduits } from '../vitrine-produits/vitrine-produits';
 })
 export class CatalogueListe {
   private readonly recherche = inject(CatalogueRecherche);
+  private readonly recommandations = inject(Recommandations);
   private requete = 0;
   readonly base = espace(inject(Router).currentNavigation()?.finalUrl?.toString() ?? inject(Router).url);
 
@@ -68,6 +70,15 @@ export class CatalogueListe {
     effect((nettoyer) => {
       const f = this.filtres();
       const minuterie = setTimeout(() => void this.charger(f, 0), 250);
+      nettoyer(() => clearTimeout(minuterie));
+    });
+    // Une fois la saisie terminée, la recherche du touriste compte pour ses recommandations (MS5).
+    // Les critères venus de l'URL sont déjà comptés par la page d'accueil.
+    effect((nettoyer) => {
+      const q = this.q(), theme = this.theme();
+      if (q === (this.qUrl() ?? '') && theme === (this.themeUrl() ?? '')) return;
+      const texte = `${q} ${THEMES.find((t) => t.cle === theme)?.label ?? ''}`;
+      const minuterie = setTimeout(() => this.recommandations.noter('RECHERCHE', { texte }), 1500);
       nettoyer(() => clearTimeout(minuterie));
     });
   }

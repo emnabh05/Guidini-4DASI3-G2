@@ -1,9 +1,9 @@
 :host {display:block;background:#f4f7fc;color:#0c2456;font:14px 'Plus Jakarta Sans',sans-serif;min-height:100vh}
-main {max-width:1700px;margin:auto;padding:22px 3%}
+main {max-width:1700px;margin:auto;padding:16px 2%}
 header,.filtres,label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header {justify-content:space-between}
 h1,h2,h3,p {margin:0}
-h1 {font-size:clamp(24px,3vw,34px);letter-spacing:-1px}
+h1 {font-size:clamp(22px,2vw,28px);letter-spacing:-1px}
 h2 {font-size:17px;margin-bottom:12px}
 p,small {display:block;color:#50627c;margin:7px 0;line-height:1.55}
 .filtres {margin:16px 0}
@@ -12,7 +12,7 @@ input[type=number] {width:105px}
 input[type=search] {width:min(100%,390px)}
 button,summary {color:#0955ce;font-weight:650;cursor:pointer}
 button:hover,.inviter {background:#075bea;color:white}
-.grille {display:grid;grid-template-columns:1.85fr 1fr;gap:20px;height:clamp(500px,70vh,900px)}
+.grille {display:grid;grid-template-columns:1.85fr 1fr;gap:14px;height:clamp(500px,70vh,900px)}
 .carte,article {border-radius:20px;overflow:hidden;background:white;box-shadow:0 4px 14px #102d6310}
 .carte {position:relative;background:#122952}
 .globe {position:absolute;inset:0}
@@ -25,7 +25,6 @@ button:hover,.inviter {background:#075bea;color:white}
 article {--accent:#0856da;margin-bottom:14px;padding:18px;overflow-wrap:anywhere}
 .chauffeur {--accent:#c64a00}
 article header {justify-content:flex-start;flex-wrap:nowrap}
-b {display:grid;place-items:center;background:var(--accent);color:white;border-radius:50%;width:44px;height:44px;flex:none}
 strong {color:var(--accent);font-size:13px}
 i {width:11px;height:11px;border-radius:50%;background:#0eb477;margin-left:auto}
 summary {margin-bottom:8px}
@@ -60,3 +59,9 @@ summary {margin-bottom:8px}
 :host ::ng-deep .repere:hover::before {background:#0856da}
 .legende span {color:#2677eb}
 @media(max-width:850px){.grille {grid-template-columns:100%;height:auto}.carte {height:52vh;min-height:330px}.liste{overflow:visible}.filtres>*{flex:auto}}
+
+@container recrutement (max-width: 850px) {
+  .grille { grid-template-columns: 100%; height: auto; }
+  .carte { height: 52vh; min-height: 330px; }
+  .liste { overflow: visible; }
+}

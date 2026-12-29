@@ -1,3 +1,4 @@
+import { PortraitProfessionnel } from './portrait-professionnel';
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { disponibilites, MissionFiltre, couvre } from './disponibilites';
 import { FormsModule } from '@angular/forms';
@@ -40,7 +41,7 @@ export function filtrer(profils: ProfilHub[], offres: OffreMs4[], f: typeof init
 
 @Component({
   selector: 'app-professional-hub',
-  imports: [FormsModule],
+  imports: [PortraitProfessionnel, FormsModule],
   templateUrl: './professional-hub.html',
   styleUrl: './professional-hub.scss',
 })

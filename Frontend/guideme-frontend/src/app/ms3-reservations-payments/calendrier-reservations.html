@@ -1,0 +1,27 @@
+<section class="calendrier" aria-label="Calendrier de mes réservations">
+  <ul class="legende">
+    <li><i [style.background]="couleurs.activite"></i>Activité</li>
+    <li><i [style.background]="couleurs.prelevement"></i>Prélèvement (déplaçable)</li>
+    <li><i [style.background]="couleurs.especes"></i>Espèces à payer</li>
+    <li><i [style.background]="couleurs.remboursement"></i>Fin du remboursement</li>
+  </ul>
+
+  <full-calendar [options]="options()" [events]="evenements()" />
+
+  @if (choisie(); as r) {
+    <div class="fiche">
+      <h2>{{ titre(r) }}</h2>
+      <p>{{ r.numeroReservation }} · {{ r.montantTotal | number:'1.0-3':'fr' }} DT</p>
+      @if (r.datePrelevement) {
+        <form (ngSubmit)="deplacer(r.idReservation, nouvelleDate())">
+          <label for="date-prelevement">Jour du prélèvement de {{ solde(r) | number:'1.0-3':'fr' }} DT</label>
+          <input id="date-prelevement" type="date" name="date" [min]="aujourdhui" [max]="limite(r)"
+                 [ngModel]="nouvelleDate()" (ngModelChange)="nouvelleDate.set($event)">
+          <button type="submit" [disabled]="envoi() || !nouvelleDate()">{{ envoi() ? 'Enregistrement…' : 'Enregistrer la date' }}</button>
+        </form>
+      }
+      @if (message()) { <p class="succes" role="status">{{ message() }}</p> }
+      @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+    </div>
+  }
+</section>

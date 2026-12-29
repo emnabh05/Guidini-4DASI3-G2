@@ -1,3 +1,6 @@
+import { PortraitProfessionnel } from './portrait-professionnel';
+import { DelaiInvitation } from '../delai-invitation';
+import { aujourdHui } from '../dates-ms4';
 import { couvre, disponibilites } from './disponibilites';
 import { FicheVehicule } from '../fiche-vehicule';
 import { Negociation } from '../negociation';
@@ -5,11 +8,11 @@ import { NotificationsService } from '../../ms7-complaints-notifications/notific
 import { ProfessionalHub } from './professional-hub';
 import { CatalogueOffres } from './catalogue-offres';
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, effect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, effect, HostListener, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NavbarPrestataire } from './navbar-prestataire';
-import { ApiMs4, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
+import { ApiMs4, statutsMission, InvitationMs4, MissionMs4, OffreMs4, ProfilOffreMs4 } from '../api-ms4';
 
 type Statut = 'Publiée' | 'En cours' | 'En attente' | 'Terminée' | 'Annulée';
 type ModeDialogue = 'creation' | 'modification' | 'details' | 'recherche' | 'offre';
@@ -38,11 +41,13 @@ interface MissionAgence {
 const dates = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 @Component({
   selector: 'app-gestion-missions',
-  imports: [FicheVehicule, ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
+  host: { '[class.admin-ms4]': 'administration' },
+  imports: [PortraitProfessionnel, FicheVehicule, ProfessionalHub, Negociation, CatalogueOffres, NavbarPrestataire, FormsModule, NgTemplateOutlet],
   templateUrl: './gestion-missions.html',
   styleUrl: './gestion-missions.scss',
 })
 export class GestionMissions {
+  readonly aujourdHui = aujourdHui;
   private readonly api = inject(ApiMs4);
   private readonly dialogue = viewChild.required<ElementRef<HTMLDialogElement>>('dialogue');
   readonly missions = signal<MissionAgence[]>([]);
@@ -54,6 +59,7 @@ export class GestionMissions {
   readonly offreSelectionnee = signal<OffreMs4 | null>(null);
   readonly profilOffre = signal<ProfilOffreMs4 | null>(null);
   readonly messageProfil = signal('');
+  readonly administration = inject(ActivatedRoute).snapshot.data['administration'] === true;
   readonly hub = inject(ActivatedRoute).snapshot.data['hub'] === true;
   readonly annuaire = viewChild(ProfessionalHub);
   readonly catalogue = inject(ActivatedRoute).snapshot.data['catalogue'] === true;
@@ -73,6 +79,28 @@ export class GestionMissions {
   readonly periodeOffreChoisie = computed(() => this.missionsPourOffre().find(m => m.id === this.missionOffreId()));
   readonly planning = disponibilites(this.periodeOffreChoisie);
   readonly selectee = signal<MissionAgence | null>(null);
+  private readonly delai = inject(DelaiInvitation);
+  readonly filtreReponses = signal<'Toutes' | 'À traiter' | 'Spontanées' | 'Retenues'>('Toutes');
+  readonly metierReponses = signal<'' | 'GUIDE' | 'CHAUFFEUR'>('');
+  readonly groupesReponses = computed(() => {
+    const mission = this.selectee();
+    const toutes = mission ? this.invitationsMission(mission.id).filter(i =>
+      !this.metierReponses() || (i.typeProfessionnel ?? i.mission.typePrestation) === this.metierReponses()) : [];
+    const aTraiter = toutes.filter(i => {
+      if (!mission || mission.statut !== 'Publiée') return false;
+      if (i.statut === 'ACCEPTEE') return this.peutRetenir(mission, i);
+      return i.attendAgence && (i.statut === 'EN_ATTENTE' || i.statut === 'EN_NEGOCIATION')
+        && !this.delai.expiree(i);
+    });
+    return [
+      { nom: 'Toutes', liste: toutes },
+      { nom: 'À traiter', liste: aTraiter },
+      { nom: 'Spontanées', liste: toutes.filter(i => i.origineInvitation === 'SPONTANEE') },
+      { nom: 'Retenues', liste: toutes.filter(i => i.statut === 'RETENUE') },
+    ] as const;
+  });
+  readonly reponsesVisibles = computed(() =>
+    this.groupesReponses().find(g => g.nom === this.filtreReponses())?.liste ?? []);
   readonly message = signal('');
   readonly operationEnCours = signal(false);
   readonly taillePage = 3;
@@ -160,6 +188,8 @@ export class GestionMissions {
     this.erreur = '';
     this.modeDialogue.set(mode);
     this.selectee.set(mission ?? null);
+    this.filtreReponses.set('Toutes');
+    this.metierReponses.set('');
     if (mode === 'creation') this.formulaire = this.nouvelleMission();
     if (mode === 'modification' && mission) this.formulaire = { ...mission };
     if (mode === 'recherche') {
@@ -171,6 +201,10 @@ export class GestionMissions {
 
   async creer(dialogue: HTMLDialogElement) {
     const { titre, description, lieu, debut, fin, langue, nombreGuides, nombreChauffeurs } = this.formulaire;
+    if ((debut && debut < aujourdHui()) || (fin && fin < aujourdHui())) {
+      this.erreur = 'Choisissez des dates à partir d’aujourd’hui.';
+      return;
+    }
     if (![titre, description, lieu, langue].every(valeur => valeur.trim())
       || !debut || !fin || fin < debut || !this.formulaire.heureDebut
       || ![nombreGuides, nombreChauffeurs].every(n => Number.isInteger(n) && n >= 0)
@@ -204,6 +238,8 @@ export class GestionMissions {
   }
 
   async trouverProfils() {
+    this.message.set('');
+    this.erreur = '';
     const mission = this.missions().find(({ id }) => id === this.missionRecherche);
     this.resultatsProfils = [];
     if (!mission || this.modeRecherche !== 'manuelle') return;
@@ -234,7 +270,10 @@ export class GestionMissions {
   async inviterAutomatiquement() {
     const missionId = this.missionRecherche;
     if (missionId === null) return;
-    await this.effectuer(() => this.api.inviterAutomatiquement(missionId), 'Recherche automatique terminée.');
+    await this.effectuer(() => this.api.inviterAutomatiquement(missionId), invitations => {
+      if (!invitations.length) return 'Aucune nouvelle invitation à envoyer.';
+      return invitations.length === 1 ? '1 invitation envoyée.' : `${invitations.length} invitations envoyées.`;
+    });
   }
 
   periodeOffre(offre: OffreMs4) {
@@ -310,7 +349,9 @@ export class GestionMissions {
   }
 
   private lecture = 0;
+  private detailInitial = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('detail'));
 
+  @HostListener('window:focus')
   async charger() {
     const lecture = ++this.lecture;
     try {
@@ -322,19 +363,26 @@ export class GestionMissions {
       this.invitations.set(invitations);
       this.offres.set(offres);
       this.missions.set(missions.map(m => this.convertir(m)));
+      if (this.detailInitial && this.dialogue().nativeElement.isConnected) {
+        const id = this.detailInitial;
+        this.detailInitial = 0;
+        const mission = this.missions().find(m => m.id === id);
+        const offre = offres.find(o => o.id === id);
+        if (this.catalogue && offre) this.ouvrirOffre(this.dialogue().nativeElement, offre);
+        else if (!this.catalogue && mission) this.ouvrir(this.dialogue().nativeElement, 'details', mission);
+        else this.message.set('Cet élément n’est plus disponible.');
+      }
       const selection = this.selectee()?.id;
       if (selection) this.selectee.set(this.missions().find(m => m.id === selection) ?? null);
       this.page.update(page => Math.min(page, Math.max(0, Math.ceil(this.resultats().length / this.taillePage) - 1)));
     } catch {
-      this.message.set('Impossible de charger MS4. Vérifiez votre connexion prestataire.');
+      this.message.set('Impossible de charger MS4. Vérifiez votre connexion.');
     } finally {
       this.chargement.set(false);
     }
   }
 
   private convertir(m: MissionMs4): MissionAgence {
-    const statuts = { BROUILLON: 'En attente', OUVERTE: 'Publiée', ATTRIBUEE: 'En cours',
-      TERMINEE: 'Terminée', ANNULEE: 'Annulée' } as const;
     return {
       id: m.id, titre: m.titre, description: m.description,
       lieu: m.lieu, langue: m.langue, debut: m.dateDebut, fin: m.dateFin, postes: m.nombreProfessionnels,
@@ -343,20 +391,21 @@ export class GestionMissions {
       nombreGuides: m.nombreGuides ?? (m.typePrestation === 'GUIDE' ? m.nombreProfessionnels : 0),
       nombreChauffeurs: m.nombreChauffeurs ?? (m.typePrestation === 'CHAUFFEUR' ? m.nombreProfessionnels : 0),
       type: m.typePrestation === 'GUIDE' ? 'Guide' : m.typePrestation === 'CHAUFFEUR' ? 'Chauffeur' : 'Guide et chauffeur',
-      statut: statuts[m.statut],
+      statut: statutsMission[m.statut],
       candidatures: this.invitationsMission(m.id).filter(i =>
         i.statut === 'EN_NEGOCIATION' || i.statut === 'ACCEPTEE' || i.statut === 'REFUSEE' || i.statut === 'RETENUE').length,
       image: m.typePrestation === 'GUIDE' ? '/images/carthage.jpg' : '/images/sahara.jpg',
     };
   }
 
-  private async effectuer(operation: () => Promise<unknown>, succes: string) {
+  private async effectuer<T>(operation: () => Promise<T>, succes: string | ((resultat: T) => string)) {
     if (this.operationEnCours()) return;
     this.operationEnCours.set(true);
+    this.message.set('');
     this.erreur = '';
     try {
-      await operation();
-      this.message.set(succes);
+      const resultat = await operation();
+      this.message.set(typeof succes === 'string' ? succes : succes(resultat));
       await this.charger();
     } catch (erreur) {
       this.erreur = (erreur as { error?: { detail?: string } }).error?.detail || 'L’opération a échoué.';

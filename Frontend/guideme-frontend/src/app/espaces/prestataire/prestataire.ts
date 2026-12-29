@@ -1,4 +1,6 @@
-import { Component, computed, inject, HostListener, signal } from '@angular/core';
+import { Component, computed, inject, HostListener, resource, signal } from '@angular/core';
+import { ApiMs4, statutsMission } from '../../ms4-missions-offers/api-ms4';
+import { aujourdHui } from '../../ms4-missions-offers/dates-ms4';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { NavbarPrestataire } from '../../ms4-missions-offers/espace-prestataire/navbar-prestataire';
@@ -73,14 +75,36 @@ export class Prestataire {
     { x: 35, w: 320, icon: 18, val: 108, badge: 227, value: String(this.reservationsChargees().length), label: 'Réservations', trend: '', cls: 'blue', link: '/prestataire/reservations' },
     { x: 374, w: 298, icon: 18, val: 109, badge: 206, value: String(this.mesProduits().length), label: 'Produits', trend: '', cls: 'orange', link: '/prestataire/produits' },
     { x: 690, w: 298, icon: 18, val: 110, badge: 207, value: String(this.mesOffres().length), label: 'Offres', trend: '', cls: 'purple', link: '/prestataire/offres' },
-    { x: 1009, w: 309, icon: 19, val: 109, badge: 211, value: '5', label: 'Missions', trend: '+25%', cls: 'blue', link: '/prestataire/missions' },
+    { x: 1009, w: 309, icon: 19, val: 109, badge: 211, value: this.missions.hasValue() ? String(this.missions.value().length) : '—', label: 'Missions', trend: '', cls: 'blue', link: '/prestataire/missions' },
     { x: 1337, w: 306, icon: 18, val: 116, badge: 0, value: '12 450 DT', label: 'Revenus', trend: '', cls: 'orange', link: '' },
   ]);
 
-  missions = [
-    { title: 'Chauffeur – Circuit Carthage', date: '20 – 22 Déc 2026', status: 'En cours', cls: 'run' },
-    { title: 'Guide touristique – Sidi Bou Saïd', date: '15 – 18 Déc 2026', status: 'En attente', cls: 'wait' },
-  ];
+  private readonly ms4 = inject(ApiMs4);
+  readonly missions = resource({ loader: () => this.ms4.missions() });
+  readonly offresPro = resource({ loader: () => this.ms4.offres() });
+  readonly voirOffres = signal(false);
+  readonly chemin = computed(() => this.voirOffres() ? '/prestataire/offres-pro' : '/prestataire/missions');
+  readonly apercu = computed(() => {
+    const jour = aujourdHui();
+    if (this.voirOffres()) {
+      if (!this.offresPro.hasValue()) return [];
+      return this.offresPro.value().filter(o => o.statut === 'PUBLIEE' && o.disponibleAu >= jour)
+        .sort((a, b) => a.disponibleDu.localeCompare(b.disponibleDu) || b.id - a.id)
+        .map(o => ({ id: o.id, titre: o.services, debut: o.disponibleDu, fin: o.disponibleAu,
+          statut: o.typePrestation === 'GUIDE' ? 'Guide' : 'Chauffeur', classe: 'run' }));
+    }
+    if (!this.missions.hasValue()) return [];
+    return this.missions.value().filter(m => m.dateFin >= jour && !['TERMINEE', 'ANNULEE'].includes(m.statut))
+      .sort((a, b) => a.dateDebut.localeCompare(b.dateDebut) || b.id - a.id)
+      .map(m => ({ id: m.id, titre: m.titre, debut: m.dateDebut, fin: m.dateFin,
+        statut: statutsMission[m.statut], classe: m.statut === 'BROUILLON' ? 'wait' : m.statut === 'ATTRIBUEE' ? 'ok' : 'run' }));
+  });
+
+  @HostListener('window:focus')
+  actualiserMs4() {
+    this.missions.reload();
+    this.offresPro.reload();
+  }
 
   actions: { label: string[]; primary?: boolean; link?: string; query?: Record<string, string>; paths: string[] }[] = [
     { label: ['Ajouter', 'un produit'], primary: true, link: '/prestataire/produits/nouveau', paths: ['M12 3v18M3 12h18'] },

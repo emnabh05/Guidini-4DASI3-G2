@@ -2,28 +2,28 @@
 button, input, select, textarea { font: inherit; color: inherit; }
 svg { width: 1.25em; height: 1.25em; vertical-align: middle; flex: none; }
 button:focus-visible { outline: 3px solid #1765ef; outline-offset: 3px; }
-.banniere { display: grid; align-content: center; gap: 7px; min-height: clamp(145px, 10vw, 175px); padding: 21px clamp(20px, 3.5vw, 58px); background: linear-gradient(90deg, #f5f8fcee, #f5f8fc85 35%, transparent 63%), url('/prestataire/hero.jpg') right center / cover no-repeat; }
-.banniere h1 { font-size: clamp(2rem, 2.45vw, 2.65rem); font-weight: 800; line-height: 1.15; letter-spacing: -.05em; }
-.banniere p { max-width: 36rem; font-size: clamp(1rem, 1.3vw, 1.34rem); font-weight: 650; }
+.banniere { display: grid; align-content: center; gap: 7px; min-height: clamp(104px, 8vw, 126px); padding: 15px clamp(18px, 2.5vw, 40px); background: linear-gradient(90deg, #f5f8fcee, #f5f8fc85 35%, transparent 63%), url('/prestataire/hero.jpg') right center / cover no-repeat; }
+.banniere h1 { font-size: clamp(1.55rem, 2vw, 2rem); font-weight: 800; line-height: 1.15; letter-spacing: -.05em; }
+.banniere p { max-width: 36rem; font-size: clamp(.94rem, 1.1vw, 1.05rem); font-weight: 650; }
 .contenu { padding: clamp(15px, 1.35vw, 23px) clamp(16px, 1.6vw, 28px) 28px; }
-.indicateurs, .grille, aside { display: grid; gap: clamp(12px, 1.25vw, 21px); }
-.indicateurs { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 85%; margin-bottom: clamp(16px, 1.4vw, 24px); }
-.indicateurs article, .panneau { background: white; border: 1px solid #edf2fa; border-radius: 18px; box-shadow: 0 6px 14px #294d8f17; }
-.indicateurs article { display: flex; align-items: center; gap: clamp(10px, 1.1vw, 20px); min-height: clamp(80px, 6.2vw, 104px); padding: clamp(10px, 1.1vw, 19px); }
-.indicateurs article > span { display: grid; flex: none; place-items: center; width: clamp(45px, 4.45vw, 75px); height: clamp(45px, 4.15vw, 69px); border-radius: 15px; }
+.indicateurs, .grille, aside { display: grid; gap: 14px; }
+.indicateurs { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 100%; margin-bottom: 14px; }
+.indicateurs article, .panneau { background: white; border: 1px solid #edf2fa; border-radius: 18px; box-shadow: 0 3px 10px #294d8f10; }
+.indicateurs article { display: flex; align-items: center; gap: clamp(10px, 1.1vw, 20px); min-height: 74px; padding: 12px; }
+.indicateurs article > span { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 15px; }
 .indicateurs svg { width: 55%; height: 63%; }
-.indicateurs strong { display: block; font-size: clamp(1.6rem, 2.3vw, 2.3rem); line-height: 1; font-weight: 800; }
-.indicateurs p { margin-top: 5px; font-weight: 700; font-size: clamp(.86rem, 1.17vw, 1.17rem); }
+.indicateurs strong { display: block; font-size: 1.55rem; line-height: 1; font-weight: 800; }
+.indicateurs p { margin-top: 5px; font-weight: 700; font-size: .9rem; }
 .bleu { background: #e4efff; color: #064ac9; }
 .orange { background: #fff0dc; color: #a74500; }
 .violet { background: #ede7ff; color: #7025ce; }
 .vert { background: #e3f8e8; color: #116626; }
 
 .grille { grid-template-columns: minmax(0, 2.72fr) minmax(298px, 1fr); align-items: start; }
-.panneau { min-width: 0; padding: clamp(13px, 1.25vw, 22px); }
-.panneau-titre { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: clamp(13px, 1.4vw, 24px); }
+.panneau { min-width: 0; padding: 14px; }
+.panneau-titre { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 h2 { display: flex; align-items: center; gap: 10px; font-size: clamp(1.05rem, 1.35vw, 1.4rem); letter-spacing: -.04em; font-weight: 800; line-height: 1.14; }
-.panneau-titre h2 { font-size: clamp(1.24rem, 1.65vw, 1.7rem); }
+.panneau-titre h2 { font-size: 1.15rem; }
 h2 svg { width: 1.4em; height: 1.4em; }
 .principal, .secondaire { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 8px 14px; border-radius: 11px; font-weight: 800; }
 .principal { border: 1px solid transparent; background: linear-gradient(#ff8304, #f67400); color: #211440; }
@@ -36,7 +36,7 @@ h2 svg { width: 1.4em; height: 1.4em; }
 .tableau { overflow-x: auto; }
 table { width: 100%; min-width: 770px; border-spacing: 0; text-align: left; font-size: clamp(.78rem, .87vw, .92rem); }
 thead { background: #eaf1fb; }
-thead th { white-space: nowrap; padding-block: 14px; }
+thead th { white-space: nowrap; padding-block: 10px; }
 thead th:first-child { border-radius: 12px 0 0 12px; }
 thead th:last-child { border-radius: 0 12px 12px 0; }
 th, td { padding: 8px clamp(4px, .65vw, 11px); }
@@ -74,6 +74,16 @@ fieldset small, .profils small { display: block; margin-top: 4px; line-height: 1
 dialog { width: min(570px, calc(100% - 32px)); max-height: calc(100dvh - 34px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: white; color: inherit; box-shadow: 0 12px 40px #11164350; }
 dialog::backdrop { background: #17183e70; }
 .dialogue { display: grid; gap: 13px; padding: 22px; }
+.dialogue .filtres-reponses {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 8px; background: #f2f6ff; border-radius: 12px;
+  button, select {
+    width: auto; padding: 8px 10px; border-radius: 8px; border: 1px solid #dce5f6;
+    background: white; color: #21416e; font-size: .82rem; font-weight: 600; cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: #1359cc; border-color: #1359cc; color: white; }
+  select { flex: 1 1 130px; }
+}
 .dialogue label { display: grid; gap: 5px; font-weight: 700; }
 .dialogue input, .dialogue select, .dialogue textarea { width: 100%; min-width: 0; padding: 8px; border: 1px solid #cbd8ed; border-radius: 8px; background: white; }
 .champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
@@ -117,4 +127,14 @@ dialog.fiche { width: min(440px, calc(100% - 28px)); }
   .principal:hover:enabled { background: #0648af; }
   .principal:disabled { background: #e8eef8; color: #596c8a; cursor: not-allowed; }
   [role=alert] { color: #b52131; }
+}
+
+:host(.admin-ms4) { container: recrutement / inline-size; }
+@container recrutement (max-width: 1180px) {
+  .indicateurs { max-width: none; }
+  .grille { grid-template-columns: minmax(0, 1fr); }
+}
+@container recrutement (max-width: 760px) {
+  .indicateurs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  aside { grid-template-columns: 1fr; }
 }
