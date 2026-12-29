@@ -33,10 +33,22 @@ export class SeConnecter {
   readonly etatRobot = signal<RobotEtat>('WELCOME');
   readonly demande = computed<RobotDemande | null>(() => (this.connecte() ? 'SUCCESS' : this.enCours() ? 'LOADING' : this.survol()));
 
-  constructor() {
+   constructor() {
     // Déjà connecté (retour de Keycloak ou session SSO) : la page demandée, sinon l'espace du rôle.
     const utilisateur = this.session.connecte();
-    if (utilisateur) void this.router.navigateByUrl(this.retour ?? SeConnecter.espace(utilisateur.role));
+    if (utilisateur) void this.redirigerApresConnexion(utilisateur.role);
+  }
+
+  /** Un professionnel dont le compte n'est pas ACTIF va sur la page d'attente. */
+  private async redirigerApresConnexion(role: string) {
+    if (['PRESTATAIRE', 'GUIDE', 'CHAUFFEUR'].includes(role)) {
+      const statut = await this.session.statutCompte();
+      if (statut && statut !== 'ACTIF') {
+        await this.router.navigateByUrl('/compte-en-attente');
+        return;
+      }
+    }
+    await this.router.navigateByUrl(this.retour ?? SeConnecter.espace(role));
   }
 
   seConnecter() {

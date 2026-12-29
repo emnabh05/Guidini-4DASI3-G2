@@ -11,6 +11,7 @@ export interface Utilisateur {
   email?: string;
   roleReel?: string;
   metier?: string;
+  statut?: string;
 }
 
 /** Noms d'affichage des agences des données de démonstration de MS2. */
@@ -143,7 +144,17 @@ export class Session {
       redirectUri: window.location.origin + '/',
     });
   }
-
+/** Statut du compte lu dans MS1 (ACTIF, EN_ATTENTE_VALIDATION, REFUSE...) ; null si indisponible. */
+async statutCompte(): Promise<string | null> {
+  const jeton = await this.jetonPourAppel();
+  if (!jeton) return null;
+  try {
+    const r = await fetch('/api/utilisateurs/me', { headers: { Authorization: `Bearer ${jeton}` } });
+    return r.ok ? ((await r.json()).statut ?? null) : null;
+  } catch {
+    return null;
+  }
+}
 
   private async rafraichir(secondes: number) {
     if (!this.keycloak.authenticated) return;
@@ -190,8 +201,8 @@ export class Session {
     await Promise.allSettled([
       lire('me').then(m => {
         if (!active() || m?.idUtilisateur !== u.id || nom !== this.revisionNom) return;
-        this.utilisateur.set({ ...u, prenom: m.prenom, nom: m.nom, email: m.email,
-          metier: m.role === 'GUIDE' || m.role === 'CHAUFFEUR' ? m.role : undefined });
+        this.utilisateur.set({ ...u, prenom: m.prenom, nom: m.nom, email: m.email, statut: m.statut,
+  metier: m.role === 'GUIDE' || m.role === 'CHAUFFEUR' ? m.role : undefined });
       }),
       lire(`${u.id}/photo`).then(p => {
         if (active() && p && photo === this.revisionPhoto) this.photo.set(p.photo || null);

@@ -18,3 +18,13 @@ export const profilEspace: CanActivateFn = () => {
   const url = espaces[inject(Session).connecte()?.role ?? ''];
   return url ? inject(Router).createUrlTree([url]) : true;
 };
+/** Un professionnel dont le compte n'est pas ACTIF est envoyé vers la page d'attente. */
+export const compteValideGuard: CanActivateFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  const u = session.connecte();
+  if (!u || !['PRESTATAIRE', 'GUIDE', 'CHAUFFEUR'].includes(u.role)) return true;
+  const statut = await session.statutCompte();
+  if (statut === null || statut === 'ACTIF') return true; // MS1 reste l'autorité côté API
+  return router.createUrlTree(['/compte-en-attente']);
+};
