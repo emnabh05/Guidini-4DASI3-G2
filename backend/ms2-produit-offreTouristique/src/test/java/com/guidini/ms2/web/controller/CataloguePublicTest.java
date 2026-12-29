@@ -1,5 +1,6 @@
 package com.guidini.ms2.web.controller;
 
+import com.guidini.ms2.client.*;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.repository.*;
 import java.math.BigDecimal;
@@ -8,9 +9,11 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -23,10 +26,12 @@ class CataloguePublicTest {
     @Autowired WebApplicationContext context;
     @Autowired ProduitRepository produits;
     @Autowired OffreProduitRepository offres;
+    @MockitoBean Ms1Client ms1;
     MockMvc mvc;
     @BeforeEach void preparer() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         offres.deleteAll(); produits.deleteAll();
+        when(ms1.moi()).thenReturn(new UtilisateurMs1(12L, "PRESTATAIRE", "ACTIF"));
     }
     /** Identite portee par le jeton Keycloak (claim guidini_id + realm role). */
     org.springframework.test.web.servlet.request.RequestPostProcessor acteur(String role) {
