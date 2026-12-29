@@ -378,7 +378,7 @@ export class PaiementPage implements OnDestroy {
   }
 
   private async creerQr(jeton: string) {
-    try { this.qrImage.set(await QRCode.toDataURL(`${window.location.origin}/billet/${encodeURIComponent(jeton)}`, { width: 180, margin: 1, color: { dark: '#102957', light: '#ffffff' } })); }
+    try { this.qrImage.set(await QRCode.toDataURL(`${window.location.origin.replace('localhost', '192.168.24.213')}/billet/${encodeURIComponent(jeton)}`, { width: 180, margin: 1, color: { dark: '#102957', light: '#ffffff' } })); }
     catch { this.qrImage.set(''); }
   }
 
