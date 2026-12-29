@@ -217,5 +217,6 @@ export const routes: Routes = [
     { path: 'profil', loadComponent: () => import('./ms1-users/profil/profil').then(m => m.Profil), canActivate: [roleGuard('TOURISTE', 'PRESTATAIRE', 'GUIDE', 'CHAUFFEUR', 'ADMIN'), profilEspace], title: 'Mon profil · Guidini' },
   // Catalogue MS2 (/admin/catalogue/..., /prestataire/produits...) : après les accueils /admin et /prestataire.
   ...CATALOGUE_ROUTES,
+  { path: 'compte-en-attente', loadComponent: () => import('./ms1-users/compte-en-attente/compte-en-attente').then((m) => m.CompteEnAttente), title: 'Compte en attente · Guidini' },
   { path: '**', redirectTo: '' },
 ];
