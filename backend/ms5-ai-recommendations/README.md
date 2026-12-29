@@ -102,7 +102,13 @@ Calcul du fil :
 - Sans choix enregistré dans MS5, les préférences du profil MS1 servent d'intérêts.
 - Le thème d'un texte ou d'une activité est reconnu par les mots-clés des centres d'intérêt.
 
-À brancher : MS6 et le frontend doivent envoyer les actions à MS5.
+Origine des actions :
+
+- Vue : ouverture de la fiche d'une activité.
+- Recherche : accueil du touriste, page Produits et questions à l'assistant.
+- J'aime : cœur sur une activité ou j'aime sur une publication de la Communauté.
+- Commentaire : événement Kafka de MS6 (`ms6.commentaire.events`) ; MS5 lit ensuite la publication avec OpenFeign.
+  MS6 n'envoie pas d'événement quand l'auteur commente sa propre publication.
 
 ## Moteur de recherche par critères
 
@@ -135,6 +141,7 @@ Quand MS2 publie un produit, MS5 prévient les touristes dont les intérêts cor
 | Sens | Topic | Contenu |
 |---|---|---|
 | Reçu de MS2 | `ms2.product.events` | `ProductEvent` de MS2 ; seuls `PRODUCT_PUBLISHED` et `OFFER_PUBLISHED` sont traités |
+| Reçu de MS6 | `ms6.commentaire.events` | `COMMENT_ADDED` : les thèmes de la publication gagnent 4 points pour l'auteur du commentaire |
 | Émis par MS5 | `ms5.notification.offre` | `idTouriste`, `idProduit`, `titre`, `destination`, `theme`, `message` (JSON, clé = idTouriste) |
 
 Fonctionnement : les thèmes du produit sont déduits des mots-clés des centres d'intérêt (même moteur que le fil),

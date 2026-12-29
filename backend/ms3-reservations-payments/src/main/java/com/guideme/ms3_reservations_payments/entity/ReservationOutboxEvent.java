@@ -123,6 +123,20 @@ public class ReservationOutboxEvent {
                 remboursementEffectue, motifAnnulation);
     }
 
+    /** Reprend le contenu du nouvel événement et remet la ligne dans la file d'envoi. */
+    public void republier(ReservationOutboxEvent nouveau) {
+        nombrePlaces = nouveau.nombrePlaces;
+        montantTotal = nouveau.montantTotal;
+        dateConfirmation = nouveau.dateConfirmation;
+        statutPaiement = nouveau.statutPaiement;
+        remboursementEffectue = nouveau.remboursementEffectue;
+        motifAnnulation = nouveau.motifAnnulation;
+        statut = StatutOutbox.EN_ATTENTE;
+        nombreTentatives = 0;
+        nextTentativeAt = LocalDateTime.now();
+        publishedAt = null;
+    }
+
     public void marquerPublie(LocalDateTime datePublication) {
         statut = StatutOutbox.PUBLIE;
         publishedAt = datePublication;

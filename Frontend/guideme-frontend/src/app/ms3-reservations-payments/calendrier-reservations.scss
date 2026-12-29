@@ -1,0 +1,17 @@
+.calendrier { padding: 22px; border: 1px solid #e0e8f4; border-radius: 18px; background: white; }
+.legende { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0 0 18px; padding: 0; color: #44587c; font-size: 13px; list-style: none; }
+.legende li { display: flex; align-items: center; gap: 8px; }
+.legende i { width: 12px; height: 12px; border-radius: 3px; }
+.fiche { margin-top: 20px; padding: 18px; border-radius: 14px; background: #f3f7fd; }
+.fiche h2 { margin: 0 0 4px; color: #102957; font-size: 18px; }
+.fiche p { margin: 0; color: #55688a; font-size: 14px; }
+.fiche form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0 0; }
+.fiche label { flex-basis: 100%; color: #102957; font-size: 14px; font-weight: 700; }
+.fiche input { min-height: 44px; padding: 0 12px; border: 1px solid #b9c8e0; border-radius: 10px; color: #102957; background: white; font: inherit; }
+.fiche button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; color: white; background: #2058d8; font: inherit; font-weight: 700; cursor: pointer; }
+.fiche button:disabled { opacity: .55; cursor: wait; }
+.fiche .succes { margin-top: 14px; color: #17693f; }
+.fiche .erreur { margin-top: 14px; color: #a8323a; }
+:host ::ng-deep .fc-event { cursor: pointer; }
+:host ::ng-deep .fc-daygrid-event { padding: 3px 6px; font-size: 12px; }
+@media (max-width: 680px) { .calendrier { padding: 14px; } :host ::ng-deep .fc-toolbar { flex-direction: column; gap: 10px; } }

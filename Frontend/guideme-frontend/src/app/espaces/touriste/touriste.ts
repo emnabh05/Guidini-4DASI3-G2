@@ -2,7 +2,6 @@ import { Component, computed, effect, untracked, inject, ElementRef, HostListene
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TouristeNav } from './touriste-nav';
-import { Session } from '../../ms1-users/session';
 import { Ligne, Recommandations } from '../../ms5-ai-recommendations/recommandations';
 import { Favoris } from '../../ms2-produit-offreTouristique/visiteur/favoris/favoris.service';
 import { CatalogueStore } from '../../ms2-produit-offreTouristique/admin/catalogue.store';
@@ -61,7 +60,6 @@ export class Touriste {
     return THEMES.find((t) => t.label === this.activeCat())?.cle ?? '';
   }
 
-  private readonly session = inject(Session);
   private readonly recommandations = inject(Recommandations);
   /** Fil personnalisé de MS5 ; vide pour un visiteur ou si MS5 ne répond pas. */
   readonly fil = signal<Ligne[]>([]);
@@ -69,7 +67,7 @@ export class Touriste {
   constructor() {
     effect((annuler) => {
       this.recommandations.version();
-      const id = this.idTouriste();
+      const id = this.recommandations.idTouriste();
       if (id === null) { untracked(() => this.fil.set([])); return; }
       const appel = untracked(() => this.recommandations.fil(id).subscribe((lignes) => {
         this.fil.set(lignes);
@@ -79,12 +77,6 @@ export class Touriste {
       annuler(() => appel.unsubscribe());
     });
   }
-
-  /** Ne change pas quand le jeton est rafraîchi : le fil n'est pas rechargé pour rien. */
-  private readonly idTouriste = computed(() => {
-    const u = this.session.utilisateur();
-    return u?.role === 'TOURISTE' ? u.id : null;
-  });
 
   /** Sans recherche en cours, les cartes suivent l'ordre du fil ; sinon, les plus récentes d'abord. */
   get filtered(): Carte[] {
@@ -101,14 +93,10 @@ export class Touriste {
   }
 
   aimer(c: Carte) {
-    const ajout = this.favoris.basculer(c.id);
-    const id = this.idTouriste();
-    if (ajout && id !== null) this.recommandations.noter(id, 'JAIME', c.id);
+    if (this.favoris.basculer(c.id)) this.recommandations.noter('JAIME', { idProduit: c.id });
   }
 
   ouvrir(c: Carte) {
-    const id = this.idTouriste();
-    if (id !== null) this.recommandations.noter(id, 'VUE', c.id);
     this.router.navigateByUrl('/touriste' + c.lien.join('/'));
   }
 
@@ -124,8 +112,7 @@ export class Touriste {
   }
 
   private noterRecherche(texte: string) {
-    const id = this.idTouriste();
-    if (id !== null && texte.trim()) this.recommandations.rechercher(id, texte.trim());
+    this.recommandations.noter('RECHERCHE', { texte });
   }
 
   scroll(dir: number) {

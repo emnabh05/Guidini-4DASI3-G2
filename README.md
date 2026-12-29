@@ -217,6 +217,12 @@ docker compose up --build
 
 Le frontend est disponible sur `http://localhost:4200`, la Gateway sur `http://localhost:8080` et Eureka sur `http://localhost:8761`. Dans Docker Compose, les clients Kafka utilisent uniquement `kafka:9092` sur le réseau interne. Aucun port Kafka n’est publié sur Windows. Le volume `kafka-data` conserve les topics et les messages.
 
+phpMyAdmin (bases MySQL) est disponible sur `http://localhost:8088`. Arrêter MySQL de XAMPP et les services lancés depuis IntelliJ avant de démarrer : ils utilisent les mêmes ports.
+
+Grafana est disponible sur `http://localhost:3000` (lecture sans connexion) : une vue d’ensemble et un tableau de bord par service. Prometheus est sur `http://localhost:9090/targets`. Les tableaux de bord sont générés par `node docker/grafana/generer-dashboards.mjs`.
+
+L’assistant de MS5 utilise Ollama installé sur le PC. Pour l’exécuter aussi dans Docker (environ 3 Go de RAM en plus), mettre `OLLAMA_URL=http://ollama:11434` dans `.env`, puis lancer `docker compose --profile ia up -d`.
+
 Les bases et les données H2 sont conservées dans des volumes Docker. Pour arrêter les services, exécuter `docker compose down`.
 
 Les valeurs de `.env.example` sont prévues pour le développement local. Remplacer les mots de passe et le secret JWT avant tout déploiement partagé.

@@ -64,13 +64,14 @@ public class SecurityConfig {
                 .authorizeExchange(a -> a
                         // --- Infrastructure ---
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .pathMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                                 "/ms?/v3/api-docs").permitAll()
                         .pathMatchers("/actuator/**").hasRole("ADMIN")
                         // --- MS1 : routes publiques (inscription et recherche de professionnels uniquement) ---
                         .pathMatchers(HttpMethod.POST, "/api/utilisateurs").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/professionnels").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/reservations/billet/*").permitAll()
                         // --- MS1 : administration ---
                         .pathMatchers("/api/admin/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/utilisateurs").hasRole("ADMIN")

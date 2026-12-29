@@ -25,6 +25,7 @@ import com.guideme.ms5airecommendations.web.ReponseAssistant.Proposition;
 import com.guideme.ms5airecommendations.web.ReponseAssistant.Source;
 
 import feign.FeignException;
+import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -82,15 +83,35 @@ public class AssistantService {
     private final ProduitClient produits;
     private final OllamaClient ia;
     private final MoteurRecommandation moteur;
+    private final MeterRegistry mesures;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public AssistantService(ProduitClient produits, OllamaClient ia, MoteurRecommandation moteur) {
+    public AssistantService(ProduitClient produits, OllamaClient ia, MoteurRecommandation moteur,
+            MeterRegistry mesures) {
         this.produits = produits;
         this.ia = ia;
         this.moteur = moteur;
+        this.mesures = mesures;
+        // Declarees des le demarrage : les tableaux de bord affichent 0 au lieu de rien.
+        for (Source source : Source.values()) {
+            mesures.counter("ms5.assistant.reponses", "source", source.name());
+        }
+        mesures.timer("ms5.ia.duree");
     }
 
     public ReponseAssistant repondre(DemandeAssistant demande) {
+        ReponseAssistant reponse = choisirReponse(demande);
+        // Visible dans Grafana : part des reponses de l'IA, du mode secours et de l'aide.
+        mesures.counter("ms5.assistant.reponses", "source", reponse.source().name()).increment();
+        return reponse;
+    }
+
+    private ReponseAssistant choisirReponse(DemandeAssistant demande) {
+        // Salutations et questions sur la plateforme : reponse immediate, sans catalogue ni modele.
+        var aide = AideGuidini.repondre(demande.message());
+        if (aide.isPresent()) {
+            return new ReponseAssistant(Source.GUIDE, aide.get(), List.of());
+        }
         int limite = demande.limite() == null ? LIMITE_PAR_DEFAUT : demande.limite();
         BigDecimal budget = budget(demande.message());
         List<ProduitDto> candidats = catalogue().stream()
@@ -120,8 +141,8 @@ public class AssistantService {
                 .collect(Collectors.joining("\n"));
 
         SortieIa sortie = json.readValue(
-                ia.discuter(CONSIGNE.formatted(catalogue, limite), message,
-                        schema(classement.stream().map(Proposition::idProduit).toList(), limite)), SortieIa.class);
+                mesures.timer("ms5.ia.duree").record(() -> ia.discuter(CONSIGNE.formatted(catalogue, limite), message,
+                        schema(classement.stream().map(Proposition::idProduit).toList(), limite))), SortieIa.class);
         if (sortie.reponse() == null || sortie.propositions() == null) {
             throw new IllegalStateException("Format inattendu");
         }

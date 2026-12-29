@@ -1,4 +1,4 @@
-<main class="reservations-page">
+﻿<main class="reservations-page">
   @if (resultatAnnulation(); as resultat) {
     <aside class="cancel-toast" [class.refund-toast]="resultat.remboursement" role="status" aria-live="polite">
       <span class="toast-icon">{{ resultat.remboursement ? '↻' : '✓' }}</span>
@@ -9,12 +9,29 @@
 
   <div class="page-head">
     <div>
-      <span class="eyebrow">VOTRE ESPACE VOYAGEUR</span>
+      <span class="eyebrow">TON ESPACE VOYAGEUR</span>
       <h1>Mes réservations</h1>
-      <p>Retrouve ici tes expériences réservées et leur statut.</p>
+      <p>Tes billets, tes paiements et tes prochaines aventures.</p>
     </div>
     <a routerLink="/touriste/catalogue" class="explorer">Découvrir le catalogue <span>→</span></a>
   </div>
+
+  <section class="resume" aria-label="Résumé des réservations et des dons">
+    <div class="resume-voyages">
+      <button type="button" (click)="ouvrirFiltre('AVENIR')"><b>{{ nombreAVenir() }}</b><span>À venir</span></button>
+      <button type="button" class="a-payer" [class.actif]="nombreAPayer() > 0" (click)="ouvrirFiltre('PAIEMENT')"><b>{{ nombreAPayer() }}</b><span>À payer</span></button>
+      <button type="button" (click)="ouvrirFiltre('VECUES')"><b>{{ nombreVecues() }}</b><span>Vécues</span></button>
+    </div>
+    <div class="resume-don">
+      <span class="resume-coeur" aria-hidden="true">♥</span>
+      <div>
+        @if (donPersonnel() > 0) { <b>Tu as offert {{ donPersonnel() | number:'1.0-3':'fr' }} DT</b> }
+        @else { <b>Offre 1 dinar à ton prochain paiement</b> }
+        @if (totalDonsAnime() > 0) { <span>Ensemble, les voyageurs Guidini ont réuni {{ totalDonsAnime() | number:'1.0-0':'fr' }} DT pour l’association partenaire.</span> }
+        @else { <span>Chaque dinar soutient l’association partenaire Guidini.</span> }
+      </div>
+    </div>
+  </section>
 
   @if (chargement()) {
     <div class="state"><span class="spinner"></span><p>Chargement de tes réservations…</p></div>
@@ -23,68 +40,79 @@
   } @else if (!reservations().length) {
     <div class="state state-empty"><span class="empty-icon">✦</span><h2>Ton prochain souvenir commence ici</h2><p>Tu n’as pas encore de réservation. Parcours nos activités, circuits et offres en Tunisie.</p><a routerLink="/touriste/catalogue" class="cta">Explorer les expériences</a></div>
   } @else {
-    <div class="list-intro"><b>{{ reservations().length }} réservation{{ reservations().length > 1 ? 's' : '' }}</b><span>La plus récente apparaît en premier</span></div>
+    <div class="vue-switch" role="group" aria-label="Affichage des réservations">
+      <button type="button" [class.active]="vue() === 'LISTE'" [attr.aria-pressed]="vue() === 'LISTE'" (click)="vue.set('LISTE')">Liste</button>
+      <button type="button" [class.active]="vue() === 'CALENDRIER'" [attr.aria-pressed]="vue() === 'CALENDRIER'" (click)="vue.set('CALENDRIER')">Calendrier</button>
+    </div>
+    @if (vue() === 'CALENDRIER') {
+      @defer {
+        <app-calendrier-reservations [reservations]="reservations()" [titres]="titresReservations()" [payes]="montantsPayes()" (modifiee)="remplacerReservation($event)" />
+      } @placeholder { <p>Chargement du calendrier…</p> }
+    } @else {
+    <div class="reservation-toolbar">
+      <nav class="reservation-filters" aria-label="Filtrer les réservations">
+        <button type="button" [class.active]="filtre() === 'TOUTES'" (click)="filtre.set('TOUTES')">Toutes {{ reservations().length }}</button>
+        <button type="button" [class.active]="filtre() === 'AVENIR'" (click)="filtre.set('AVENIR')">À venir {{ nombreAVenir() }}</button>
+        <button type="button" [class.active]="filtre() === 'PAIEMENT'" (click)="filtre.set('PAIEMENT')">À payer {{ nombreAPayer() }}</button>
+        <button type="button" [class.active]="filtre() === 'VECUES'" (click)="filtre.set('VECUES')">Vécues {{ nombreVecues() }}</button>
+        <button type="button" [class.active]="filtre() === 'ANNULEES'" (click)="filtre.set('ANNULEES')">Annulées {{ nombreAnnulees() }}</button>
+      </nav>
+      <label class="reservation-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Rechercher une réservation" [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" aria-label="Rechercher une réservation"></label>
+    </div>
     @if (actionMessage()) { <p class="action-error" role="alert">{{ actionMessage() }}</p> }
+    @if (messageModification()) { <p class="action-success" role="status">{{ messageModification() }}</p> }
     <section class="reservation-list" aria-label="Historique des réservations">
-      @for (r of reservations(); track r.idReservation) {
-        <article class="reservation-card" [class.cancelled-card]="r.statut === 'ANNULEE'">
-          <div class="card-mark" aria-hidden="true">{{ r.typeReservation === 'OFFRE' ? '◇' : '✦' }}</div>
-          <div class="card-main">
+      @for (r of reservationsVisibles(); track r.idReservation) {
+        <article class="reservation-card" [class.cancelled-card]="r.statut === 'ANNULEE'" [class.pending-card]="estAPayer(r)" [class.partial-card]="aUnReste(r)">
+          <div class="reservation-thumb" [class.culture-thumb]="categorie(r) === 'Culture'" [style.background-image]="imageReservation(r)"><span>{{ categorie(r) }}</span></div>
+          <div class="card-main reservation-main">
             <div class="card-top">
-              <span class="kind">{{ libelleType(r) }}</span>
-              <span class="status"
-                [class.confirmed]="r.statut === 'CONFIRMEE' && !estTerminee(r)"
-                [class.pending]="r.statut === 'EN_ATTENTE_PAIEMENT'"
-                [class.cancelled]="r.statut === 'ANNULEE'"
-                [class.expired]="r.statut === 'EXPIREE' || estTerminee(r)">{{ libelleStatut(r) }}</span>
+              <span class="status" [class.confirmed]="r.statut === 'CONFIRMEE' && !estTerminee(r)" [class.pending]="r.statut === 'EN_ATTENTE_PAIEMENT'" [class.cancelled]="r.statut === 'ANNULEE'" [class.expired]="r.statut === 'EXPIREE' || estTerminee(r)">{{ libelleStatutCourt(r) }}</span>
+              <span class="reservation-reference">{{ r.numeroReservation }}</span>
+              @if (estSolidaire(r)) { <span class="solidarity-badge">♥ Voyageur solidaire</span> }
             </div>
-            <h2>{{ r.typeReservation === 'OFFRE' ? 'Votre escapade en offre' : 'Votre activité en Tunisie' }}</h2>
-            <p class="date">Expérience le {{ r.dateExperience ? (r.dateExperience | date:'dd/MM/yyyy à HH:mm') : 'Date à confirmer' }}</p>
-            <p class="date">Réservée le {{ r.dateReservation | date:'dd/MM/yyyy à HH:mm' }}</p>
-            <p class="payment-badge">Paiement : <b>{{ r.statutPaiement || 'EN_ATTENTE' }}</b> · {{ libelleMode(r.modePaiement) }}</p>
-            <div class="timeline" aria-label="Progression de la réservation">
-              @for (point of timeline(r); track point; let i = $index) {
-                <span class="timeline-point" [class.done]="i < timeline(r).length - 1" [class.current]="i === timeline(r).length - 1"><i>{{ i < timeline(r).length - 1 ? '✓' : '•' }}</i>{{ point }}</span>
-                @if (i < timeline(r).length - 1) { <span class="timeline-line"></span> }
-              }
+            <h2>{{ titreReservation(r) }}</h2>
+            <div class="reservation-meta">
+              <span><i aria-hidden="true">▢</i>{{ r.dateExperience ? (r.dateExperience | date:'d MMM y':'':'fr') : 'Date à confirmer' }}</span>
+              <span><i aria-hidden="true">♙</i>{{ nombreVoyageursLabel(r) }}</span>
+              <span><i aria-hidden="true">▤</i>{{ resumePaiement(r) }}</span>
             </div>
-            @if (r.statut === 'ANNULEE') {
-              <p class="date">Annulée le {{ r.dateAnnulation | date:'dd/MM/yyyy à HH:mm' }}</p>
-              <p class="refund-status">{{ r.statutPaiement === 'REMBOURSE' ? 'Paiement remboursé' : r.statutPaiement === 'VALIDE' ? 'Paiement conservé, délai de remboursement dépassé' : 'Aucun paiement à rembourser' }}</p>
+            @if (aUnReste(r)) {
+              <div class="payment-progress" aria-label="Progression du paiement">
+                <div class="progress-copy"><span><b>{{ montantPaye(r) | number:'1.0-3':'fr' }} DT</b> payés sur {{ r.montantTotal | number:'1.0-3':'fr' }} DT</span><b>Reste {{ resteAPayer(r) | number:'1.0-3':'fr' }} DT</b></div>
+                <div class="progress-track"><span [style.width.%]="progressionPaiement(r)"></span></div>
+              </div>
             }
-            <p class="guests"><span>Voyageurs</span><b>{{ r.nombrePlaces }}</b><span class="separator">·</span>{{ r.participants.join(', ') }}</p>
+            @if (r.statut === 'EN_ATTENTE_PAIEMENT' && peutPayer(r)) { <div class="hold-timer">◷ &nbsp;Tes places sont gardées encore {{ tempsRestant(r) }}</div> }
+            @if (r.statut === 'ANNULEE') { <p class="refund-status">{{ r.statutPaiement === 'REMBOURSE' ? 'Remboursé' : r.statutPaiement === 'VALIDE' ? 'Paiement conservé' : 'Aucun paiement à rembourser' }}</p> }
             @if (detailsOuverts() === r.idReservation) {
               <div class="details">
                 <span>Référence</span><b>{{ r.numeroReservation }}</b>
-                <span>Expérience</span><b>{{ r.typeReservation === 'OFFRE' ? 'Offre touristique' : 'Activité ou circuit' }}</b>
+                <span>Expérience</span><b>{{ titreReservation(r) }}</b>
                 <span>Paiement</span><b>{{ r.statutPaiement || 'En attente' }}</b>
                 <span>Mode</span><b>{{ libelleMode(r.modePaiement) }}</b>
+                @if ((montantsPayes()[r.idReservation] || 0) > 0 && resteAPayer(r) > 0) { <span>Montant payé</span><b>{{ montantsPayes()[r.idReservation] | number:'1.3-3':'fr' }} DT</b><span>Reste à régler</span><b>{{ resteAPayer(r) | number:'1.3-3':'fr' }} DT</b> }
+                @if (r.arrondiAccepte && r.montantDon > 0) { <span>{{ r.statutPaiement === 'REMBOURSE' ? 'Don remboursé' : 'Don solidaire' }}</span><b>{{ r.montantDon | number:'1.3-3':'fr' }} DT @if (estSolidaire(r)) { · Voyageur solidaire 💚 }</b> }
+                @if ((r.montantRemboursementEnAttente ?? 0) > 0) { <span>Remboursement simulé</span><b>{{ r.montantRemboursementEnAttente | number:'1.3-3':'fr' }} DT · sous 24 h</b> }
                 @if (r.statut === 'CONFIRMEE' && qrCodes()[r.idReservation]) {
                   <span>Billet</span><img class="reservation-qr" [src]="qrCodes()[r.idReservation]" alt="QR code du billet de réservation">
                 }
                 @if (r.motifAnnulation) { <span>Motif d’annulation</span><b>{{ r.motifAnnulation }}</b> }
               </div>
             }
-            <div class="card-actions">
+            <div class="card-actions reservation-actions">
               @if (r.statut === 'EN_ATTENTE_PAIEMENT' && peutPayer(r)) {
                 <button type="button" class="action-primary" [disabled]="actionEnCours() === r.idReservation" (click)="finaliserPaiement(r)">
-                  {{ actionEnCours() === r.idReservation ? 'Traitement…' : 'Payer maintenant · ' + tempsRestant(r) }}
+                  {{ actionEnCours() === r.idReservation ? 'Traitement…' : 'Finaliser le paiement' }}
                 </button>
-                @if (peutAnnuler(r)) {
-                  <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
-                } @else {
-                  <p class="cancel-deadline">L’expérience est déjà passée.</p>
-                }
+                @if (peutAnnuler(r)) { <button type="button" class="action-cancel" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler la réservation</button> }
               }
               @if (r.statut === 'EN_ATTENTE_PAIEMENT' && !peutPayer(r)) { <p class="cancel-deadline">Le délai de paiement est écoulé.</p> }
               @if (r.statut === 'CONFIRMEE' && !estTerminee(r)) {
-                <button type="button" class="action-secondary" (click)="basculerDetails(r.idReservation)">Voir mon e-billet</button>
-                @if (peutAnnuler(r)) {
-                  <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler</button>
-                } @else {
-                  <p class="cancel-deadline">L’expérience est déjà passée.</p>
-                }
+                @if (peutModifierParticipants(r)) { <button type="button" class="action-secondary" [disabled]="actionEnCours() === r.idReservation" (click)="ouvrirModificationParticipants(r)">Modifier</button> }
                 <button type="button" class="action-secondary" (click)="imprimerRecu(r)">Reçu</button>
+                @if (peutAnnuler(r)) { <button type="button" class="action-cancel" [disabled]="actionEnCours() === r.idReservation" (click)="annuler(r)">Annuler la réservation</button> }
+                @else { <p class="cancel-deadline">L’expérience est déjà passée.</p> }
               }
               @if (estTerminee(r)) {
                 <a class="action-secondary" routerLink="/communaute">Laisser un avis</a>
@@ -96,10 +124,20 @@
               }
             </div>
           </div>
-          <div class="card-total"><span>Montant total</span><b>{{ r.montantTotal | number:'1.0-2' }} TND</b></div>
+          <aside class="reservation-rail">
+            @if (r.statut === 'CONFIRMEE' && qrCodes()[r.idReservation]) {
+              <img class="reservation-qr" [src]="qrCodes()[r.idReservation]" alt="QR code du billet de réservation">
+              <a class="ticket-link" [routerLink]="['/billet', r.jetonBillet]">Voir le billet</a>
+            } @else {
+              <span class="rail-amount-label">{{ libelleMontant(r) }}</span>
+              <b class="rail-amount">{{ montantAffiche(r) | number:'1.0-3':'fr' }} DT</b>
+            }
+          </aside>
         </article>
       }
+      @if (!reservationsVisibles().length) { <div class="state state-empty filtered-empty"><h2>Aucune réservation trouvée</h2><p>Essaie un autre filtre ou une autre recherche.</p></div> }
     </section>
+    }
   }
 
   @if (annulationDemandee(); as reservation) {
@@ -130,6 +168,50 @@
           <button type="button" class="keep-booking" [disabled]="actionEnCours() === reservation.idReservation" (click)="fermerConfirmationAnnulation()">Garder ma réservation</button>
           <button type="button" class="confirm-cancel" [disabled]="actionEnCours() === reservation.idReservation" (click)="confirmerAnnulation()">
             {{ actionEnCours() === reservation.idReservation ? 'Annulation…' : 'Confirmer l’annulation' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (modificationDemandee(); as reservation) {
+    <div class="cancel-backdrop" (click)="fermerModificationParticipants()">
+      <section class="cancel-dialog edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-reservation-title" (click)="$event.stopPropagation()">
+        <button type="button" class="dialog-close" aria-label="Fermer" [disabled]="actionEnCours() === reservation.idReservation" (click)="fermerModificationParticipants()">×</button>
+        <div class="dialog-symbol edit-symbol">♙</div>
+        <span class="dialog-eyebrow">VOTRE ESPACE GUIDINI</span>
+        <h2 id="edit-reservation-title">Modifier ma réservation</h2>
+        <p class="dialog-description">Change l’expérience ou les voyageurs. Le prix sera recalculé selon le catalogue et les places disponibles.</p>
+
+        <label class="destination-edit-label" for="reservation-destination">Activité, circuit ou offre
+          <select id="reservation-destination" [ngModel]="destinationChoisie()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="destinationChoisie.set($event)">
+            @for (destination of destinationsModifiables(); track destination.cle) {
+              <option [value]="destination.cle">{{ destination.libelle }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="participants-editor-list">
+          @for (nom of participantsModifies(); track $index; let i = $index) {
+            <label [for]="'participant-edit-' + i">Voyageur {{ i + 1 }}
+              <input [id]="'participant-edit-' + i" type="text" maxlength="50" autocomplete="name" [ngModel]="nom" [ngModelOptions]="{ standalone: true }" (ngModelChange)="modifierNomParticipant(i, $event)" [attr.aria-invalid]="!nomsParticipantsValides()">
+            </label>
+          }
+        </div>
+        @if (peutAjouterVoyageur()) {
+          <div class="add-participant-actions">
+            <button type="button" class="add-participant" (click)="ajouterVoyageurAdulte()">＋ Ajouter un adulte</button>
+            <button type="button" class="add-participant" (click)="ajouterVoyageurEnfant()">＋ Ajouter un enfant</button>
+          </div>
+          <p class="edit-hint">Si le nouveau total augmente, tu passeras au paiement du supplément. Si une somme déjà payée doit être rendue, un message indiquera le délai simulé de 24 h.</p>
+        }
+        <p class="edit-hint">Chaque voyageur doit avoir un prénom et un nom distincts.</p>
+        @if (erreurModification()) { <p class="action-error edit-error" role="alert">{{ erreurModification() }}</p> }
+
+        <div class="dialog-actions">
+          <button type="button" class="keep-booking" [disabled]="actionEnCours() === reservation.idReservation" (click)="fermerModificationParticipants()">Garder les noms</button>
+          <button type="button" class="save-participants" [disabled]="actionEnCours() === reservation.idReservation || !nomsParticipantsValides()" (click)="enregistrerParticipants()">
+            {{ actionEnCours() === reservation.idReservation ? 'Enregistrement…' : 'Enregistrer les voyageurs' }}
           </button>
         </div>
       </section>

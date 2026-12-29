@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 10s
+  scrape_timeout: 8s
+
+scrape_configs:
+  # Services Spring Boot (Actuator + Micrometer).
+  - job_name: spring
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - { targets: ["eureka:8761"], labels: { service: eureka-server } }
+      - { targets: ["api-gateway:8080"], labels: { service: api-gateway } }
+      - { targets: ["ms1-users:8081"], labels: { service: ms1-users } }
+      - { targets: ["ms2-produit-offre-touristique:8082"], labels: { service: ms2-produit-offre-touristique } }
+      - { targets: ["ms3-reservations-payments:8083"], labels: { service: ms3-reservations-payments } }
+      - { targets: ["ms4-missions-offers:8084"], labels: { service: ms4-missions-offers } }
+      - { targets: ["ms5-ai-recommendations:8095"], labels: { service: ms5-ai-recommendations } }
+      - { targets: ["ms6-posts:8086"], labels: { service: ms6-posts } }
+
+  # MS7 (Node.js, prom-client).
+  - job_name: node
+    metrics_path: /metrics
+    static_configs:
+      - { targets: ["ms7-complaints-notifications:8087"], labels: { service: ms7-complaints-notifications } }

@@ -33,7 +33,7 @@ Mode `start-dev` : développement uniquement.
 **Realm Roles** (mêmes noms que l'enum `Role` de MS1) : `TOURISTE`, `PRESTATAIRE`, `GUIDE`, `CHAUFFEUR`, `ADMIN`.
 Le visiteur non connecté n'a aucun rôle. Les rôles se lisent dans `realm_access.roles` (les rôles techniques `offline_access`, `uma_authorization`, `default-roles-guidini` sont à ignorer).
 
-**Réglages** : durée de l'access token **20 min** (choix du projet ; plus la durée est longue, plus un compte suspendu garde longtemps un ancien jeton valide), session SSO inactive 30 min, protection anti-force-brute, mot de passe de 8 caractères minimum, auto-inscription Keycloak désactivée (l'inscription passe par Guidini → MS1), langue par défaut `fr`, thème de connexion `guidini`.
+**Réglages** : durée de l'access token **1 h** (choix du projet ; plus la durée est longue, plus un compte suspendu garde longtemps un ancien jeton valide), session SSO inactive 2 h (doit rester supérieure à la durée du jeton, sinon son renouvellement échoue), protection anti-force-brute, mot de passe de 8 caractères minimum, auto-inscription Keycloak désactivée (l'inscription passe par Guidini → MS1), langue par défaut `fr`, thème de connexion `guidini`.
 « Mot de passe oublié » est désactivé tant qu'aucun SMTP n'est configuré (voir la procédure de réinitialisation à la phase MS1).
 
 ### Clients
@@ -91,7 +91,7 @@ Si le CSS ne se met pas à jour, videz le cache du navigateur ou ouvrez une fen�
 
 ## 4. Configuration équivalente dans la console (si vous préférez ne pas importer)
 
-1. *Create realm* `Guidini`. *Realm settings → Login* : User registration OFF, Login with email ON, Forgot password OFF. *Themes* : Login theme `guidini`. *Tokens* : Access Token Lifespan 20 minutes.
+1. *Create realm* `Guidini`. *Realm settings → Login* : User registration OFF, Login with email ON, Forgot password OFF. *Themes* : Login theme `guidini`. *Tokens* : Access Token Lifespan 1 hour. *Sessions* : SSO Session Idle 2 hours.
 2. *Realm roles* : créer les 5 rôles.
 3. *Realm settings → User profile* : ajouter l'attribut `guidini_id`, *Permissions* : Who can view = Admin, Who can edit = Admin.
 4. *Clients → Create client* `guidini-frontend` : OpenID Connect, Client authentication OFF, Standard flow seulement ; *Valid redirect URIs* `http://localhost:4200/*`, *Web origins* `http://localhost:4200` ; onglet *Advanced* → *Proof Key for Code Exchange Code Challenge Method* = `S256`. *Client scopes → guidini-frontend-dedicated → Add mapper → By configuration* : `Audience` (Included Custom Audience `guidini-api`, Add to access token) et `User Attribute` (`guidini_id` → claim `guidini_id`, type JSON `long`, access token seulement).
@@ -116,7 +116,7 @@ Sur une instance Keycloak 26.8.2 démarrée avec une base jetable (hors de votre
 | Script `create-dev-users.mjs` : 7 comptes créés, rejouable sans doublon, rôles et `guidini_id` corrects dans le jeton exemple, compte suspendu désactivé | OK |
 | Page de connexion servie avec le thème `guidini` (CSS HTTP 200) | OK |
 | Rendu visuel de la page de connexion (capture Edge headless) : logo, carte arrondie, bouton orange, image de fond, texte en français | OK |
-| Parcours Authorization Code + PKCE complet (formulaire, code, échange avec `code_verifier`) avec le touriste : jeton `aud=guidini-api`, `guidini_id=9001`, rôle `TOURISTE`, durée 300 s au moment du test (réglage passé depuis à 20 min, 1200 s, non retesté), refresh token | OK |
+| Parcours Authorization Code + PKCE complet (formulaire, code, échange avec `code_verifier`) avec le touriste : jeton `aud=guidini-api`, `guidini_id=9001`, rôle `TOURISTE`, durée 300 s au moment du test (réglage passé depuis à 1 h, 3600 s, non retesté), refresh token | OK |
 | Mauvais `code_verifier` | refusé (`invalid_grant`) |
 | Mauvais mot de passe | refusé |
 | Compte désactivé | connexion refusée (« Compte désactivé ») |
@@ -127,10 +127,10 @@ Sur une instance Keycloak 26.8.2 démarrée avec une base jetable (hors de votre
 
 ## 6. Limites connues de la phase 0
 
-- **Suspension et anciens jetons** : un jeton déjà émis reste valide jusqu'à son expiration (20 min). La réponse complète est en phase MS1 : désactivation du compte Keycloak, fermeture de ses sessions, et contrôle du statut sur les opérations sensibles (MS2, MS3, MS4).
+- **Suspension et anciens jetons** : un jeton déjà émis reste valide jusqu'à son expiration (1 h). La réponse complète est en phase MS1 : désactivation du compte Keycloak, fermeture de ses sessions, et contrôle du statut sur les opérations sensibles (MS2, MS3, MS4).
 - **Mots de passe existants** : les hash BCrypt de MS1 ne sont pas importables. La procédure (création des comptes Keycloak avec mise à jour du mot de passe obligatoire, sans SMTP) est livrée en phase MS1.
 - **Production** : `start-dev` ne convient pas. Prévoir HTTPS, un vrai nom d'hôte (`--hostname`), une base externe (PostgreSQL), la suppression du client `guidini-postman-dev`, des redirect URIs de production et un SMTP pour « mot de passe oublié ».
-- **Ancien access token après suspension** (constaté) : Keycloak refuse le renouvellement et l'appel à `userinfo`, mais le JWT déjà émis reste valide jusqu'à son expiration (1200 s depuis le passage à 20 min ; 300 s lors du test) pour tout service qui le valide localement. C'est pourquoi les services devront contrôler le statut du compte sur les opérations sensibles.
+- **Ancien access token après suspension** (constaté) : Keycloak refuse le renouvellement et l'appel à `userinfo`, mais le JWT déjà émis reste valide jusqu'à son expiration (3600 s depuis le passage à 1 h ; 300 s lors du test) pour tout service qui le valide localement. C'est pourquoi les services devront contrôler le statut du compte sur les opérations sensibles.
 
 ## 7. Retour arrière (phase 0)
 
@@ -155,7 +155,7 @@ MS1..MS6 (Spring) et MS7 (Node/jose) : chacun REVALIDE le jeton (aucune confianc
 
 - Identité : claim `guidini_id` (id MS1, non modifiable par l'utilisateur), `sub` = `keycloakId`. Rôles : `realm_access.roles` filtrés sur les 5 rôles métier. « Professionnel » = `GUIDE` ou `CHAUFFEUR` (`hasAnyRole`).
 - Seul MS1 parle à l'API d'administration de Keycloak (client `guidini-ms1-admin`, secret en variable d'environnement `KEYCLOAK_ADMIN_CLIENT_SECRET`, jamais dans Angular ni dans git).
-- **Statut du compte** : un access token reste valide 20 min même après suspension. Pour toute opération d'écriture, MS1 (`CompteActifFilter`) et MS3, MS4, MS5, MS6, MS7 interrogent `GET /api/utilisateurs/me` de MS1 avec le jeton de l'utilisateur (cache `guidini.security.statut-compte-ttl`, 30 s par défaut). Compte non `ACTIF` → 403 ; MS1 injoignable → 503 (jamais d'accès par défaut). MS2 vérifie déjà le prestataire (rôle + `ACTIF`) auprès de MS1 avant toute publication. Les **lectures** ne contrôlent pas le statut (délai maximal = durée de vie du jeton, 20 min).
+- **Statut du compte** : un access token reste valide 1 h même après suspension. Pour toute opération d'écriture, MS1 (`CompteActifFilter`) et MS2 à MS7 interrogent `GET /api/utilisateurs/me` de MS1 avec le jeton de l'utilisateur (cache `guidini.security.statut-compte-ttl`, 30 s par défaut). Compte non `ACTIF` → 403 ; MS1 injoignable → 503 (jamais d'accès par défaut). MS2 vérifie en plus l'agence auprès de MS1 à la création. Les **lectures** ne contrôlent pas le statut (délai maximal = durée de vie du jeton, 1 h).
 - Un compte `EN_ATTENTE_VALIDATION`/`REFUSE` reste authentifié dans MS1 (pour déposer ses documents) mais ne peut écrire dans aucun autre service.
 
 ## 9. Variables d'environnement
@@ -228,7 +228,7 @@ Le compte administrateur initial (`admin@guidini.tn`) n'a plus de mot de passe c
 
 - MS6 : un visiteur anonyme ne peut plus résoudre le nom des auteurs auprès de MS1 (`GET /api/utilisateurs/{id}` exige un jeton) : le fil public affiche le nom enregistré localement ou un nom générique. Un endpoint public minimal côté MS1 ou un client credentials dédié serait nécessaire si vous voulez les noms pour les visiteurs.
 - MS5 : la console H2 (`/h2-console`) est désormais refusée par la sécurité.
-- Les endpoints en lecture ne contrôlent pas le statut : un compte suspendu peut lire jusqu'à 20 min.
+- Les endpoints en lecture ne contrôlent pas le statut : un compte suspendu peut lire jusqu'à 1 h.
 - Les comptes de test `create-dev-users.mjs` (ids 9001+) n'existent pas dans MySQL : pour tester les services, créez les comptes avec `POST /api/utilisateurs` (MS1 crée aussi le compte Keycloak).
 
 ## 15. Retour arrière

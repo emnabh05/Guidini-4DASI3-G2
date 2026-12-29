@@ -87,13 +87,32 @@
             }</small>
         </div>
       </div>
+      <div class="ai-draft-box">
+        <label class="ai-draft-label" for="ideeIA">✨ Générer un titre et une description avec l’IA</label>
+        <div class="ai-draft-row">
+          <input id="ideeIA" name="ideeIA" [(ngModel)]="ideeIA" maxlength="500"
+            placeholder="Ex. : week-end à Djerba entre amis, plage et street food…"
+            (keydown.enter)="$event.preventDefault(); genererAvecIA()" />
+          <button type="button" class="btn solid ai-btn" [disabled]="generationEnCours() || !ideeIA.trim()"
+            (click)="genererAvecIA()">
+            {{ generationEnCours() ? '⏳ Génération…' : '✨ Générer' }}
+          </button>
+        </div>
+      </div>
       <input name="titre" [(ngModel)]="nouveau.titre" required maxlength="255" placeholder="Titre" #titre="ngModel" />
       @if (titre.invalid && titre.touched) { <span class="err">Le titre est obligatoire</span> }
       <textarea name="contenu" [(ngModel)]="nouveau.contenu" required rows="5"
         placeholder="Racontez votre expérience, un conseil, une question…" #contenu="ngModel"></textarea>
       @if (contenu.invalid && contenu.touched) { <span class="err">Le contenu est obligatoire</span> }
-      <input name="imageUrl" [(ngModel)]="nouveau.imageUrl" maxlength="255"
-        placeholder="Lien d'une image (optionnel)" />
+      <div class="photo-picker">
+        <input #fileCreate type="file" accept="image/*" hidden (change)="selectionnerImage($event, 'create')" />
+        <button type="button" class="btn ghost" [disabled]="uploadEnCours()" (click)="fileCreate.click()">
+          {{ uploadEnCours() ? 'Envoi de la photo…' : (nouveau.imageUrl ? 'Changer la photo' : '📷 Ajouter une photo') }}
+        </button>
+        @if (nouveau.imageUrl) {
+          <button type="button" class="btn ghost" (click)="retirerImage('create')">Retirer</button>
+        }
+      </div>
       @if (nouveau.imageUrl) { <img class="apercu" [src]="nouveau.imageUrl" alt="Aperçu" /> }
       <div class="actions">
         <label class="check"><input type="checkbox" name="brouillon" [(ngModel)]="nouveau.brouillon" /> Enregistrer
@@ -163,7 +182,16 @@
     <div class="edit">
       <input [(ngModel)]="edition.titre" placeholder="Titre" maxlength="255" />
       <textarea [(ngModel)]="edition.contenu" rows="5" placeholder="Contenu"></textarea>
-      <input [(ngModel)]="edition.imageUrl" placeholder="Lien d'une image (optionnel)" maxlength="255" />
+      <div class="photo-picker">
+        <input #fileEdit type="file" accept="image/*" hidden (change)="selectionnerImage($event, 'edit')" />
+        <button type="button" class="btn ghost" [disabled]="uploadEnCours()" (click)="fileEdit.click()">
+          {{ uploadEnCours() ? 'Envoi de la photo…' : (edition.imageUrl ? 'Changer la photo' : '📷 Ajouter une photo') }}
+        </button>
+        @if (edition.imageUrl) {
+          <button type="button" class="btn ghost" (click)="retirerImage('edit')">Retirer</button>
+        }
+      </div>
+      @if (edition.imageUrl) { <img class="apercu" [src]="edition.imageUrl" alt="Aperçu" /> }
       <div class="actions">
         <span class="spacer"></span>
         <button type="button" class="btn ghost" (click)="enEdition.set(null)">Annuler</button>
@@ -172,15 +200,52 @@
       </div>
     </div>
     } @else {
+    @if (traductions()[p.idPost]; as tr) {
+    <div class="translated-content" [attr.dir]="tr.langue === 'ar' ? 'rtl' : 'ltr'">
+      <h3>{{ tr.titre }}</h3>
+      <p class="texte">{{ tr.contenu }}</p>
+    </div>
+    <div class="translation-note">
+      <span>Traduit en <b>{{ libelleLangue(tr.langue) }}</b></span>
+      <button type="button" class="lien" (click)="voirOriginal(p.idPost)">Afficher l’original</button>
+    </div>
+    } @else {
     <h3>{{ p.titre }}</h3>
     <p class="texte">{{ p.contenu }}</p>
+    }
     @if (p.imageUrl) { <img class="photo" [src]="p.imageUrl" [alt]="p.titre" loading="lazy" /> }
     }
 
     <footer>
+      <button type="button" class="lien like-btn" [class.liked]="estAime(p.idPost)"
+        [attr.aria-pressed]="estAime(p.idPost)" (click)="basculerLike(p)"
+        [title]="estAime(p.idPost) ? 'Retirer le j’aime' : 'Aimer cette publication'">
+        {{ estAime(p.idPost) ? '❤️' : '🤍' }}
+        <span class="like-count">{{ p.nombreLikes ?? 0 }}</span>
+        {{ (p.nombreLikes ?? 0) === 1 ? 'J’aime' : 'J’aimes' }}
+      </button>
       <button type="button" class="lien" (click)="basculerCommentaires(p)">
         💬 {{ ouverts().has(p.idPost) ? 'Masquer' : 'Commentaires' }}
         ({{ nbCommentaires(p) }})
+      </button>
+      <div class="translate-wrap">
+        <button type="button" class="lien translate-btn" [disabled]="traductionEnCours() === p.idPost"
+          (click)="basculerMenuTraduction(p.idPost)">
+          {{ traductionEnCours() === p.idPost ? '⏳ Traduction…' : '🌐 Traduire' }}
+        </button>
+        @if (menuTraductionOuvert() === p.idPost) {
+        <div class="translate-menu" role="menu">
+          @for (l of languesTraduction; track l.code) {
+          <button type="button" role="menuitem" (click)="traduire(p, l.code)">
+            <span>{{ l.drapeau }}</span> {{ l.label }}
+          </button>
+          }
+        </div>
+        }
+      </div>
+      <button type="button" class="lien summary-btn" [disabled]="resumeEnCours() === p.idPost"
+        (click)="resumerDiscussion(p)" title="Résumer la description de la publication avec l’IA">
+        {{ resumeEnCours() === p.idPost ? '⏳ Résumé…' : '✨ Résumer' }}
       </button>
       <span class="spacer"></span>
       @if (peutModifierPost(p)) {
@@ -198,6 +263,44 @@
       <button type="button" class="lien danger" (click)="supprimer(p)">Supprimer</button>
       }
     </footer>
+
+    @if (resumes()[p.idPost]; as res) {
+    <section class="summary-card" aria-label="Résumé IA des commentaires">
+      <div class="summary-head">
+        <strong>✨ Résumé de la publication</strong>
+        <button type="button" class="lien" (click)="fermerResume(p.idPost)" aria-label="Fermer le résumé">Fermer ×</button>
+      </div>
+      @if (res.resume) {
+      <p class="summary-lead">{{ res.resume }}</p>
+      }
+      <div class="summary-grid">
+        @if (res.pointsForts.length > 0) {
+        <div class="summary-col pros">
+          <h4>👍 Points forts</h4>
+          <ul>
+            @for (item of res.pointsForts; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+        @if (res.pointsFaibles.length > 0) {
+        <div class="summary-col cons">
+          <h4>👎 Points faibles</h4>
+          <ul>
+            @for (item of res.pointsFaibles; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+        @if (res.conseilsPratiques.length > 0) {
+        <div class="summary-col tips">
+          <h4>💡 Conseils pratiques</h4>
+          <ul>
+            @for (item of res.conseilsPratiques; track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+        }
+      </div>
+    </section>
+    }
 
     @if (ouverts().has(p.idPost)) {
     <div class="commentaires">

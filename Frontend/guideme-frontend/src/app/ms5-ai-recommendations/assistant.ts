@@ -3,18 +3,28 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session } from '../ms1-users/session';
+import { AssistantReclamation } from './assistant-reclamation';
+import { AssistantReservation } from './assistant-reservation';
+import { nombreDemande, veutReclamer, veutReserver } from './intentions';
 import { Recommandations } from './recommandations';
 
 const API = 'http://localhost:8080/api';
 
 interface Proposition { idProduit: number; titre: string; destination: string; prix: number | null; raison: string; }
-interface Reponse { source: 'IA' | 'SECOURS'; reponse: string; propositions: Proposition[]; }
-interface Echange { question: string; reponse?: Reponse; erreur?: string; }
+interface Reponse { source: 'IA' | 'SECOURS' | 'GUIDE'; reponse: string; propositions: Proposition[]; }
+interface Echange {
+  question: string;
+  reponse?: Reponse;
+  erreur?: string;
+  places?: number;
+  reclamation?: boolean;
+  reservation?: Proposition;
+}
 
 /** Discussion avec l'assistant de MS5 (modèle Ollama local, moteur de score en secours). */
 @Component({
   selector: 'app-assistant',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AssistantReservation, AssistantReclamation],
   template: `
     @if (idTouriste() !== null) {
       @if (ouvert()) {
@@ -24,10 +34,13 @@ interface Echange { question: string; reponse?: Reponse; erreur?: string; }
             <button type="button" aria-label="Fermer" (click)="ouvert.set(false)">✕</button>
           </header>
           <div class="fil" aria-live="polite">
-            <p class="bulle ia">Bonjour ! Dites-moi ce que vous aimeriez faire, par exemple « une sortie dans le désert à moins de 100 DT ».</p>
-            @for (e of echanges(); track $index) {
+            <p class="bulle ia">Bonjour ! Dites-moi ce que vous aimeriez faire, par exemple « une sortie dans le désert à moins de 100 DT ». Je peux aussi réserver pour vous ou préparer une réclamation.</p>
+            @for (e of echanges(); track $index; let rang = $index) {
               <p class="bulle moi">{{ e.question }}</p>
-              @if (e.reponse; as r) {
+              @if (e.reclamation) {
+                <p class="bulle ia">Voici votre réclamation. Vérifiez-la puis envoyez-la.</p>
+                <app-assistant-reclamation [message]="e.question" (ferme)="ouvert.set(false)" />
+              } @else if (e.reponse; as r) {
                 <div class="bulle ia">
                   <p>{{ r.reponse }}</p>
                   @for (p of r.propositions; track p.idProduit) {
@@ -36,9 +49,16 @@ interface Echange { question: string; reponse?: Reponse; erreur?: string; }
                       <span>📍 {{ p.destination }}@if (p.prix != null) { · {{ p.prix }} DT }</span>
                       <small>{{ p.raison }}</small>
                     </a>
+                    <button type="button" class="reserver" (click)="reserver(rang, p)">Réserver « {{ p.titre }} »</button>
                   }
-                  <small class="source">{{ r.source === 'IA' ? 'Réponse de l\\'IA' : 'Mode secours, sans IA' }}</small>
+                  <small class="source">{{ r.source === 'IA' ? 'Réponse de l\\'IA' : r.source === 'GUIDE' ? 'Aide Guidini' : 'Mode secours, sans IA' }}</small>
                 </div>
+                @if (e.reservation; as p) {
+                  @for (choix of [p]; track choix.idProduit) {
+                    <app-assistant-reservation [idProduit]="choix.idProduit" [titre]="choix.titre" [places]="e.places ?? 1"
+                                               (ferme)="ouvert.set(false)" />
+                  }
+                }
               } @else if (e.erreur) {
                 <p class="bulle ia erreur" role="alert">{{ e.erreur }}</p>
               } @else {
@@ -73,6 +93,8 @@ interface Echange { question: string; reponse?: Reponse; erreur?: string; }
     .proposition { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 8px 10px; border-radius: 10px;
                    background: #fff2e2; border: 1px solid #f4b073; }
     .proposition span, .proposition small { font-size: .8rem; }
+    .reserver { display: block; width: 100%; margin-top: 4px; padding: 7px; border: 1px solid var(--orange); border-radius: 9px;
+                background: #fff; color: var(--sand-text); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
     .source { display: block; margin-top: 8px; color: #7a8297; font-size: .72rem; }
     form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #e3e8f3; }
     input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #cfd6e6; border-radius: 10px; font: inherit; font-size: .9rem; }
@@ -103,15 +125,24 @@ export class Assistant {
     });
   }
 
+  reserver(rang: number, proposition: Proposition) {
+    this.echanges.update((liste) => liste.map((e, i) => (i === rang ? { ...e, reservation: proposition } : e)));
+  }
+
   envoyer() {
     const question = this.message.trim();
     const idTouriste = this.idTouriste();
     if (!question || idTouriste === null || this.envoi()) return;
     this.message = '';
-    this.recommandations.rechercher(idTouriste, question);
-    this.envoi.set(true);
     const rang = this.echanges().length;
-    this.echanges.update((liste) => [...liste, { question }]);
+    // Une plainte ouvre directement le brouillon : inutile de chercher des activités ni d'attendre le modèle.
+    if (veutReclamer(question)) {
+      this.echanges.update((liste) => [...liste, { question, reclamation: true }]);
+      return;
+    }
+    this.recommandations.noter('RECHERCHE', { texte: question });
+    this.envoi.set(true);
+    this.echanges.update((liste) => [...liste, { question, places: veutReserver(question) ? nombreDemande(question) : 1 }]);
     const completer = (suite: Partial<Echange>) => {
       this.envoi.set(false);
       this.echanges.update((liste) => liste.map((e, i) => (i === rang ? { ...e, ...suite } : e)));

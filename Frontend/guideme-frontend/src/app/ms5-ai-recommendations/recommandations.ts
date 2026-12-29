@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, map, of } from 'rxjs';
+import { Session } from '../ms1-users/session';
 
 const API = 'http://localhost:8080/api';
 
@@ -10,6 +11,13 @@ export interface Ligne { idProduit: number; raisons: string; }
 @Injectable({ providedIn: 'root' })
 export class Recommandations {
   private readonly http = inject(HttpClient);
+  private readonly session = inject(Session);
+
+  /** Touriste connecté, sinon null. Ne change pas quand le jeton est rafraîchi. */
+  readonly idTouriste = computed(() => {
+    const u = this.session.utilisateur();
+    return u?.role === 'TOURISTE' ? u.id : null;
+  });
 
   /** Augmente quand les intérêts changent : les pages affichées rechargent alors leur fil. */
   readonly version = signal(0);
@@ -24,15 +32,18 @@ export class Recommandations {
     );
   }
 
-  /** MS5 retrouve les thèmes dans le texte ; un texte sans thème connu ne change rien. */
-  rechercher(idTouriste: number, texte: string) {
-    this.http.post(`${API}/touristes/${idTouriste}/interactions`, { type: 'RECHERCHE', texte: texte.slice(0, 500) })
-      .subscribe({ error: () => {} });
-  }
-
-  /** Les actions du touriste font évoluer son profil. */
-  noter(idTouriste: number, type: 'VUE' | 'JAIME', idProduit: number) {
-    this.http.post(`${API}/touristes/${idTouriste}/interactions`, { type, idProduit })
-      .subscribe({ error: () => {} });
+  /**
+   * Les actions du touriste font évoluer son profil ; sans touriste connecté, rien n'est envoyé.
+   * MS5 retrouve les thèmes dans le texte : un texte sans thème connu ne change rien.
+   */
+  noter(type: 'VUE' | 'JAIME' | 'RECHERCHE', sujet: { idProduit: number } | { texte: string }) {
+    const id = this.idTouriste();
+    if (id === null) return;
+    if ('texte' in sujet) {
+      const texte = sujet.texte.trim().slice(0, 5000);
+      if (!texte) return;
+      sujet = { texte };
+    }
+    this.http.post(`${API}/touristes/${id}/interactions`, { type, ...sujet }).subscribe({ error: () => {} });
   }
 }

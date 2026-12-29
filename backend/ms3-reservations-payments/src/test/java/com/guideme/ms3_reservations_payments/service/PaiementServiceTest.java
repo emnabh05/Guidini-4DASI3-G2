@@ -11,6 +11,7 @@ import com.guideme.ms3_reservations_payments.enums.StatutPaiement;
 import com.guideme.ms3_reservations_payments.enums.StatutReservation;
 import com.guideme.ms3_reservations_payments.enums.TypeReservation;
 import com.guideme.ms3_reservations_payments.exception.ConflictException;
+import com.guideme.ms3_reservations_payments.exception.BadRequestException;
 import com.guideme.ms3_reservations_payments.exception.ResourceNotFoundException;
 import com.guideme.ms3_reservations_payments.messaging.ReservationEventPublisher;
 import com.guideme.ms3_reservations_payments.repository.PaiementRepository;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -51,6 +53,11 @@ class PaiementServiceTest {
 
     @InjectMocks
     private PaiementService service;
+
+    @org.junit.jupiter.api.BeforeEach
+    void configurerEcheance() {
+        ReflectionTestUtils.setField(service, "echeanceHeures", 72L);
+    }
 
     private Reservation reservation(StatutReservation statut) {
         return Reservation.builder()
@@ -152,5 +159,122 @@ class PaiementServiceTest {
 
         assertThat(rep.statut()).isEqualTo(StatutPaiement.VALIDE);
         verify(eventPublisher).publierReservationConfirmee(r, StatutPaiement.VALIDE);
+    }
+
+    @Test
+    void paiementEspecesDateLimite72hApresLaReservation() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        r.setDateExperience(LocalDateTime.now().plusDays(5));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.ESPECES));
+
+        assertThat(r.getDateLimitePaiement()).isEqualTo(r.getDateReservation().plusHours(72));
+    }
+
+    @Test
+    void acompteActiviteTropProcheRefuseAvec409() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        r.setDateExperience(LocalDateTime.now().plusHours(48));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+
+        assertThatThrownBy(() -> service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.PAYPAL,
+                false, null, null, null, null, null, null, null, null, false, true, false, true)))
+                .isInstanceOf(ConflictException.class).hasMessage("Paiement total obligatoire");
+    }
+
+    @Test
+    void acompteSansAccordRefuseAvec400() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        r.setDateExperience(LocalDateTime.now().plusDays(5));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+
+        assertThatThrownBy(() -> service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.PAYPAL,
+                false, null, null, null, null, null, null, null, null, false, true, false, false)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("accord");
+    }
+
+    @Test
+    void paiementEspecesSansDateFixeEcheance72hApresLaReservation() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.ESPECES));
+
+        assertThat(r.getDateLimitePaiement()).isEqualTo(r.getDateReservation().plusHours(72));
+    }
+
+    @Test
+    void paiementEspecesActiviteTropProcheLimiteLeJourMeme() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        r.setDateExperience(LocalDateTime.now().plusHours(30));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.ESPECES));
+
+        assertThat(r.getDateLimitePaiement()).isEqualTo(r.getDateExperience());
+    }
+
+    @Test
+    void acompteAcceptePlanifieLePrelevement72HeuresAvant() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        r.setDateExperience(LocalDateTime.now().plusDays(5));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.PAYPAL,
+                false, null, null, null, null, null, null, null, null, false, true, false, true));
+
+        assertThat(r.getDatePrelevement()).isBetween(LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(3));
+    }
+
+    @Test
+    void reglerEspecesApresDateLimiteRefuse() {
+        Reservation r = reservation(StatutReservation.CONFIRMEE);
+        r.setDateLimitePaiement(LocalDateTime.now().minusSeconds(1));
+        Paiement p = Paiement.builder().idPaiement(2L).idReservation(1L).montant(new BigDecimal("150"))
+                .mode(ModePaiement.ESPECES).statut(StatutPaiement.EN_ATTENTE).build();
+        when(paiementRepository.findById(2L)).thenReturn(Optional.of(p));
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+
+        assertThatThrownBy(() -> service.reglerEspeces(2L, 7L, true)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("dépassée");
+    }
+
+    @Test
+    void effectuerPaiement_avecDonAjouteUnDinarAuMontant() {
+        Reservation r = reservation(StatutReservation.EN_ATTENTE_PAIEMENT);
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(paiementRepository.existsByIdReservationAndStatut(1L, StatutPaiement.VALIDE)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        PaiementResponse rep = service.effectuerPaiement(new PaiementRequest(1L, ModePaiement.CARTE_BANCAIRE,
+                false, null, null, null, null, null, null, null, null, true, false, false, false));
+
+        assertThat(rep.montantDon()).isEqualByComparingTo("1.000");
+        assertThat(rep.montant()).isEqualByComparingTo("151.000");
+    }
+
+    @Test
+    void getImpact_litLaPremiereLigneAgregee() {
+        when(paiementRepository.calculerImpactDons()).thenReturn(
+                List.<Object[]>of(new Object[]{new BigDecimal("12.000"), 7L}));
+
+        var impact = service.getImpact();
+
+        assertThat(impact.totalDons()).isEqualByComparingTo("12.000");
+        assertThat(impact.nombreVoyageursSolidaires()).isEqualTo(7L);
     }
 }

@@ -1,6 +1,7 @@
 package com.guidini.ms2.web.controller;
 
 import com.guidini.ms2.client.*;
+import com.guidini.ms2.config.KeycloakSecurity;
 import com.guidini.ms2.domain.*;
 import com.guidini.ms2.repository.*;
 import feign.FeignException;
@@ -28,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.open-in-view=false",
         "eureka.client.enabled=false",
-        "ms2.kafka.publication.enabled=false"
+        "ms2.kafka.publication.enabled=false",
+        "guidini.security.statut-compte-ttl=PT0S"
 })
 class ControleursTest {
     @Autowired WebApplicationContext context;
@@ -43,6 +45,7 @@ class ControleursTest {
         offres.deleteAll();
         produits.deleteAll();
         when(ms1.utilisateur(anyLong())).thenReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "ACTIF"));
+        when(ms1.moi()).thenAnswer(i -> new UtilisateurMs1(KeycloakSecurity.idMetier(), "PRESTATAIRE", "ACTIF"));
         when(ms1.prestataire(anyLong())).thenReturn(new PrestataireMs1(1L, "Agence Test"));
     }
 
@@ -91,7 +94,49 @@ class ControleursTest {
     @Test
     void adminCreeSansVerificationAgence() throws Exception {
         creationActivite("ADMIN", 201);
-        verifyNoInteractions(ms1);
+        verify(ms1, never()).utilisateur(anyLong());
+        verify(ms1, never()).prestataire(anyLong());
+    }
+
+    /** Toutes les ecritures d'un proprietaire sur son brouillon, avec un jeton encore valide. */
+    private void ecrituresRefusees(int attendu) throws Exception {
+        Produit p = produit(StatutPublication.BROUILLON);
+        String url = "/api/produits/" + p.getIdProduit();
+        String etape = "/api/etapes/" + p.getEtapes().get(0).getIdEtape();
+        String json = "{\"categorie\":\"CIRCUIT\",\"titre\":\"Modifie\"}";
+        for (var requete : java.util.List.of(
+                put(url).contentType(MediaType.APPLICATION_JSON).content(json),
+                post(url + "/soumettre"), patch(url + "/archiver"), delete(url), delete(etape))) {
+            mvc.perform(requete.with(acteur(1, "PRESTATAIRE"))).andExpect(status().is(attendu));
+        }
+        Produit apres = produits.findById(p.getIdProduit()).orElseThrow();
+        Assertions.assertEquals("Circuit Tunis", apres.getTitre());
+        Assertions.assertEquals(StatutPublication.BROUILLON, apres.getStatut());
+    }
+
+    @Test
+    void compteNonActifNePeutPlusEcrireMalgreUnJetonValide() throws Exception {
+        doReturn(new UtilisateurMs1(1L, "PRESTATAIRE", "SUSPENDU")).when(ms1).moi();
+        ecrituresRefusees(403);
+        doThrow(erreurMs1(403)).when(ms1).moi(); // reponse reelle de MS1 pour un compte suspendu
+        ecrituresRefusees(403);
+        doReturn(new UtilisateurMs1(2L, "PRESTATAIRE", "ACTIF")).when(ms1).moi(); // compte d'un autre
+        ecrituresRefusees(403);
+    }
+
+    @Test
+    void ecritureRefuseeMaisCatalogueLisibleSiMs1NeRepondPas() throws Exception {
+        doThrow(erreurMs1(503)).when(ms1).moi();
+        ecrituresRefusees(503);
+        Produit publie = produit(StatutPublication.PUBLIEE);
+        mvc.perform(get("/api/produits/" + publie.getIdProduit())).andExpect(status().isOk());
+    }
+
+    @Test
+    void compteActifPeutToujoursArchiver() throws Exception {
+        Produit p = produit(StatutPublication.BROUILLON);
+        mvc.perform(patch("/api/produits/" + p.getIdProduit() + "/archiver").with(acteur(1, "PRESTATAIRE")))
+                .andExpect(status().isOk());
     }
 
     private RequestPostProcessor jwtDe(long id, String role) {

@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { startWith } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CatalogueStore } from '../ms2-produit-offreTouristique/admin/catalogue.store';
-import { Produit } from '../ms2-produit-offreTouristique/admin/catalogue.model';
+import { Produit, dureeLabel } from '../ms2-produit-offreTouristique/admin/catalogue.model';
 import { Session } from '../ms1-users/session';
 import { ReservationsApi } from './reservations-api';
 import { nomComplet, participantsDistincts } from './validators/paiement.validators';
@@ -35,7 +35,6 @@ export class ReservationPage {
   readonly envoi = signal(false);
   readonly erreur = signal('');
   readonly datePrevue = computed(() => this.produit()?.datePrevue || null);
-
   readonly form = this.fb.group({
     adultes: this.fb.nonNullable.control(1, [Validators.required, Validators.min(1)]),
     enfants: this.fb.nonNullable.control(0, [Validators.required, Validators.min(0)]),
@@ -102,12 +101,11 @@ export class ReservationPage {
 
   continuer() {
     this.erreur.set('');
-    if (this.etape() === 1) { this.etape.set(2); return; }
-    if (this.etape() === 2) {
+    if (this.etape() === 1) {
       this.form.markAllAsTouched();
       if (this.form.invalid) { this.erreur.set('Complète le nom de chaque voyageur.'); return; }
       if (this.nombrePlaces() > (this.disponibilite()?.placesDisponibles ?? 0)) { this.erreur.set('Il ne reste pas assez de places pour ce groupe.'); return; }
-      this.etape.set(3);
+      this.etape.set(2);
       return;
     }
     this.creerReservation();
@@ -135,7 +133,10 @@ export class ReservationPage {
       participants: this.participants.controls.map((controle) => controle.value.trim()),
       dateExperience,
     }).subscribe({
-      next: (reservation) => { this.envoi.set(false); void this.router.navigate(['/touriste/paiement', reservation.idReservation]); },
+      next: (reservation) => {
+        this.envoi.set(false);
+        void this.router.navigate(['/touriste/paiement', reservation.idReservation]);
+      },
       error: (e: unknown) => {
         this.envoi.set(false);
         this.erreur.set(e instanceof HttpErrorResponse && e.error?.detail ? e.error.detail : 'La réservation n’a pas pu être créée.');
@@ -152,4 +153,5 @@ export class ReservationPage {
   }
 
   imageUrl(produit: Produit) { return produit.imagePrincipale || '/hero-accueil.jpg'; }
+  duree(produit: Produit) { return dureeLabel(produit); }
 }

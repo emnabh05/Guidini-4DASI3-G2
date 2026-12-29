@@ -86,4 +86,13 @@ const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token() 
   basculer(id: number) {
     this.ouvert.set(this.ouvert() === id ? null : id);
   }
+  changer(l: LigneHistorique, statut: string) {
+  this.http.patch<{ statut: string }>(`${API_URL}/admin/utilisateurs/${l.idUtilisateur}/statut`, { statut }).subscribe({
+    next: (r) => this.donnees.update((d) => d && ({
+      ...d,
+      utilisateurs: d.utilisateurs.map((u) => u.idUtilisateur === l.idUtilisateur ? { ...u, statut: r.statut } : u),
+    })),
+    error: (e) => this.erreur.set(e.error?.message || 'Échec de la modification du statut.'),
+  });
+}
 }

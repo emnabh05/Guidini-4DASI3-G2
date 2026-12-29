@@ -14,11 +14,17 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByIdClient(Long idClient);
 
+    java.util.Optional<Reservation> findByJetonBillet(String jetonBillet);
+
     List<Reservation> findByStatut(StatutReservation statut);
 
     List<Reservation> findByStatutAndDateReservationBefore(StatutReservation statut, LocalDateTime date);
 
     List<Reservation> findByStatutAndDateExpirationBefore(StatutReservation statut, LocalDateTime date);
+
+    List<Reservation> findByStatutAndDateLimitePaiementLessThanEqual(StatutReservation statut, LocalDateTime date);
+
+    List<Reservation> findByStatutAndDatePrelevementLessThanEqual(StatutReservation statut, LocalDateTime date);
 
     @Query("select coalesce(sum(r.nombrePlaces), 0L) from Reservation r "
             + "where r.typeReservation = :type and r.idActivite = :idActivite and r.statut in :statuts")
