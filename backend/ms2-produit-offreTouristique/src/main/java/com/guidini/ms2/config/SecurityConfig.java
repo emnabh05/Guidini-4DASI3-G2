@@ -42,7 +42,7 @@ public class SecurityConfig {
             .addFilterAfter(new ComptesActifsFilter(ms1::moi, ttl), BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(a -> {
                 a.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-                a.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
+                a.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll();
                 a.requestMatchers("/actuator/**").hasRole("ADMIN");
                 a.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/error").permitAll();
                 if (consoleH2) {
