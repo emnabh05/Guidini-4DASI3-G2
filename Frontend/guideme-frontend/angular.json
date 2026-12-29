@@ -56,7 +56,12 @@
                   "maximumError": "16kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": true },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,
@@ -70,29 +75,9 @@
           "builder": "@angular/build:dev-server",
           "options": { "proxyConfig": "proxy.conf.cjs" },
           "configurations": {
-           "production": {
-  "budgets": [
-    {
-      "type": "initial",
-      "maximumWarning": "500kB",
-      "maximumError": "1MB"
-    },
-    {
-      "type": "anyComponentStyle",
-      "maximumWarning": "10kB",
-      "maximumError": "16kB"
-    }
-  ],
-  "outputHashing": "all",
-  "optimization": {
-    "scripts": true,
-    "styles": {
-      "minify": true,
-      "inlineCritical": true
-    },
-    "fonts": false
-  }
-},
+            "production": {
+              "buildTarget": "guideme-frontend:build:production"
+            },
             "development": {
               "buildTarget": "guideme-frontend:build:development"
             }
