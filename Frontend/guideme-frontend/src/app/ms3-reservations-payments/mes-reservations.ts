@@ -162,6 +162,18 @@ export class MesReservations implements OnDestroy {
     return Math.max(0, r.montantTotal - (this.montantsPayes()[r.idReservation] || 0));
   }
 
+  montantPaye(r: ReservationResponse) {
+    return Math.min(r.montantTotal, Math.max(0, this.montantsPayes()[r.idReservation] || 0));
+  }
+
+  aUnReste(r: ReservationResponse) {
+    return r.statut !== 'ANNULEE' && this.montantPaye(r) > 0 && this.resteAPayer(r) > 0;
+  }
+
+  progressionPaiement(r: ReservationResponse) {
+    return r.montantTotal > 0 ? Math.min(100, (this.montantPaye(r) / r.montantTotal) * 100) : 0;
+  }
+
   montantAffiche(r: ReservationResponse) {
     const paiement = this.paiementsReservation()[r.idReservation];
     const paye = this.montantsPayes()[r.idReservation] || 0;
@@ -437,8 +449,8 @@ export class MesReservations implements OnDestroy {
     this.qrCodes.set(qrs);
   }
 
-  private urlBillet(jeton: string) {
-    return `${window.location.origin}/billet/${encodeURIComponent(jeton)}`;
+  urlBillet(jeton: string) {
+    return `${window.location.origin.replace('localhost', '192.168.24.213')}/billet/${encodeURIComponent(jeton)}`;
   }
 
   private chargerImpact() {
