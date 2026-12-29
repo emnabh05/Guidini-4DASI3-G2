@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Session, Utilisateur } from '../../ms1-users/session';
+import { Recommandations } from '../../ms5-ai-recommendations/recommandations';
 import { Commentaire, PorteePosts, Post, ResumeCommentaires, StatutPost } from '../post.model';
 import { PostService, messageErreur } from '../post.service';
 
@@ -25,6 +26,7 @@ const LIBELLES_ROLE: Record<string, string> = {
 export class Communaute implements OnInit {
   private readonly api = inject(PostService);
   private readonly session = inject(Session);
+  private readonly recommandations = inject(Recommandations);
 
   readonly portees: { label: string; portee: PorteePosts }[] = [
     { label: 'Fil complet', portee: 'TOUS' },
@@ -289,6 +291,7 @@ export class Communaute implements OnInit {
           suivants.delete(p.idPost);
         } else {
           suivants.add(p.idPost);
+          this.recommandations.noter('JAIME', { texte: `${p.titre} ${p.contenu}` });
         }
         this.likesLocal.set(suivants);
         this.sauvegarderLikesLocaux(suivants);

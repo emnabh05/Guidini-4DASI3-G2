@@ -140,7 +140,7 @@ export class Assistant {
       this.echanges.update((liste) => [...liste, { question, reclamation: true }]);
       return;
     }
-    this.recommandations.rechercher(idTouriste, question);
+    this.recommandations.noter('RECHERCHE', { texte: question });
     this.envoi.set(true);
     this.echanges.update((liste) => [...liste, { question, places: veutReserver(question) ? nombreDemande(question) : 1 }]);
     const completer = (suite: Partial<Echange>) => {
