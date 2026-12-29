@@ -16,6 +16,16 @@ export const NAV_ADMIN: EntreeAdmin[] = [
       { label: 'Calendrier', link: '/admin/catalogue/calendrier', externe: AGENDA_GOOGLE },
     ],
   },
+  {
+    label: 'Recrutement', link: '/admin/missions',
+    paths: ['M3 7h18v14H3z', 'M8 7V3h8v4', 'M3 12h18M12 11v3'],
+    sub: [
+      { label: 'Mes missions', link: '/admin/missions' },
+      { label: 'Toutes les missions', link: '/admin/toutes-missions' },
+      { label: 'Professional Hub', link: '/admin/hub' },
+      { label: 'Offres pro', link: '/admin/offres-pro' },
+    ],
+  },
   { label: 'Réservations', link: '/admin/reservations', paths: ['M3 5h18v16H3z', 'M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 18h2M11 18h2'] },
   { label: 'Réclamations', link: '/admin/reclamations', paths: ['M12 3L2 21h20z', 'M12 10v5M12 18h.01'] },
   { label: 'Conflits', link: '/admin/conflits', paths: ['M12 3v18M7 21h10M5 7h14', 'M5 7l-3 7h6zM19 7l-3 7h6z'] },

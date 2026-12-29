@@ -51,7 +51,7 @@ public class PlanningService {
         Set<Long> ids = new HashSet<>(invitations.retenus(debut, fin));
         ids.addAll(sql.queryForList("select distinct professionnel from indisponibilites where debut<=? and fin>=?",
                 Long.class, fin, debut));
-        ids.addAll(sql.queryForList("select chauffeur from vehicules where disponible=false", Long.class));
+        ids.addAll(sql.queryForList("select chauffeur from vehicules group by chauffeur having count(case when disponible then 1 end)=0", Long.class));
         return ids;
     }
 

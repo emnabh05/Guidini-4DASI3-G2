@@ -582,6 +582,48 @@ class RecrutementIntegrationTest {
         corps(appeler("POST","/missions/"+autre+"/annuler",null),200);
     }
 
+    @Test
+    void administrateurRecruteEnSonNomSansAccesAuxAutresMissions() throws Exception {
+        int autre = creerMission();
+        corps(appeler("POST", "/missions/" + autre + "/publier", null, 88, "ADMIN"), 403);
+        String saisie = """
+                {"createurId":1,"titre":"Visite admin","description":"Un groupe","lieu":"Carthage",
+                 "dateDebut":"2026-12-01","dateFin":"2026-12-02","langue":"fr",
+                 "typePrestation":"GUIDE","nombreProfessionnels":1}
+                """;
+        String mission = corps(appeler("POST", "/missions", saisie, 88, "ADMIN"), 201);
+        assertThat(JsonPath.parse(mission).read("$.createurId", Integer.class)).isEqualTo(88);
+        int id = JsonPath.read(mission, "$.id");
+        corps(appeler("POST", "/missions/" + id + "/publier", null), 403);
+        corps(appeler("POST", "/missions/" + id + "/publier", null, 88, "ADMIN"), 200);
+        int offre = publierOffre(7861, "GUIDE", "2026-12-10");
+        corps(appeler("GET", "/offres/" + offre, null, 88, "ADMIN"), 200);
+        String url = "/invitations/depuis-offre?missionId=" + id + "&offreId=" + offre;
+        int invitation = JsonPath.read(corps(appeler("POST", url, null, 88, "ADMIN"), 201), "$.id");
+        corps(appeler("GET", "/invitations?missionId=" + id, null, 89, "ADMIN"), 403);
+        String accord = "{\"action\":\"ACCEPTER\",\"revision\":1}";
+        String reponse = corps(appeler("POST", "/invitations/" + invitation + "/negociation", accord, 7861, "GUIDE"), 200);
+        assertThat(reponse).contains("RETENUE", "ATTRIBUEE");
+    }
+
+    @Test
+    void consultationGlobaleReserveeAdminSansDroitDeModification() throws Exception {
+        int id = creerMission();
+        for (String role : java.util.List.of("GUIDE", "CHAUFFEUR", "TOURISTE", "PRESTATAIRE")) {
+            corps(appeler("GET", "/missions/toutes", null, 99, role), 403);
+        }
+        String toutes = corps(appeler("GET", "/missions/toutes", null, 99, "ADMIN"), 200);
+        java.util.List<Integer> ids = JsonPath.read(toutes, "$[*].id");
+        assertThat(ids).contains(id);
+        String propres = corps(appeler("GET", "/missions", null, 99, "ADMIN"), 200);
+        java.util.List<Integer> personnels = JsonPath.read(propres, "$[*].id");
+        assertThat(personnels).doesNotContain(id);
+        verifier(appeler("GET", "/missions/" + id, null, 99, "ADMIN"), 200, "$.statut", "BROUILLON");
+        corps(appeler("GET", "/missions/" + id, null, 99, "PRESTATAIRE"), 403);
+        corps(appeler("POST", "/missions/" + id + "/publier", null, 99, "ADMIN"), 403);
+        corps(appeler("GET", "/invitations?missionId=" + id, null, 99, "ADMIN"), 403);
+    }
+
     private int creerMission() throws Exception {
         String mission = corps(appeler("POST", "/missions", """
                 {"createurId":987,"titre":"Visite","description":"Un groupe",
@@ -620,6 +662,34 @@ class RecrutementIntegrationTest {
         corps(appeler("PUT",url,fiche.replace("false","true"),904,"CHAUFFEUR"),200);
         verifier(appeler("GET","/offres/"+id,null),200,"$.vehicule.disponible",true);
         assertThat(corps(appeler("GET",plage,null),200)).doesNotContain("904");
+    }
+
+    @Test
+    void parcIsoleEtDisponibleSiUnVehiculeEstLibre() throws Exception {
+        String url = "/offres/vehicules";
+        String fiche = """
+                {"marque":"Ford","modele":"Transit","type":"Minibus","places":12,
+                 "bagages":9,"climatisation":true,"disponible":false}
+                """;
+        corps(appeler("POST", url, fiche, 3051, "GUIDE"), 403);
+        String premier = corps(appeler("POST", url, fiche, 3051, "CHAUFFEUR"), 200);
+        int id = JsonPath.read(premier, "$[0].id");
+        String autre = fiche.replace("Transit", "Focus").replace("false", "true");
+        String parc = corps(appeler("POST", url, autre, 3051, "CHAUFFEUR"), 200);
+        assertThat(parc).contains("Transit", "Focus");
+        int second = JsonPath.read(parc, "$[0].id");
+        assertThat(second).isNotEqualTo(id);
+        corps(appeler("PUT", url + "/" + id, autre, 3052, "CHAUFFEUR"), 404);
+        corps(appeler("DELETE", url + "/" + id, null, 3052, "CHAUFFEUR"), 404);
+        int offre = publierOffre(3051, "CHAUFFEUR", "2026-12-10");
+        verifier(appeler("GET", "/offres/" + offre, null), 200, "$.vehicule.modele", "Focus");
+        verifier(appeler("GET", "/offres/" + offre, null), 200, "$.vehicules[1].modele", "Transit");
+        String plage = "/missions/planning/occupes?debut=2026-12-01&fin=2026-12-02";
+        assertThat(corps(appeler("GET", plage, null), 200)).doesNotContain("3051");
+        corps(appeler("PUT", url + "/" + second, autre.replace("true", "false"), 3051, "CHAUFFEUR"), 200);
+        assertThat(corps(appeler("GET", plage, null), 200)).contains("3051");
+        assertThat(corps(appeler("DELETE", url + "/" + second, null, 3051, "CHAUFFEUR"), 200))
+                .contains("Transit").doesNotContain("Focus");
     }
 
     private int publierOffre(int professionnel, String type, String disponibleAu) throws Exception {

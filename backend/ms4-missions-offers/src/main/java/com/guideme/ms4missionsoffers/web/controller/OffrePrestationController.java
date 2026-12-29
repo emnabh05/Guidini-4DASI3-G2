@@ -41,6 +41,24 @@ public class OffrePrestationController {
         return moi.id();
     }
 
+    @GetMapping("/vehicules")
+    public List<Vehicule> parc() { return vehicules.lister(chauffeur()); }
+
+    @PostMapping("/vehicules")
+    public List<Vehicule> ajouter(@RequestBody Vehicule fiche) {
+        return vehicules.sauvegarder(chauffeur(), null, fiche);
+    }
+
+    @PutMapping("/vehicules/{id}")
+    public List<Vehicule> modifierVehicule(@PathVariable long id, @RequestBody Vehicule fiche) {
+        return vehicules.sauvegarder(chauffeur(), id, fiche);
+    }
+
+    @DeleteMapping("/vehicules/{id}")
+    public List<Vehicule> retirerVehicule(@PathVariable long id) {
+        return vehicules.supprimer(chauffeur(), id);
+    }
+
     @GetMapping("/vehicule")
     public Vehicule monVehicule() { return vehicules.obtenir(chauffeur()); }
 
@@ -51,7 +69,7 @@ public class OffrePrestationController {
 
     private OffreReponse detailler(OffrePrestation offre) {
         return OffreReponse.de(offre, offre.getTypePrestation() == TypePrestation.CHAUFFEUR
-                ? vehicules.obtenir(offre.getPrestataireId()) : null);
+                ? vehicules.lister(offre.getPrestataireId()) : null);
     }
 
     @Operation(summary = "Lister les offres visibles")

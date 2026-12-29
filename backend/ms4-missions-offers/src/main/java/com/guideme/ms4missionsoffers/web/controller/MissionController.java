@@ -37,13 +37,20 @@ public class MissionController {
         return service.lister().stream().filter(mission -> visible(utilisateur, mission)).map(MissionReponse::de).toList();
     }
 
+    @Operation(summary = "Consulter toutes les missions en administration")
+    @GetMapping("/toutes")
+    public List<MissionReponse> toutes() {
+        AccesMs4.exiger(acces.identite().role().equals("ADMIN"));
+        return service.lister().stream().map(MissionReponse::de).toList();
+    }
+
     @Operation(summary = "Consulter une mission")
     @ApiResponse(responseCode = "404", description = "Mission introuvable")
     @GetMapping("/{id}")
     public MissionReponse rechercher(@PathVariable Long id) {
         var utilisateur = acces.identite();
         Mission mission = service.rechercher(id);
-        AccesMs4.exiger(visible(utilisateur, mission));
+        AccesMs4.exiger(utilisateur.role().equals("ADMIN") || visible(utilisateur, mission));
         return MissionReponse.de(mission);
     }
 

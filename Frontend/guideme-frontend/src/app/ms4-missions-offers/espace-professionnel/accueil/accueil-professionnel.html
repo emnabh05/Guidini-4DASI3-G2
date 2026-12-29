@@ -58,7 +58,28 @@
           } @empty { <p>Aucune mission confirmée à venir ou en cours.</p> }
         </section>
 
-        <app-panneau-professionnel section="invitations" />
+        <section class="panneau apercu-invitation">
+          <div class="panneau-titre">
+            <h2><ng-container *ngTemplateOutlet="icone; context: { $implicit: 'mail' }" />Nouvelle invitation</h2>
+            <a routerLink="/professionnel/invitations" class="lien-action">Voir les invitations
+              <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'arrow' }" />
+            </a>
+          </div>
+          @if (etat.derniereInvitation(); as m) {
+            <article class="invitation">
+              <img [src]="m.image" alt="" />
+              <div class="invitation-texte">
+                <h3>{{ m.titre }}</h3>
+                <p class="meta">{{ m.lieu }} · {{ m.dates }}</p>
+              </div>
+              @if (m.invitation?.tarifPropose != null) {
+                <span class="tarif">{{ m.invitation?.tarifPropose }} DT / jour</span>
+              }
+            </article>
+          } @else {
+            <p class="meta">Aucune nouvelle invitation.</p>
+          }
+        </section>
         <app-panneau-professionnel section="offres" [detailOffre]="true" />
 
         <section class="panneau profil">

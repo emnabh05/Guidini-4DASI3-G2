@@ -57,7 +57,11 @@
       @let guide = o.typePrestation === 'GUIDE';
       @let profil = profils().get(o.prestataireId);
       <article>
-        <div class="photo" [style.background-position]="illustrations().get(o.id)" title="Photo d’illustration">
+        <div class="photo">
+          @if (profil) {
+            <app-portrait-professionnel [profil]="profil" />
+            <b>{{ profil.prenom }} {{ profil.nom }}</b>
+          } @else { <b>Professionnel n°{{ o.prestataireId }}</b> }
           <span [class.orange]="!guide">{{ guide ? 'Guide' : 'Chauffeur' }}</span>
         </div>
         <div class="infos">
@@ -79,7 +83,7 @@
             }
           </div>
           @if (o.vehicule; as v) {
-            <p>{{v.marque}} {{v.modele}} · {{v.type}} · {{v.places}} places
+            <p>{{v.marque}} {{v.modele}} @if ((o.vehicules?.length ?? 0) > 1) { · {{o.vehicules?.length}} véhicules } · {{v.type}} · {{v.places}} places
               @if (!v.disponible) { <strong> · Indisponible</strong> }
             </p>
           }

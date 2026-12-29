@@ -184,6 +184,27 @@ export const routes: Routes = [
     providers: [{ provide: CATALOGUE_CTX, useFactory: () => ctxPrestataire(inject(Session)) }],
     children: [{ path: '', loadComponent: () => import('./ms1-users/profil/profil').then((m) => m.Profil), title: 'Mon profil · Guidini Prestataire' }],
   },
+  ...[
+    { path: 'missions', title: 'Mes missions', catalogue: false, hub: false },
+    { path: 'hub', title: 'Professional Hub', catalogue: true, hub: true },
+    { path: 'offres-pro', title: 'Offres pro', catalogue: true, hub: false },
+  ].map(({ path, title, catalogue, hub }) => ({
+    path: 'admin/' + path,
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    children: [{
+      path: '', title: title + ' · Guidini Admin',
+      data: { administration: true, catalogue, hub },
+      loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then(m => m.GestionMissions),
+    }],
+  })),
+  {
+    path: 'admin/toutes-missions',
+    component: AdminShell,
+    canActivate: [roleGuard('ADMIN')],
+    children: [{ path: '', title: 'Toutes les missions · Guidini Admin', data: { administration: true },
+      loadComponent: () => import('./ms4-missions-offers/toutes-missions').then(m => m.ToutesMissions) }],
+  },
   {
     path: 'admin/profil',
     component: AdminShell,

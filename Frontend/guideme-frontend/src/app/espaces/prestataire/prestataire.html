@@ -50,17 +50,29 @@
 <!-- Missions -->
 <section class="card mis">
   <svg class="ico-t" viewBox="0 0 24 24" fill="none" stroke="#0b2a6f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v12H3z" /><path d="M8 8V5h8v3" /><path d="M3 13h18" /></svg>
-  <h2>Mes missions en cours</h2>
-  <a routerLink="/prestataire/missions" class="all">Voir tout <svg width="17" height="13" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h15M10 1l6 6-6 6" /></svg></a>
-  @for (m of missions; track m.title; let i = $index) {
-    <div class="mi" [style.top.px]="i * 88 + 81">
-      <img [src]="'/prestataire/mission' + (i + 1) + '.jpg'" alt="" />
-      <b>{{ m.title }}</b>
-      <span class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2" /></svg>{{ m.date }}</span>
-      <span class="pill" [class]="'pill ' + m.cls">{{ m.status }}</span>
-    </div>
+  <div class="choix" aria-label="Aperçu MS4">
+    <button [attr.aria-pressed]="!voirOffres()" (click)="voirOffres.set(false)">Mes missions</button>
+    <button [attr.aria-pressed]="voirOffres()" (click)="voirOffres.set(true)">Offres pro</button>
+  </div>
+  <a [routerLink]="chemin()" class="all">Voir tout →</a>
+  @let source = voirOffres() ? offresPro : missions;
+  @if (source.error()) {
+    <p class="reservation-empty error" role="alert">Chargement impossible. <button (click)="source.reload()">Réessayer</button></p>
+  } @else if (source.status() === 'loading') {
+    <p class="reservation-empty" role="status">Chargement…</p>
+  } @else {
+    @for (m of apercu().slice(0, 2); track m.id; let i = $index) {
+      <a class="mi" [routerLink]="chemin()" [queryParams]="{ detail: m.id }" [style.top.px]="i * 88 + 81">
+        <span class="jour">{{ m.debut | date:'dd/MM' }}</span>
+        <b [title]="m.titre">{{ m.titre }}</b>
+        <span class="dt">{{ m.debut | date:'dd/MM/yyyy' }} – {{ m.fin | date:'dd/MM/yyyy' }}</span>
+        <span [class]="'pill ' + m.classe">{{ m.statut }}</span>
+      </a>
+    } @empty {
+      <p class="reservation-empty">{{ voirOffres() ? 'Aucune offre professionnelle disponible.' : 'Aucune mission en cours ou à venir.' }}</p>
+    }
+    @if (apercu().length > 1) { <i class="hr"></i> }
   }
-  <i class="hr"></i>
 </section>
 
 <!-- Répartition -->

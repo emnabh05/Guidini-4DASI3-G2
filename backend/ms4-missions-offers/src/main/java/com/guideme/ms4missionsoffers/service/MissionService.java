@@ -146,6 +146,9 @@ public class MissionService {
                 || saisie.dateFin().isBefore(saisie.dateDebut())) {
             throw new IllegalArgumentException("Les dates de la mission sont invalides.");
         }
+        if (saisie.dateDebut().isBefore(horloge.instant().atZone(java.time.ZoneId.of("Africa/Tunis")).toLocalDate())) {
+            throw new IllegalArgumentException("La date de début ne peut pas être dans le passé.");
+        }
     }
 
 }

@@ -16,7 +16,10 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class OffrePrestationService {
     private final OffrePrestationRepository repository;
-    public OffrePrestationService(OffrePrestationRepository repository) {
+    private final java.time.Clock horloge;
+
+    public OffrePrestationService(OffrePrestationRepository repository, java.time.Clock horloge) {
+        this.horloge = horloge;
         this.repository = repository;
     }
 
@@ -69,6 +72,9 @@ public class OffrePrestationService {
                 || saisie.typePrestation() == null || saisie.disponibleDu() == null
                 || saisie.disponibleAu() == null || saisie.disponibleAu().isBefore(saisie.disponibleDu())) {
             throw new IllegalArgumentException("Renseigne les services, la localisation, la langue, le type et les disponibilités.");
+        }
+        if (saisie.disponibleDu().isBefore(horloge.instant().atZone(java.time.ZoneId.of("Africa/Tunis")).toLocalDate())) {
+            throw new IllegalArgumentException("La date de début ne peut pas être dans le passé.");
         }
         if (saisie.tarifPropose() == null || saisie.tarifPropose().signum() < 0) {
             throw new IllegalArgumentException("Le tarif proposé doit être positif ou nul.");
