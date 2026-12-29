@@ -54,7 +54,7 @@ $env:DB_PASSWORD = ""
 .\mvnw.cmd spring-boot:run
 ```
 
-Les valeurs par défaut dans `src/main/resources/application.properties` sont `root` sans mot de passe, Eureka `http://localhost:8761/eureka/`, Kafka `localhost:9092`, et MS2 `http://localhost:8082`. Les identifiants de base peuvent être remplacés par les variables d’environnement ci-dessus. L’application crée ou met à jour son schéma avec Hibernate (`ddl-auto=update`).
+Les valeurs par défaut dans `src/main/resources/application.properties` sont `root` sans mot de passe, Eureka `http://localhost:8761/eureka/` et Kafka `localhost:9092`. MS2 est découvert par son nom Eureka `ms2-produit-offre-touristique`. Les identifiants de base peuvent être remplacés par les variables d’environnement ci-dessus. L’application crée ou met à jour son schéma avec Hibernate (`ddl-auto=update`).
 
 ### Adresses utiles
 
@@ -67,7 +67,7 @@ Les valeurs par défaut dans `src/main/resources/application.properties` sont `r
 | Swagger direct de MS3 | `http://localhost:8083/swagger-ui.html` |
 | MS3 direct | `http://localhost:8083` |
 | Kafka | `localhost:9092` |
-| MS2 (configuration locale Feign) | `http://localhost:8082` |
+| MS2 | Découvert par Eureka sous `ms2-produit-offre-touristique` |
 
 Les routes de réservation et de paiement sont protégées par JWT lorsqu’elles passent par la Gateway. Dans Swagger, utiliser **Authorize** et fournir le jeton Bearer obtenu par la connexion MS1. Le serveur direct de MS3 est surtout utile au développement local.
 
@@ -96,7 +96,7 @@ Lors de la consultation des disponibilités et à la création d’une réservat
 
 Pour une offre composée de plusieurs produits, MS3 prend la capacité du produit ayant le moins de places. Les places occupées sont calculées dans MS3 en additionnant les réservations de l’activité ou de l’offre qui sont `EN_ATTENTE_PAIEMENT` ou `CONFIRMEE`. Les réservations annulées ou expirées ne comptent donc plus dans les places prises.
 
-**Configuration actuelle :** le client Feign porte le nom Eureka `ms2-produit-offre-touristique`, mais `application.properties` fixe son URL de développement à `http://localhost:8082` afin d’éviter l’adresse de MS2 non joignable annoncée par Eureka sur cette machine. Les délais configurés sont de 2 secondes pour la connexion et 3 secondes pour la réponse. Les erreurs MS2 (publication absente, service indisponible ou données prix/capacité invalides) sont remontées par MS3 comme erreurs explicites.
+**Configuration actuelle :** le client Feign porte le nom Eureka `ms2-produit-offre-touristique` et n’a pas d’URL fixe. Spring Cloud LoadBalancer choisit une instance enregistrée dans Eureka. Les délais configurés sont de 2 secondes pour la connexion et 3 secondes pour la réponse. Les erreurs MS2 (publication absente, service indisponible ou données prix/capacité invalides) sont remontées par MS3 comme erreurs explicites.
 
 Il s’agit d’un appel **synchrone** : MS3 attend la réponse de MS2 pour connaître le prix et vérifier qu’il reste assez de places avant de créer la réservation.
 
