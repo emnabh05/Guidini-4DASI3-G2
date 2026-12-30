@@ -12,5 +12,6 @@ public record HistoriqueUtilisateurDto(
         String statut,
         int nombreReservations,
         LocalDateTime derniereActivite,
-        List<ReservationDto> reservations
+        List<ReservationDto> reservations,
+        List<EvenementHistorique> evenements
 ) {}

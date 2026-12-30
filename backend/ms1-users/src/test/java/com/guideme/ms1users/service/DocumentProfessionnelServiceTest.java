@@ -39,12 +39,13 @@ class DocumentProfessionnelServiceTest {
     @Mock UtilisateurRepository utilisateurs;
     @Mock FichierDocumentRepository fichiers;
     @Mock AccesUtilisateur acces;
+    @Mock JournalAdmin journal;
     final List<DocumentProfessionnel> enBase = new ArrayList<>();
     DocumentProfessionnelService service;
 
     @BeforeEach
     void init() {
-        service = new DocumentProfessionnelService(documents, utilisateurs, fichiers, acces);
+        service = new DocumentProfessionnelService(documents, utilisateurs, fichiers, acces, journal);
         when(documents.save(any())).thenAnswer(i -> i.getArgument(0));
         when(documents.findByUtilisateurIdUtilisateurOrderByDateDepotDesc(5L)).thenReturn(enBase);
     }
@@ -78,6 +79,8 @@ class DocumentProfessionnelServiceTest {
         valider(licence);
         assertThat(u.getStatut()).isEqualTo(StatutUtilisateur.EN_ATTENTE_VALIDATION);
         valider(registre);
+        verify(journal, org.mockito.Mockito.times(3)).noter(org.mockito.ArgumentMatchers.eq(TypeActionAdmin.DOCUMENT_VALIDE), any(), any());
+        verify(journal).noter(org.mockito.ArgumentMatchers.eq(TypeActionAdmin.COMPTE_ACCEPTE), any(), any());
         assertThat(u.getStatut()).isEqualTo(StatutUtilisateur.ACTIF);
     }
 

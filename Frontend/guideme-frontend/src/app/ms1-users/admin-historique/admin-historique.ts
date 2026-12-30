@@ -19,6 +19,13 @@ interface Reservation {
   statut: string;
 }
 
+/** Compte, documents, publications et décisions des administrateurs. */
+interface Evenement {
+  action: string;
+  detail: string | null;
+  date: string | null;
+}
+
 interface LigneHistorique {
   idUtilisateur: number;
   nom: string;
@@ -29,6 +36,7 @@ interface LigneHistorique {
   nombreReservations: number;
   derniereActivite: string | null;
   reservations: Reservation[];
+  evenements: Evenement[];
 }
 
 interface HistoriqueAdmin {
@@ -64,8 +72,9 @@ export class AdminHistorique implements OnInit {
     this.charger();
   }
 
-  charger() {
-    this.chargement.set(true);
+  /** En silence, la liste reste affichée pendant la relecture. */
+  charger(silencieux = false) {
+    if (!silencieux) this.chargement.set(true);
     this.erreur.set('');
 const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token() ?? ''}` });    this.http.get<HistoriqueAdmin>(`${API_URL}/admin/historique`, { headers }).subscribe({
       next: (rep) => {
@@ -92,12 +101,13 @@ const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token() 
     return ROLES_AVEC_DOCUMENTS.includes(role);
   }
 
-  /** Affiche le nouveau statut d'un compte sans recharger la liste. */
+  /** Affiche le nouveau statut d'un compte, puis relit l'historique où la décision vient d'être ajoutée. */
   majStatut(id: number, statut: string) {
     this.donnees.update((d) => d && ({
       ...d,
       utilisateurs: d.utilisateurs.map((u) => u.idUtilisateur === id ? { ...u, statut } : u),
     }));
+    this.charger(true);
   }
 
   changer(l: LigneHistorique, statut: string) {

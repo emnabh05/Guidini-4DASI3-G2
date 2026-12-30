@@ -30,6 +30,7 @@ public class DocumentProfessionnelService {
     private final UtilisateurRepository utilisateurRepository;
     private final FichierDocumentRepository fichiers;
     private final AccesUtilisateur acces;
+    private final JournalAdmin journal;
 
     private static final int TAILLE_MAX = 5 * 1024 * 1024;
 
@@ -105,8 +106,12 @@ public class DocumentProfessionnelService {
         if (req.decision() == StatutVerification.VALIDE) {
             d.setStatutVerification(StatutVerification.VALIDE);
             d.setMotifRefus(null);
+            journal.noter(TypeActionAdmin.DOCUMENT_VALIDE, u, HistoriqueAdminService.nom(d.getTypeDocument()));
             // Le compte n'est active que lorsque tous les documents demandes pour son role sont valides.
             if (DocumentsRequis.complets(u.getRole(), typesValides(u, d))) {
+                if (u.getStatut() != StatutUtilisateur.ACTIF) {
+                    journal.noter(TypeActionAdmin.COMPTE_ACCEPTE, u, "tous les documents sont validés");
+                }
                 u.setStatut(StatutUtilisateur.ACTIF);
             }
         } else {
@@ -115,6 +120,8 @@ public class DocumentProfessionnelService {
             }
             d.setStatutVerification(StatutVerification.REFUSE);
             d.setMotifRefus(req.motifRefus());
+            journal.noter(TypeActionAdmin.DOCUMENT_REFUSE, u,
+                    HistoriqueAdminService.nom(d.getTypeDocument()) + " — " + req.motifRefus());
             u.setStatut(StatutUtilisateur.REFUSE);
         }
         utilisateurRepository.save(u);

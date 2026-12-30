@@ -4,6 +4,7 @@ import com.guideme.ms1users.dto.UtilisateurRequest;
 import com.guideme.ms1users.dto.UtilisateurResponse;
 import com.guideme.ms1users.entity.Role;
 import com.guideme.ms1users.entity.StatutUtilisateur;
+import com.guideme.ms1users.entity.TypeActionAdmin;
 import com.guideme.ms1users.entity.Utilisateur;
 import com.guideme.ms1users.exception.EmailAlreadyUsedException;
 import com.guideme.ms1users.exception.InvalidOperationException;
@@ -45,6 +46,7 @@ public class UtilisateurService {
     private final ProfilProfessionnelService profilProfessionnelService;
     private final KeycloakAdminClient keycloak;
     private final AccesUtilisateur acces;
+    private final JournalAdmin journal;
 
     public UtilisateurResponse create(UtilisateurRequest req) {
         if (req.motDePasse() == null || req.motDePasse().isBlank()) {
@@ -215,13 +217,27 @@ public class UtilisateurService {
         if (id.equals(acces.idCourant())) {
             throw new InvalidOperationException("Un administrateur ne peut pas modifier son propre statut.");
         }
+        StatutUtilisateur ancien = u.getStatut();
         u.setStatut(nouveau);
         Utilisateur sauve = repository.saveAndFlush(u);
+        if (nouveau != ancien) {
+            journal.noter(typeAction(ancien, nouveau), sauve, null);
+        }
         if (u.getKeycloakId() != null) {
             keycloak.definirActif(u.getKeycloakId(), nouveau == StatutUtilisateur.ACTIF);
         }
         return toResponse(sauve, true);
     }
+
+    private static TypeActionAdmin typeAction(StatutUtilisateur ancien, StatutUtilisateur nouveau) {
+        boolean jamaisAccepte = ancien == StatutUtilisateur.EN_ATTENTE_VALIDATION || ancien == StatutUtilisateur.REFUSE;
+        return switch (nouveau) {
+            case ACTIF -> jamaisAccepte ? TypeActionAdmin.COMPTE_ACCEPTE : TypeActionAdmin.COMPTE_REACTIVE;
+            case SUSPENDU -> TypeActionAdmin.COMPTE_SUSPENDU;
+            default -> jamaisAccepte ? TypeActionAdmin.COMPTE_REFUSE : TypeActionAdmin.COMPTE_DESACTIVE;
+        };
+    }
+
     private void creerProfilInitial(Utilisateur u, UtilisateurRequest req) {
         Long id = u.getIdUtilisateur();
         switch (u.getRole()) {

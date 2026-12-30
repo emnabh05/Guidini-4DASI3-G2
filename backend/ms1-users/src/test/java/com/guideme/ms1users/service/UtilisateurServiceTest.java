@@ -12,6 +12,7 @@ import com.guideme.ms1users.dto.UtilisateurRequest;
 import com.guideme.ms1users.dto.UtilisateurResponse;
 import com.guideme.ms1users.entity.Role;
 import com.guideme.ms1users.entity.StatutUtilisateur;
+import com.guideme.ms1users.entity.TypeActionAdmin;
 import com.guideme.ms1users.entity.Utilisateur;
 import com.guideme.ms1users.exception.EmailAlreadyUsedException;
 import com.guideme.ms1users.exception.InvalidOperationException;
@@ -42,6 +43,7 @@ class UtilisateurServiceTest {
     @Mock UtilisateurRepository repository;
     @Mock KeycloakAdminClient keycloak;
     @Mock AccesUtilisateur acces;
+    @Mock JournalAdmin journal;
     @Mock ProfilTouristeService profilTouristeService;
     @Mock PrestataireService prestataireService;
     @Mock ProfilProfessionnelService profilProfessionnelService;
@@ -50,7 +52,7 @@ class UtilisateurServiceTest {
     @BeforeEach
     void init() {
         service = new UtilisateurService(repository, profilTouristeService, prestataireService,
-                profilProfessionnelService, keycloak, acces);
+                profilProfessionnelService, keycloak, acces, journal);
 
         when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
             Utilisateur u = i.getArgument(0);
@@ -229,6 +231,23 @@ class UtilisateurServiceTest {
         when(acces.idCourant()).thenReturn(1L);
         service.changerStatut(7L, StatutUtilisateur.ACTIF);
         verify(keycloak).definirActif("kc-7", true);
+    }
+
+    @Test
+    void decisionsSurUnCompte_noteesDansLHistorique() {
+        when(acces.idCourant()).thenReturn(1L);
+        existant(7, StatutUtilisateur.EN_ATTENTE_VALIDATION);
+        service.changerStatut(7L, StatutUtilisateur.ACTIF);
+        verify(journal).noter(eq(TypeActionAdmin.COMPTE_ACCEPTE), any(), any());
+        service.changerStatut(7L, StatutUtilisateur.ACTIF); // aucun changement : rien de plus
+        service.changerStatut(7L, StatutUtilisateur.SUSPENDU);
+        verify(journal).noter(eq(TypeActionAdmin.COMPTE_SUSPENDU), any(), any());
+        service.changerStatut(7L, StatutUtilisateur.ACTIF);
+        verify(journal).noter(eq(TypeActionAdmin.COMPTE_REACTIVE), any(), any());
+        existant(8, StatutUtilisateur.EN_ATTENTE_VALIDATION);
+        service.changerStatut(8L, StatutUtilisateur.DESACTIVE);
+        verify(journal).noter(eq(TypeActionAdmin.COMPTE_REFUSE), any(), any());
+        org.mockito.Mockito.verifyNoMoreInteractions(journal);
     }
 
     @Test

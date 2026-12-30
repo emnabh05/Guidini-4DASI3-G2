@@ -17,7 +17,7 @@
 
   @if (donnees()?.sourcesIndisponibles?.length) {
     <p class="alerte">
-      Service indisponible : {{ donnees()!.sourcesIndisponibles.join(', ') }}. Les réservations ne sont pas affichées.
+      Service indisponible : {{ donnees()!.sourcesIndisponibles.join(', ') }}. Ces lignes ne sont pas affichées.
     </p>
   }
 
@@ -63,7 +63,19 @@
                   <app-documents-compte [idUtilisateur]="l.idUtilisateur" (statutCompte)="majStatut(l.idUtilisateur, $event)" />
                 }
                 <h4>Historique de {{ l.prenom }} {{ l.nom }}</h4>
+                <table class="evenements">
+                  <thead><tr><th>Date</th><th>Action</th><th>Détail</th></tr></thead>
+                  <tbody>
+                    @for (e of l.evenements; track $index) {
+                      <tr>
+                        <td>{{ e.date ? (e.date | date: 'dd/MM/yyyy HH:mm') : '-' }}</td>
+                        <td><strong>{{ e.action }}</strong></td><td>{{ e.detail || '-' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
                 @if (l.reservations.length) {
+                  <h4>Réservations</h4>
                   <table>
                     <thead><tr><th>N°</th><th>Type</th><th>Places</th><th>Montant</th><th>Date</th><th>Statut</th></tr></thead>
                     <tbody>
@@ -76,8 +88,8 @@
                       }
                     </tbody>
                   </table>
-                } @else {
-                  <p>Aucune activité enregistrée pour cet utilisateur.</p>
+                } @else if (l.role === 'TOURISTE') {
+                  <p>Aucune réservation.</p>
                 }
               </td>
             </tr>
