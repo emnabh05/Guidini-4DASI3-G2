@@ -5,7 +5,7 @@ import { Session, Utilisateur } from '../session';
 import { SeConnecter } from './se-connecter';
 
 function ouvrir(retour: string | null, utilisateur: Utilisateur | null = null) {
-  const session = { utilisateur: signal(utilisateur), connecte: () => utilisateur, login: vi.fn() };
+  const session = { utilisateur: signal(utilisateur), erreurConnexion: signal(''), connecte: () => utilisateur, login: vi.fn() };
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: Session, useValue: session },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(retour ? { retour } : {}) } } }],

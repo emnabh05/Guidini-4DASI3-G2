@@ -38,6 +38,10 @@ public class CompteActifFilter extends OncePerRequestFilter {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a instanceof JwtAuthenticationToken jeton) {
             Optional<Utilisateur> compte = resoudre(jeton.getToken());
+            if (compte.isEmpty() && premiereConnexion(request, jeton.getToken())) {
+                chain.doFilter(request, response);
+                return;
+            }
             if (compte.isEmpty()) {
                 refuser(response, "Aucun compte Guidini n'est associe a ce jeton.");
                 return;
@@ -50,6 +54,12 @@ public class CompteActifFilter extends OncePerRequestFilter {
             request.setAttribute(AccesUtilisateur.ATTRIBUT, compte.get());
         }
         chain.doFilter(request, response);
+    }
+
+    /** Seule route ouverte a un jeton valide sans compte Guidini : elle cree ce compte (connexion avec Google). */
+    private static boolean premiereConnexion(HttpServletRequest request, Jwt jwt) {
+        return "POST".equals(request.getMethod()) && !jwt.hasClaim("guidini_id")
+                && "/api/utilisateurs/premiere-connexion".equals(request.getRequestURI());
     }
 
     /** Le lien est strict : l'identifiant du jeton doit correspondre au keycloakId enregistre (jamais l'email). */

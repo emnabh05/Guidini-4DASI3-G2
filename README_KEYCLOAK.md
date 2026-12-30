@@ -84,6 +84,18 @@ node keycloak/scripts/create-dev-users.mjs      # rejouable : les comptes exista
 
 Les `guidini_id` sont fictifs : la liaison avec les lignes MySQL de MS1 est faite en phase MS1. Le mot de passe n'est jamais écrit dans le dépôt.
 
+## 2 bis. Connexion avec Google
+
+1. Google Cloud → *API et services* → *Identifiants* → *Créer un ID client OAuth* → **Application Web**.
+   URI de redirection autorisé : `http://localhost:8180/realms/Guidini/broker/google/endpoint`.
+   Si l'écran de consentement est en mode *Test*, ajouter les comptes Google utilisés pour la démo aux utilisateurs de test.
+2. Dans `.env` (jamais dans le dépôt) : `GOOGLE_CLIENT_ID=...` et `GOOGLE_CLIENT_SECRET=...`.
+3. Docker démarré : `powershell -ExecutionPolicy Bypass -File keycloak\activer-google.ps1`. À refaire si le volume Keycloak est supprimé.
+
+À la première connexion, Keycloak crée la personne, puis le site appelle `POST /api/utilisateurs/premiere-connexion` :
+MS1 crée un compte **TOURISTE** actif, écrit `guidini_id` et le rôle dans Keycloak, et le site renouvelle le jeton.
+Si l'e-mail a déjà un compte Guidini, Keycloak demande son mot de passe avant de relier les deux.
+
 ## 3. Thème de connexion
 
 `keycloak/themes/guidini/login` hérite de `keycloak.v2` et ne change que l'apparence : palette (marine `#0b2a6f`, orange `#f26a1b`), police Poppins, image de fond `auth-bg.jpg` d'Angular. Pour modifier : éditez `keycloak/themes/guidini/login/resources/css/guidini.css`, relancez le script (il recopie le thème).

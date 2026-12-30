@@ -97,6 +97,40 @@ class UtilisateurServiceTest {
         verify(prestataireService).create(eq(42L), any(PrestataireRequest.class));
     }
 
+    private static org.springframework.security.oauth2.jwt.Jwt jetonGoogle(boolean emailVerifie, String... roles) {
+        return org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "RS256").subject("kc-google")
+                .claim("email", "sami@gmail.com").claim("email_verified", emailVerifie).claim("given_name", "Sami")
+                .claim("realm_access", java.util.Map.of("roles", java.util.List.of(roles))).build();
+    }
+
+    @Test
+    void premiereConnexionGoogle_creeUnTouristeActif_etLeRelieAKeycloak() {
+        UtilisateurResponse r = service.premiereConnexion(jetonGoogle(true, "offline_access"));
+        assertThat(r.role()).isEqualTo(Role.TOURISTE);
+        assertThat(r.statut()).isEqualTo(StatutUtilisateur.ACTIF);
+        assertThat(r.nom()).as("pas de nom de famille dans Google").isEqualTo("Sami");
+        verify(keycloak).rattacher("kc-google", 42L, Role.TOURISTE);
+    }
+
+    @Test
+    void premiereConnexionGoogle_dejaFaite_neCreePasDeDoublon() {
+        when(repository.findByKeycloakId("kc-google")).thenReturn(Optional.of(Utilisateur.builder().idUtilisateur(8L)
+                .keycloakId("kc-google").role(Role.TOURISTE).statut(StatutUtilisateur.ACTIF).build()));
+        assertThat(service.premiereConnexion(jetonGoogle(true)).idUtilisateur()).isEqualTo(8L);
+        verify(repository, never()).saveAndFlush(any());
+        verify(keycloak).rattacher("kc-google", 8L, Role.TOURISTE);
+    }
+
+    @Test
+    void premiereConnexionGoogle_refuseEmailNonVerifie_emailDejaPris_etRoleExistant() {
+        assertThatThrownBy(() -> service.premiereConnexion(jetonGoogle(false))).hasMessageContaining("403");
+        assertThatThrownBy(() -> service.premiereConnexion(jetonGoogle(true, "ADMIN"))).hasMessageContaining("403");
+        when(repository.existsByEmail("sami@gmail.com")).thenReturn(true);
+        assertThatThrownBy(() -> service.premiereConnexion(jetonGoogle(true))).isInstanceOf(EmailAlreadyUsedException.class);
+        verify(repository, never()).saveAndFlush(any());
+        verify(keycloak, never()).rattacher(any(), any(), any());
+    }
+
     @Test
     void prestataireSansRaisonSociale_400() {
         when(keycloak.creer(any())).thenReturn("kc-2");

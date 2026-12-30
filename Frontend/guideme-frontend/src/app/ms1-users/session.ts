@@ -64,6 +64,8 @@ export class Session {
   readonly token = signal<string | null>(null);
   /** `null` : visiteur non connecté. */
   readonly utilisateur = signal<Utilisateur | null>(null);
+  /** Raison pour laquelle une connexion réussie chez Keycloak n’a pas ouvert de compte Guidini. */
+  readonly erreurConnexion = signal('');
    /** Photo de profil (data URL) lue dans MS1 ; null = avatar par défaut. */
   readonly photo = signal<string | null>(null);
 
@@ -82,8 +84,30 @@ export class Session {
     }
     this.keycloak.onTokenExpired = () => void this.rafraichir(-1);
     this.keycloak.onAuthLogout = () => this.vider();
+    await this.rattacherCompte();
     this.synchroniser();
     this.actualisation = setInterval(() => void this.rafraichir(120), 30_000);
+  }
+
+  /**
+   * Première connexion avec Google : Keycloak connaît la personne, pas encore Guidini (pas de `guidini_id`).
+   * MS1 crée son compte touriste, puis le jeton est renouvelé pour contenir l'identifiant et le rôle.
+   */
+  private async rattacherCompte() {
+    if (!this.keycloak.authenticated || !this.keycloak.token || this.keycloak.tokenParsed?.['guidini_id']) return;
+    try {
+      const r = await fetch('/api/utilisateurs/premiere-connexion', {
+        method: 'POST', headers: { Authorization: `Bearer ${this.keycloak.token}` }, signal: AbortSignal.timeout(15_000),
+      });
+      if (r.ok) {
+        await this.keycloak.updateToken(-1);
+        return;
+      }
+      const corps = await r.json().catch(() => null);
+      this.erreurConnexion.set(corps?.message ?? corps?.detail ?? 'Votre compte Guidini n’a pas pu être créé.');
+    } catch {
+      this.erreurConnexion.set('Votre compte Guidini n’a pas pu être créé. Réessayez dans un instant.');
+    }
   }
 
   /** Redirige vers la page de connexion Keycloak, puis revient sur l'espace correspondant au rôle. */
@@ -141,7 +165,7 @@ export class Session {
   loginGoogle() {
     return this.keycloak.login({
       idpHint: 'google',
-      redirectUri: window.location.origin + '/',
+      redirectUri: window.location.origin + '/login', // /login ouvre ensuite l'espace du rôle
     });
   }
 /** Statut du compte lu dans MS1 (ACTIF, EN_ATTENTE_VALIDATION, REFUSE...) ; null si indisponible. */

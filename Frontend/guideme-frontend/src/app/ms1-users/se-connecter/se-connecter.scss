@@ -35,6 +35,7 @@ h1 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em
   &.invite { animation: lueur 1.1s ease-in-out infinite; }
   &[aria-busy='true'] { cursor: progress; } }
 
+.erreur { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #fdecec; color: #a12020; font-size: 14.5px; }
 .signup { margin-top: 18px; text-align: center; font-size: 14.5px; color: $marine;
   a { margin-left: 4px; padding: 2px 4px; border-radius: 6px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; transition: background .2s, color .2s;
     &:hover, &.invite { background: #fff0e3; color: #c14c08; } } }

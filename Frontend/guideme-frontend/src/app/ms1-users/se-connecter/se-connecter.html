@@ -42,6 +42,8 @@
           }
         </ul>
 
+        @if (erreur()) { <p class="erreur" role="alert">{{ erreur() }}</p> }
+
         <button #connexion type="button" class="primary" [class.invite]="etatRobot() === 'POINT_LOGIN'" [class.ok]="connecte()" [attr.aria-busy]="enCours()"
           (click)="seConnecter()" (mouseenter)="survol.set('POINT_LOGIN')" (mouseleave)="survol.set(null)" (focus)="survol.set('POINT_LOGIN')" (blur)="survol.set(null)">
           @if (connecte()) {

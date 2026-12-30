@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -24,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.guideme.ms1users.entity.Role;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * MySQL garde le profil et le statut ; Keycloak gere l'authentification (mot de passe, jetons, role d'authentification).
@@ -87,6 +89,53 @@ public class UtilisateurService {
         // 4) Profil du role, dans la meme transaction : un echec annule aussi le compte Keycloak (compensation).
         creerProfilInitial(sauve, req);
         return toResponse(sauve, true);
+    }
+
+    /**
+     * Premiere connexion avec Google : le compte existe dans Keycloak mais pas encore dans Guidini. Il est toujours
+     * cree en TOURISTE ; les autres roles passent par l'inscription et la validation des documents.
+     * Un nouvel appel ne cree pas de doublon : il remet seulement l'identifiant et le role dans Keycloak.
+     */
+    public UtilisateurResponse premiereConnexion(Jwt jeton) {
+        String sub = jeton.getSubject();
+        Utilisateur u = repository.findByKeycloakId(sub).orElseGet(() -> creerTouriste(jeton));
+        // Keycloak en dernier : un echec annule la creation dans MySQL.
+        keycloak.rattacher(sub, u.getIdUtilisateur(), u.getRole());
+        return toResponse(u, true);
+    }
+
+    private Utilisateur creerTouriste(Jwt jeton) {
+        if (aUnRoleMetier(jeton)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte Keycloak a déjà un rôle Guidini.");
+        }
+        String email = jeton.getClaimAsString("email");
+        if (email == null || email.isBlank() || !Boolean.TRUE.equals(jeton.getClaimAsBoolean("email_verified"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "L'adresse e-mail de ce compte n'est pas vérifiée.");
+        }
+        if (repository.existsByEmail(email)) {
+            throw new EmailAlreadyUsedException(email);
+        }
+        String prenom = texte(jeton.getClaimAsString("given_name"), email.substring(0, email.indexOf('@')));
+        return repository.saveAndFlush(Utilisateur.builder()
+                .prenom(prenom)
+                .nom(texte(jeton.getClaimAsString("family_name"), prenom))
+                .email(email)
+                .keycloakId(jeton.getSubject())
+                .role(Role.TOURISTE)
+                .statut(statutInitial(Role.TOURISTE))
+                .build());
+    }
+
+    private static boolean aUnRoleMetier(Jwt jeton) {
+        Map<String, Object> acces = jeton.getClaimAsMap("realm_access");
+        return acces != null && acces.get("roles") instanceof List<?> roles
+                && java.util.Arrays.stream(Role.values()).anyMatch(r -> roles.contains(r.name()));
+    }
+
+    /** Valeur du jeton, ou valeur de remplacement ; limitee a la taille des colonnes nom et prenom. */
+    private static String texte(String valeur, String sinon) {
+        String t = valeur == null || valeur.isBlank() ? sinon : valeur.trim();
+        return t.length() > 100 ? t.substring(0, 100) : t;
     }
 
     @Transactional(readOnly = true)

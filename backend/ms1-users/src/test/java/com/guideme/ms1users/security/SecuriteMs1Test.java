@@ -237,6 +237,18 @@ class SecuriteMs1Test {
     }
 
     @Test
+    void premiereConnexion_seuleRouteOuverteAUnJetonSansCompte() throws Exception {
+        String google = bearer("kc-google", null, "offline_access");
+        mvc.perform(post("/api/utilisateurs/premiere-connexion").with(csrf()).header("Authorization", google))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/utilisateurs/me").header("Authorization", google)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/utilisateurs/premiere-connexion").with(csrf())).andExpect(status().isUnauthorized());
+        // un guidini_id qui ne correspond a aucun compte reste refuse
+        mvc.perform(post("/api/utilisateurs/premiere-connexion").with(csrf())
+                .header("Authorization", bearer("kc-google", 77L, "TOURISTE"))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void sansGuidiniId_leCompteEstRetrouveParKeycloakId() throws Exception {
         when(repository.findByKeycloakId("kc-7")).thenReturn(Optional.of(compte(7, "kc-7", Role.TOURISTE, StatutUtilisateur.ACTIF)));
         mvc.perform(get("/api/utilisateurs/me").header("Authorization", bearer("kc-7", null, "TOURISTE")))

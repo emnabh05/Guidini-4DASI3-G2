@@ -29,6 +29,7 @@ export class SeConnecter {
   readonly enCours = signal(false);
   /** Vrai seulement si Keycloak a réellement ouvert une session. */
   readonly connecte = computed(() => !!this.session.utilisateur());
+  readonly erreur = this.session.erreurConnexion;
   readonly survol = signal<RobotDemande | null>(null);
   readonly etatRobot = signal<RobotEtat>('WELCOME');
   readonly demande = computed<RobotDemande | null>(() => (this.connecte() ? 'SUCCESS' : this.enCours() ? 'LOADING' : this.survol()));

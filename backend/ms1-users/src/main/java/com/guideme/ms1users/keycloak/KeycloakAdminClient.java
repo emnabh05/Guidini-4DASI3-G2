@@ -120,6 +120,14 @@ public class KeycloakAdminClient {
         envoyerPut(id, user);
     }
 
+    /** Relie un compte deja present dans Keycloak (cree par Google) a son compte Guidini. */
+    public void rattacher(String id, Long guidiniId, Role role) {
+        Map<String, Object> user = utilisateur(id);
+        user.put("attributes", Map.of("guidini_id", List.of(String.valueOf(guidiniId))));
+        envoyerPut(id, user);
+        changerRole(id, role);
+    }
+
     public void changerRole(String id, Role nouveau) {
         List<Map<String, Object>> actuels = lire(http.get().uri(admin("/users/{id}/role-mappings/realm"), id), LISTE);
         List<Map<String, Object>> aRetirer = new ArrayList<>();
