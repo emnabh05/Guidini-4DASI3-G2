@@ -24,6 +24,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import com.guideme.ms1users.entity.Role;
+import com.guideme.ms1users.messaging.AdminEventPublisher;
 
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,7 @@ public class UtilisateurService {
     private final KeycloakAdminClient keycloak;
     private final AccesUtilisateur acces;
     private final JournalAdmin journal;
-
+private final AdminEventPublisher adminEvents;
     public UtilisateurResponse create(UtilisateurRequest req) {
         if (req.motDePasse() == null || req.motDePasse().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -89,7 +90,11 @@ public class UtilisateurService {
         Utilisateur sauve = repository.save(u);
 
         // 4) Profil du role, dans la meme transaction : un echec annule aussi le compte Keycloak (compensation).
-        creerProfilInitial(sauve, req);
+                creerProfilInitial(sauve, req);
+        if (sauve.getStatut() == StatutUtilisateur.EN_ATTENTE_VALIDATION) {
+            apresValidation(() -> adminEvents.inscriptionProfessionnel(
+                    sauve.getIdUtilisateur(), sauve.getPrenom() + " " + sauve.getNom(), sauve.getRole().name()));
+        }
         return toResponse(sauve, true);
     }
 

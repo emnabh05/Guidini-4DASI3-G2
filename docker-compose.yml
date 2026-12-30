@@ -91,7 +91,7 @@ services:
     command:
       - |
         set -e
-        for topic in ms4.mission.events ms4.invitation.creee ms2.product.events reservation.confirmee ms5.notification.offre; do
+        for topic in ms4.mission.events ms4.invitation.creee ms2.product.events reservation.confirmee ms5.notification.offre ms1.user.events; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ms6.commentaire.events --partitions 3 --replication-factor 1
@@ -132,9 +132,12 @@ services:
       KEYCLOAK_BASE_URL: http://keycloak:8180
       GUIDINI_ADMIN_EMAIL: ${GUIDINI_ADMIN_EMAIL:-admin@guidini.tn}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-guidini-local-dev-secret}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       mysql: { condition: service_healthy }
       eureka: { condition: service_started }
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
       keycloak: { condition: service_started }
     ports:
       - "8081:8081"
