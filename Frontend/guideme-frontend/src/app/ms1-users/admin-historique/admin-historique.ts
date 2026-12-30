@@ -3,6 +3,8 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Session } from '../session';
+import { ROLES_AVEC_DOCUMENTS } from '../mes-documents/documents';
+import { DocumentsCompte } from './documents-compte';
 
 /** Adresse de l'API Gateway (point d'entrée unique). */
 const API_URL = '/api';
@@ -36,7 +38,7 @@ interface HistoriqueAdmin {
 
 @Component({
   selector: 'app-admin-historique',
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [RouterLink, DatePipe, DecimalPipe, DocumentsCompte],
   templateUrl: './admin-historique.html',
   styleUrl: './admin-historique.scss',
 })
@@ -86,12 +88,21 @@ const headers = new HttpHeaders({ Authorization: `Bearer ${this.session.token() 
   basculer(id: number) {
     this.ouvert.set(this.ouvert() === id ? null : id);
   }
+  aDocuments(role: string) {
+    return ROLES_AVEC_DOCUMENTS.includes(role);
+  }
+
+  /** Affiche le nouveau statut d'un compte sans recharger la liste. */
+  majStatut(id: number, statut: string) {
+    this.donnees.update((d) => d && ({
+      ...d,
+      utilisateurs: d.utilisateurs.map((u) => u.idUtilisateur === id ? { ...u, statut } : u),
+    }));
+  }
+
   changer(l: LigneHistorique, statut: string) {
   this.http.patch<{ statut: string }>(`${API_URL}/admin/utilisateurs/${l.idUtilisateur}/statut`, { statut }).subscribe({
-    next: (r) => this.donnees.update((d) => d && ({
-      ...d,
-      utilisateurs: d.utilisateurs.map((u) => u.idUtilisateur === l.idUtilisateur ? { ...u, statut: r.statut } : u),
-    })),
+    next: (r) => this.majStatut(l.idUtilisateur, r.statut),
     error: (e) => this.erreur.set(e.error?.message || 'Échec de la modification du statut.'),
   });
 }

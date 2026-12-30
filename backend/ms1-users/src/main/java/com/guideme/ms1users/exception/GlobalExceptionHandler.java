@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -51,6 +52,13 @@ public class GlobalExceptionHandler {
                 "Certains champs sont invalides.");
         reponse.getBody().setProperty("errors", erreurs);
         return reponse;
+    }
+
+    /** Corps absent, JSON mal ecrit ou valeur inconnue (par exemple un role qui n'existe pas). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> jsonIllisible(HttpMessageNotReadableException ex) {
+        return probleme(HttpStatus.BAD_REQUEST, "Requete illisible",
+                "Le corps de la requete est absent, mal ecrit ou contient une valeur inconnue.");
     }
 
     @ExceptionHandler(ResponseStatusException.class)

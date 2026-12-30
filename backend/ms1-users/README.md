@@ -113,6 +113,7 @@ La documentation interactive complète est disponible sur Swagger : `http://loca
 |---|---|---|
 | POST | `/api/documents` | Déposer un document professionnel |
 | GET | `/api/documents/mes-documents` | Lister mes documents |
+| GET | `/api/documents/{id}/fichier` | Télécharger le fichier (propriétaire ou admin) |
 
 ### Administration (validation des documents)
 
@@ -130,7 +131,7 @@ La documentation interactive complète est disponible sur Swagger : `http://loca
 
 ## Modèle de données
 
-Tables : `ms1_utilisateurs`, `ms1_profils_touristes`, `ms1_profils_professionnels`, `ms1_prestataires`, `ms1_documents_professionnels`.
+Tables : `ms1_utilisateurs`, `ms1_profils_touristes`, `ms1_profils_professionnels`, `ms1_prestataires`, `ms1_documents_professionnels`, `ms1_documents_fichiers`.
 
 ## Communication inter-services
 

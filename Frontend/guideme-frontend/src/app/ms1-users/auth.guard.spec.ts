@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, Route, Router, RouterStateSnapshot, UrlTree, pr
 import { routesProfessionnelles } from '../ms4-missions-offers/espace-professionnel/espace-professionnel.routes';
 import { routes } from '../app.routes';
 import { CATALOGUE_ROUTES } from '../ms2-produit-offreTouristique/admin/catalogue.routes';
-import { profilEspace, roleGuard } from './auth.guard';
+import { compteValideGuard, profilEspace, roleGuard } from './auth.guard';
 import { NAV_ADMIN } from '../espaces/admin/admin-nav';
 import { SeConnecter } from './se-connecter/se-connecter';
 import { Session } from './session';
@@ -59,6 +59,20 @@ describe('roleGuard', () => {
         TestBed.resetTestingModule();
         expect(essayer(role, garde)).toBe(role === 'ADMIN' ? true : '/login');
       }
+    }
+  });
+
+  it('bloque les pages prestataire d’un compte non validé, sauf son profil (dépôt des documents)', async () => {
+    const pages = [...routes, ...CATALOGUE_ROUTES].filter((r: Route) => /^prestataire(\/|$)/.test(r.path ?? ''));
+    expect(pages.length).toBeGreaterThan(5);
+    for (const r of pages) expect(r.canActivate?.includes(compteValideGuard), r.path).toBe(r.path !== 'prestataire/profil');
+
+    for (const [statut, attendu] of [['EN_ATTENTE_VALIDATION', '/compte-en-attente'], ['REFUSE', '/compte-en-attente'], ['ACTIF', true]]) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideRouter([]),
+        { provide: Session, useValue: { connecte: () => ({ id: 1, role: 'PRESTATAIRE' }), statutCompte: async () => statut } }] });
+      const r = await TestBed.runInInjectionContext(() => compteValideGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+      expect(r instanceof UrlTree ? TestBed.inject(Router).serializeUrl(r) : r, String(statut)).toBe(attendu);
     }
   });
 

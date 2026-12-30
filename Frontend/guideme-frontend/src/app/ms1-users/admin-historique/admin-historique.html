@@ -42,7 +42,7 @@
             <td>{{ l.derniereActivite ? (l.derniereActivite | date: 'dd/MM/yyyy HH:mm') : '-' }}</td>
             <td class="actions">
               <button type="button" class="detail" (click)="basculer(l.idUtilisateur)">
-                {{ ouvert() === l.idUtilisateur ? 'Masquer l’historique' : 'Historique' }}
+                {{ ouvert() === l.idUtilisateur ? 'Masquer' : aDocuments(l.role) ? 'Documents et historique' : 'Historique' }}
               </button>
               @if (l.role !== 'ADMIN') {
                 @if (l.statut === 'EN_ATTENTE_VALIDATION') {
@@ -59,6 +59,9 @@
           @if (ouvert() === l.idUtilisateur) {
             <tr class="details">
               <td colspan="6">
+                @if (aDocuments(l.role)) {
+                  <app-documents-compte [idUtilisateur]="l.idUtilisateur" (statutCompte)="majStatut(l.idUtilisateur, $event)" />
+                }
                 <h4>Historique de {{ l.prenom }} {{ l.nom }}</h4>
                 @if (l.reservations.length) {
                   <table>

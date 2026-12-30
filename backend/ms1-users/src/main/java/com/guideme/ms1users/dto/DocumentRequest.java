@@ -11,5 +11,7 @@ public record DocumentRequest(
         @NotNull(message = "Le type de document est obligatoire") TypeDocument typeDocument,
         @Size(max = 100) String numeroDocument,
         LocalDate dateExpiration,
-        @NotBlank(message = "Le chemin du fichier est obligatoire") @Size(max = 255) String cheminFichier
+        @NotBlank(message = "Le chemin du fichier est obligatoire") @Size(max = 255) String cheminFichier,
+        /** Fichier PDF, JPEG ou PNG encode en base64 (5 Mo maximum), verifie par le service. */
+        byte[] contenu
 ) {}

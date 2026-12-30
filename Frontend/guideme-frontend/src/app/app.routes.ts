@@ -18,7 +18,7 @@ import { TouristeShell } from './espaces/touriste/touriste-shell';
 import { chargerCatalogue, chargerCatalogueSaufListe } from './ms2-produit-offreTouristique/admin/catalogue.guard';
 import { CATALOGUE_ROUTES } from './ms2-produit-offreTouristique/admin/catalogue.routes';
 import { CATALOGUE_CTX, ctxPrestataire } from './ms2-produit-offreTouristique/admin/catalogue.context';
-import { profilEspace, roleGuard } from './ms1-users/auth.guard';
+import { compteValideGuard, profilEspace, roleGuard } from './ms1-users/auth.guard';
 import { Session } from './ms1-users/session';
 import { Communaute } from './ms6-posts/communaute/communaute';
 import { MesReservations } from './ms3-reservations-payments/mes-reservations';
@@ -95,27 +95,27 @@ export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./ms1-users/se-connecter/se-connecter').then((m) => m.SeConnecter) },
   { path: 'register', loadComponent: () => import('./ms1-users/signup/signup').then(m => m.Signup) },
   { path: 'signup', loadComponent: () => import('./ms1-users/signup/signup').then(m => m.Signup) },
-  { path: 'prestataire/reservations', loadComponent: () => import('./espaces/prestataire/prestataire-reservations').then((m) => m.PrestataireReservations), canActivate: [roleGuard('PRESTATAIRE')], title: 'Réservations agence · Guidini' },
+  { path: 'prestataire/reservations', loadComponent: () => import('./espaces/prestataire/prestataire-reservations').then((m) => m.PrestataireReservations), canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard], title: 'Réservations agence · Guidini' },
   { path: 'touriste', component: Touriste, canActivate: [roleGuard('TOURISTE'), chargerCatalogue] },
-  { path: 'prestataire', component: Prestataire, canActivate: [roleGuard('PRESTATAIRE'), chargerCatalogue] },
+  { path: 'prestataire', component: Prestataire, canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard, chargerCatalogue] },
   { path: 'reservation-test', component: ReservationTest },
   {
     path: 'prestataire/hub',
-    canActivate: [roleGuard('PRESTATAIRE')],
+    canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard],
     data: { catalogue: true, hub: true },
     title: 'Professional Hub | Guidini',
     loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then(m => m.GestionMissions),
   },
   {
     path: 'prestataire/offres-pro',
-    canActivate: [roleGuard('PRESTATAIRE')],
+    canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard],
     data: { catalogue: true },
     title: 'Offres professionnelles | Guidini',
     loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then((m) => m.GestionMissions),
   },
   {
     path: 'prestataire/missions',
-    canActivate: [roleGuard('PRESTATAIRE')],
+    canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard],
     title: 'Gestion des missions | Guidini',
     loadComponent: () => import('./ms4-missions-offers/espace-prestataire/gestion-missions').then((m) => m.GestionMissions),
   },
@@ -170,7 +170,7 @@ export const routes: Routes = [
   {
     path: 'prestataire/conflits',
     loadComponent: () => import('./ms2-produit-offreTouristique/admin/prestataire-shell/prestataire-shell').then((m) => m.PrestataireShell),
-    canActivate: [roleGuard('PRESTATAIRE')],
+    canActivate: [roleGuard('PRESTATAIRE'), compteValideGuard],
     providers: [{ provide: CATALOGUE_CTX, useFactory: () => ctxPrestataire(inject(Session)) }],
     children: [
       { path: '', component: ListeConflits, data: { base: '/prestataire' }, title: 'Mes conflits · Guidini' },
@@ -179,6 +179,7 @@ export const routes: Routes = [
     ],
   },
   {
+    // Sans compteValideGuard : le prestataire en attente doit pouvoir déposer ses documents ici.
     path: 'prestataire/profil',
     loadComponent: () => import('./ms2-produit-offreTouristique/admin/prestataire-shell/prestataire-shell').then((m) => m.PrestataireShell),
     canActivate: [roleGuard('PRESTATAIRE')],

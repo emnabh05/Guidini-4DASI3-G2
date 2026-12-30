@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.guideme.ms1users.config.SecurityConfig;
@@ -17,6 +20,7 @@ import com.guideme.ms1users.controller.DocumentController;
 import com.guideme.ms1users.controller.PrestataireController;
 import com.guideme.ms1users.controller.ProfilTouristeController;
 import com.guideme.ms1users.controller.UtilisateurController;
+import com.guideme.ms1users.dto.FichierResponse;
 import com.guideme.ms1users.dto.UtilisateurResponse;
 import com.guideme.ms1users.entity.Role;
 import com.guideme.ms1users.entity.StatutUtilisateur;
@@ -97,6 +101,30 @@ class SecuriteMs1Test {
         mvc.perform(post("/api/utilisateurs").contentType(MediaType.APPLICATION_JSON).with(csrf())
                 .content("{\"nom\":\"N\",\"prenom\":\"P\",\"email\":\"e@t.tn\",\"role\":\"TOURISTE\",\"motDePasse\":\"Motdepasse1\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void jsonMalEcritOuRoleInconnu_400_avecExplication() throws Exception {
+        for (String corps : List.of("{mal", "", "{\"role\":\"INCONNU\"}")) {
+            mvc.perform(post("/api/utilisateurs").contentType(MediaType.APPLICATION_JSON).with(csrf()).content(corps))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.title").value("Requete illisible"))
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+        }
+    }
+
+    @Test
+    void fichierDunDocument_401SansJeton_etTelechargementSansCache() throws Exception {
+        mvc.perform(get("/api/documents/3/fichier")).andExpect(status().isUnauthorized());
+        compteExiste(5, "kc-5", Role.GUIDE, StatutUtilisateur.EN_ATTENTE_VALIDATION);
+        when(documents.fichier(3L)).thenReturn(new FichierResponse("cin.pdf", "application/pdf", new byte[] {1, 2}));
+        mvc.perform(get("/api/documents/3/fichier").header("Authorization", bearer("kc-5", 5L, "GUIDE")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(content().bytes(new byte[] {1, 2}))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
     }
 
     @Test
