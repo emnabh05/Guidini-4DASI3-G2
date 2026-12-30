@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
+import com.guideme.ms1users.messaging.AdminEventPublisher;
 import com.guideme.ms1users.dto.UtilisateurRequest;
 import com.guideme.ms1users.dto.UtilisateurResponse;
 import com.guideme.ms1users.entity.Role;
@@ -47,12 +47,13 @@ class UtilisateurServiceTest {
     @Mock ProfilTouristeService profilTouristeService;
     @Mock PrestataireService prestataireService;
     @Mock ProfilProfessionnelService profilProfessionnelService;
+    @Mock AdminEventPublisher adminEvents;
     UtilisateurService service;
 
     @BeforeEach
     void init() {
-        service = new UtilisateurService(repository, profilTouristeService, prestataireService,
-                profilProfessionnelService, keycloak, acces, journal);
+                service = new UtilisateurService(repository, profilTouristeService, prestataireService,
+                profilProfessionnelService, keycloak, acces, journal, adminEvents);
 
         when(repository.saveAndFlush(any(Utilisateur.class))).thenAnswer(i -> {
             Utilisateur u = i.getArgument(0);

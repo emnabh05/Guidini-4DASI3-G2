@@ -15,7 +15,7 @@ import com.guideme.ms1users.security.AccesUtilisateur;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.guideme.ms1users.messaging.AdminEventPublisher;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -31,7 +31,7 @@ public class DocumentProfessionnelService {
     private final FichierDocumentRepository fichiers;
     private final AccesUtilisateur acces;
     private final JournalAdmin journal;
-
+    private final AdminEventPublisher adminEvents;
     private static final int TAILLE_MAX = 5 * 1024 * 1024;
 
     // Dépôt d'un document (étapes 5-8 et 16-19 du diagramme de séquence)
@@ -56,6 +56,9 @@ public class DocumentProfessionnelService {
         }
         d = repository.save(d);
         fichiers.save(FichierDocument.builder().document(d).type(type).contenu(req.contenu()).build());
+                if (u.getStatut() == StatutUtilisateur.EN_ATTENTE_VALIDATION) {
+            adminEvents.documentDepose(d.getIdDocument(), u.getPrenom() + " " + u.getNom());
+        }
         return toResponse(d);
     }
 
