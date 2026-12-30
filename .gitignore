@@ -60,3 +60,5 @@ secrets/
 
 # Bases locales H2
 backend/data/
+
+data/

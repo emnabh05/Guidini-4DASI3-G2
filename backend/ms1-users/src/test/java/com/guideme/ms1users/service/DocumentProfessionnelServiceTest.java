@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
+import com.guideme.ms1users.messaging.AdminEventPublisher;
 import com.guideme.ms1users.dto.DocumentRequest;
 import com.guideme.ms1users.dto.ValidationRequest;
 import com.guideme.ms1users.entity.*;
@@ -40,13 +40,13 @@ class DocumentProfessionnelServiceTest {
     @Mock FichierDocumentRepository fichiers;
     @Mock AccesUtilisateur acces;
     @Mock JournalAdmin journal;
+    @Mock AdminEventPublisher adminEvents;
     final List<DocumentProfessionnel> enBase = new ArrayList<>();
     DocumentProfessionnelService service;
 
     @BeforeEach
     void init() {
-        service = new DocumentProfessionnelService(documents, utilisateurs, fichiers, acces, journal);
-        when(documents.save(any())).thenAnswer(i -> i.getArgument(0));
+        service = new DocumentProfessionnelService(documents, utilisateurs, fichiers, acces, journal, adminEvents);        when(documents.save(any())).thenAnswer(i -> i.getArgument(0));
         when(documents.findByUtilisateurIdUtilisateurOrderByDateDepotDesc(5L)).thenReturn(enBase);
     }
 

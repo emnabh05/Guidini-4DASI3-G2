@@ -128,6 +128,44 @@ async function traiterEvenementMs2(evenement, notifications, flux, administrateu
   }
 }
 
+// Événements de MS1 (inscriptions et documents des professionnels) : une notification par administrateur.
+const modelesMs1 = {
+  USER_REGISTERED: { titre: 'Nouvelle inscription à valider',
+    message: (t) => `${t} vient de créer un compte professionnel et attend votre validation.` },
+  DOCUMENT_SUBMITTED: { titre: 'Nouveau document à valider',
+    message: (t) => `${t} a déposé un document justificatif à vérifier.` },
+};
+const ressourcesMs1 = { USER: 'Utilisateur', DOCUMENT: 'Document' };
+
+async function traiterEvenementMs1(evenement, notifications, flux, administrateurs) {
+  if (evenement.schemaVersion !== 1 || typeof evenement.eventId !== 'string' || !/^[\w:-]{1,60}$/.test(evenement.eventId)
+    || !Object.hasOwn(modelesMs1, evenement.eventType)
+    || !Object.hasOwn(ressourcesMs1, evenement.resourceType)
+    || !evenement.eventType.startsWith(evenement.resourceType)
+    || !idValide(evenement.resourceId)
+    || evenement.recipientRole !== 'ADMIN'
+    || typeof evenement.timestamp !== 'string' || !Number.isFinite(Date.parse(evenement.timestamp))) {
+    console.warn('Message Kafka ignoré : événement de MS1 invalide.');
+    return;
+  }
+  const modele = modelesMs1[evenement.eventType];
+  const titre = evenement.resourceTitle || `${ressourcesMs1[evenement.resourceType]} n°${evenement.resourceId}`;
+  const destinataires = await administrateurs.lister();
+  if (!destinataires.length) console.warn('Aucun administrateur configuré (MS7_ADMIN_IDS) : notification de MS1 non distribuée.');
+  for (const destinataire of destinataires) {
+    const creee = await notifications.enregistrer({
+      id: `${evenement.eventId}:${destinataire}`,
+      type: evenement.eventType, titre: modele.titre, message: modele.message(titre),
+      missionId: null, invitationId: null, destinataire, creeLe: evenement.timestamp,
+      resourceType: evenement.resourceType, resourceId: evenement.resourceId,
+    });
+    if (creee) flux?.publier(destinataire, 'notification', creee);
+    console.log(creee
+      ? `Notification MS1 recue : ${evenement.eventType} « ${titre} » -> admin ${destinataire}`
+      : `Evenement MS1 deja traite (doublon ignore) : ${evenement.eventType} -> admin ${destinataire}`);
+  }
+}
+
 async function traiterEvenementMs6(evenement, notifications, flux) {
   if (evenement.schemaVersion !== 1 || evenement.eventType !== 'COMMENT_ADDED'
     || typeof evenement.eventId !== 'string' || !/^[\w:-]{1,80}$/.test(evenement.eventId)
@@ -168,7 +206,7 @@ export async function traiterMessage(value, notifications, flux, administrateurs
     console.warn('Message Kafka ignoré : JSON invalide.');
     return;
   }
-
+  if (evenement?.source === 'MS1') return traiterEvenementMs1(evenement, notifications, flux, administrateurs);
   if (evenement?.source === 'MS6') return traiterEvenementMs6(evenement, notifications, flux);
   if (evenement?.source === 'MS2') return traiterEvenementMs2(evenement, notifications, flux, administrateurs);
   if (evenement?.source === 'MS3'
@@ -219,7 +257,7 @@ export function creerConsommateur(env, notifications, flux, administrateurs) {
       await consumer.connect();
       const topics = [env.KAFKA_MISSION_TOPIC || 'ms4.mission.events', env.KAFKA_LEGACY_TOPIC ?? 'ms4.invitation.creee',
         env.KAFKA_MS2_TOPIC || 'ms2.product.events', env.KAFKA_MS3_TOPIC || 'reservation.confirmee',
-        env.KAFKA_MS6_TOPIC || 'ms6.commentaire.events'];
+        env.KAFKA_MS6_TOPIC || 'ms6.commentaire.events', env.KAFKA_MS1_TOPIC || 'ms1.user.events'];
       await consumer.subscribe({ topics: [...new Set(topics.filter(Boolean))], fromBeginning: true });
       await consumer.run({ eachMessage: ({ message }) => traiterMessage(message.value, notifications, flux, administrateurs) });
     },
