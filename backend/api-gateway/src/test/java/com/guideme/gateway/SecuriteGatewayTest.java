@@ -109,6 +109,16 @@ class SecuriteGatewayTest {
                 .exchange().expectStatus().isOk();
     }
 
+    @Test
+    void documentationDeChaqueService_sansJeton_transmiseSansPrefixe() {
+        for (int ms = 1; ms <= 7; ms++) {
+            web.get().uri("/ms" + ms + "/v3/api-docs").exchange().expectStatus().isOk();
+            assertThat(dernierAppel.getAndSet("")).startsWith("GET /v3/api-docs\n");
+            web.get().uri("/v3/api-docs/swagger-config").exchange().expectStatus().isOk()
+                    .expectBody().jsonPath("$.urls[?(@.url == '/ms" + ms + "/v3/api-docs')]").isNotEmpty();
+        }
+    }
+
     // ---- routes protegees ----
 
     @Test

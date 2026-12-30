@@ -47,6 +47,12 @@ attente. Vider `KAFKA_LEGACY_TOPIC` permet de retirer cette compatibilité une f
 la migration terminée. Le registre de connexions SSE est en mémoire et prévu pour
 une instance MS7. Plusieurs onglets du même utilisateur peuvent se connecter à cette instance.
 
+## Documentation Swagger
+
+`GET /v3/api-docs` renvoie la documentation OpenAPI, écrite dans `src/openapi.js`. Elle s’affiche dans le portail de la
+Gateway : `http://localhost:8080/swagger-ui.html`, choix **ms7-complaints-notifications**. Toute route ajoutée ou retirée
+doit y être reportée, sinon `test/openapi.test.js` échoue.
+
 ## Événements de MS2 (produits et offres touristiques)
 
 MS7 consomme aussi `ms2.product.events` (`KAFKA_MS2_TOPIC`) : soumission, publication et refus des produits et des offres

@@ -3,6 +3,7 @@ import { creerRoutesMessagerie } from './routes-messagerie.js';
 import { creerRoutesReclamations } from './routes-reclamations.js';
 import { creerRoutesConflits } from './routes-conflits.js';
 import { creerMesures } from './mesures.js';
+import { documentation } from './openapi.js';
 import { creerFluxNotifications } from './sse.js';
 
 const ROLES = ['TOURISTE', 'PRESTATAIRE', 'ADMIN'];
@@ -46,6 +47,7 @@ export function creerApplication(notifications, verificateur, flux = creerFluxNo
   app.get('/metrics', mesures.exposer);
   app.use(mesures.mesurer);
   app.get('/health', (_req, res) => res.json({ status: 'UP' }));
+  app.get('/v3/api-docs', (_req, res) => res.json(documentation));
 
   const auth = authentifier(verificateur, { statutCompte });
   app.use('/api/notifications', auth);
