@@ -40,14 +40,6 @@
   </div>
 </div>
 
-@if (prestataire && (compteurs()['REFUSEE'] ?? 0) > 0 && statut() !== 'REFUSEE') {
-  <div class="alert error" style="margin-bottom: 16px">
-    <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01M12 3a9 9 0 110 18 9 9 0 010-18z" /></svg>
-    <span>{{ compteurs()['REFUSEE'] }} produit(s) refusé(s) par l’administrateur : consultez le motif, corrigez puis soumettez à nouveau.
-      <a href="#" (click)="$event.preventDefault(); statut.set('REFUSEE')"><b>Voir les refus</b></a></span>
-  </div>
-}
-
 <section class="card">
   <div class="toolbar">
     <div class="search">
